@@ -1228,6 +1228,7 @@ function normalizeData(d){
     if(s.characters===undefined) s.characters=[];
     if(s.occasion===undefined) s.occasion='';
     if(s.animalsTaken===undefined) s.animalsTaken=[];
+    if(s.staffNotes===undefined) s.staffNotes='';
     if(s.requiresVSC===undefined) s.requiresVSC=false;
     if(s.presentationCount===undefined) s.presentationCount=1;
     if(s.discountPrice===undefined) s.discountPrice=null;
@@ -4413,7 +4414,7 @@ function renderWelcomeOrgChart(editable){
   nodes.forEach(n=>{ const t=n.tier||0; if(!tierMap[t]) tierMap[t]=[]; tierMap[t].push(n); });
   const tierKeys = Object.keys(tierMap).map(Number).sort();
 
-  function renderNode(n){
+  function renderNode(n, maxPerRow){
     const bg = n.color||'#3d4873';
     // Nodes with assignedMembers[] support multi-person assignment; others use single assignedMember
     const isMulti = Array.isArray(n.assignedMembers);
@@ -4535,7 +4536,8 @@ function renderWelcomeOrgChart(editable){
     const reportsToLabel = reportsToNode && !isMgr
       ? `<div style="font-size:10px;background:rgba(255,255,255,0.2);color:rgba(255,255,255,0.9);text-align:center;border-radius:4px;padding:2px 7px;margin-bottom:6px;border:1px solid rgba(255,255,255,0.35);">→ ${esc(reportsToNode.name)}</div>`
       : (isMgr && n.reportsTo ? `<div style="font-size:10px;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.75);text-align:center;border-radius:4px;padding:2px 7px;margin-bottom:6px;">→ direct report to ${esc(reportsToNode?reportsToNode.name:'node '+n.reportsTo)}</div>` : '');
-    return `<div style="flex:1;background:${bg};border-radius:12px;padding:18px 14px 14px;min-width:0;display:flex;flex-direction:column;${opacity}">
+    const maxWStyle = maxPerRow ? `max-width:calc((100% - ${(maxPerRow-1)*12}px) / ${maxPerRow});` : '';
+    return `<div style="flex:1;${maxWStyle}background:${bg};border-radius:12px;padding:18px 14px 14px;min-width:0;display:flex;flex-direction:column;${opacity}">
       ${hiddenBadge}
       ${reportsToLabel}
       ${nameEl}
@@ -4603,12 +4605,13 @@ function renderWelcomeOrgChart(editable){
     return `<div style="position:relative;height:90px;">${lines.join('')}</div>`;
   }
 
+  const maxN = Math.max(...tierKeys.map(tk => (isMgr ? tierMap[tk] : tierMap[tk].filter(n=>!n.hidden)).length));
   let chartHtml = '';
   for(let ti=0;ti<tierKeys.length;ti++){
     const tier=tierKeys[ti];
     const visibleTierNodes = isMgr ? tierMap[tier] : tierMap[tier].filter(n=>!n.hidden);
     if(!isMgr && !visibleTierNodes.length) continue;
-    chartHtml += `<div style="display:flex;gap:12px;">${visibleTierNodes.map(n=>renderNode(n)).join('')}</div>`;
+    chartHtml += `<div style="display:flex;gap:12px;justify-content:center;">${visibleTierNodes.map(n=>renderNode(n,maxN)).join('')}</div>`;
     if(isMgr) chartHtml += `<div style="text-align:center;margin:4px 0;">
       <button onclick="addOrgChartNode(${tier})" style="font-size:11px;background:#e8ede8;color:#2d4a2d;border:1px dashed #9ab49a;border-radius:4px;padding:2px 10px;cursor:pointer;">+ Add box to this row</button>
     </div>`;
@@ -9492,7 +9495,7 @@ function showCardHtml(s, staffName, idx, total, dayShows, viewDate, dayNum, tota
       ${!isShowPast && conflictInfo.names.length ? `<div class="notice" style="background:#fde2e2;color:#a33;"> Scheduling conflict for ${conflictInfo.names.join(', ')} — overlapping or not enough travel time with another show that day.</div>` : ''}
       ${conflictInfo.timeOffNames.length ? `<div class="notice" style="background:#fff3cd;color:#7a5000;"> ${conflictInfo.timeOffNames.join(', ')} ${conflictInfo.timeOffNames.length===1?'has':'have'} approved time off on this day.</div>` : ''}
       ${isRepeat ? `<div class="notice" style="background:#fff3cd;color:#7a5000;"> Repeat client — ${repeatCount} shows booked. Review animal list before this show.</div>` : ''}
-      ${(()=>{ const prev=getPrevClientAnimals(s); if(!prev) return ''; const names=animalNamesFromIds(prev.animalsTaken); if(!names.length) return ''; return `<div class="notice" style="background:#e8f4fd;color:#1a4a7a;border:1px solid #a8d0f0;"> <strong>Previous visit (${fmtShortDate(prev.date)}):</strong> ${names.join(', ')} — consider switching animals for variety.</div>`; })()}
+      ${(()=>{ const prevList=getPrevClientShows(s); if(!prevList.length) return ''; return prevList.map(prev=>{ const names=animalNamesFromIds(prev.animalsTaken); const sn=(prev.staffNotes||'').trim(); const parts=[]; if(names.length) parts.push(`Animals: ${names.join(', ')}`); if(sn) parts.push(`Staff notes: &ldquo;${esc(sn)}&rdquo;`); if(!parts.length) return ''; return `<div class="notice" style="background:#e8f4fd;color:#1a4a7a;border:1px solid #a8d0f0;margin-bottom:4px;"><strong>Previous visit (${fmtShortDate(prev.date)}):</strong> ${parts.join(' — ')}</div>`; }).join(''); })()}
       ${!isShowPast && chainTooTight ? `<div class="notice" style="background:#fde2e2;color:#a33;"> Not enough time to travel from "${prevShow.title}" (ends ${prevShow.endTime}) and still arrive ${CHAINED_SHOW_MIN_BUFFER_MIN} min early — would need to leave by ${fmtHM(chainLeaveBy)}.</div>` : ''}
       ${s.overnight ? `<div class="notice" style="background:#f0e0ff;color:#5a1a8a;font-weight:700;"> This is an OVERNIGHT event — staff will be staying overnight.${s.overnightNote ? ' ' + s.overnightNote : ''}</div>` : ''}
       <div class="task-tags" style="margin-bottom:10px;">
@@ -9547,6 +9550,11 @@ function showCardHtml(s, staffName, idx, total, dayShows, viewDate, dayNum, tota
           ${takenSpecies.length ? `<div style="margin-top:8px;font-size:13px;color:#1a5a1a;font-weight:600;">Selected: ${takenSpecies.join(', ')}</div>` : ''}
         </div>`;
       })()}
+      <div class="field-block" style="background:#fffbe6;border:1px solid #d4c060;border-radius:8px;padding:10px;margin-top:8px;">
+        <label style="font-weight:700;color:#7a5a00;">Post-Show Staff Notes</label>
+        <div style="font-size:12px;color:var(--text-light);margin-bottom:6px;">Anything unusual? Crowd behaviour, venue access, client concerns, etc. — shown on future bookings for this client.</div>
+        <textarea rows="3" style="width:100%;border:1px solid #d4c060;border-radius:6px;padding:8px;font-size:14px;resize:vertical;box-sizing:border-box;background:#fff;" placeholder="Leave blank if nothing to report…" onchange="saveShowField(${s.id},'staffNotes',this.value)">${esc(s.staffNotes||'')}</textarea>
+      </div>
       <div class="medrecord-box">
         <div class="field-block" style="margin-bottom:8px;">
           <label>Travel / shift plan</label>
@@ -13998,6 +14006,20 @@ function getPrevClientAnimals(show){
     .sort((a,b) => b.date.localeCompare(a.date));
   return prev.length ? prev[0] : null;
 }
+// Returns up to `limit` past shows for the same client that have animals taken or staff notes
+function getPrevClientShows(show, limit=3){
+  if(!show.clientName && !show.clientEmail) return [];
+  const name = (show.clientName||'').trim().toLowerCase();
+  const email = (show.clientEmail||'').trim().toLowerCase();
+  return (DATA.shows||[])
+    .filter(ps => ps.id !== show.id &&
+                  ps.date <= show.date &&
+                  ((name && (ps.clientName||'').trim().toLowerCase() === name) ||
+                   (email && (ps.clientEmail||'').trim().toLowerCase() === email)) &&
+                  ((ps.animalsTaken||[]).length > 0 || (ps.staffNotes||'').trim()))
+    .sort((a,b) => b.date.localeCompare(a.date))
+    .slice(0, limit);
+}
 function animalNamesFromIds(ids){
   return (ids||[]).map(id => {
     const a = (DATA.animals||[]).find(x=>x.id===id);
@@ -14080,7 +14102,7 @@ function addShowManager(){
   const overnight = isFair ? !!(document.getElementById('new-show-overnight')&&document.getElementById('new-show-overnight').checked) : false;
   const overnightNote = overnight ? (val('new-show-overnightnote')||'') : '';
   // Always save — conflicts are visible as red cards in the manager view
-  DATA.shows.push({id:nextId(DATA.shows), title, date, endDate, overnight, overnightNote, startTime, endTime, staffNames, vehicle, travelMinutes, arrivalBufferMinutes, clientName, clientPhone, clientEmail, region, childApplicable, childName, address, language, showTypes, characters, occasion, notes, mileageCharge, presentationCount, discountPrice, paid, requiresVSC, status:'scheduled'});
+  DATA.shows.push({id:nextId(DATA.shows), title, date, endDate, overnight, overnightNote, startTime, endTime, staffNames, vehicle, travelMinutes, arrivalBufferMinutes, clientName, clientPhone, clientEmail, region, childApplicable, childName, address, language, showTypes, characters, occasion, notes, staffNotes:'', mileageCharge, presentationCount, discountPrice, paid, requiresVSC, status:'scheduled'});
   saveData();
   SHOW_MGR_ADD_FORM = false;
   showTab('manager');
@@ -14295,7 +14317,7 @@ function renderShowManagerCard(s, viewDate, dayNum, totalDays){
       ${missingCharacter ? `<div class="notice" style="background:#fff5ec;color:#a84400;"> No character selected — please choose which character(s) are doing the walkaround.</div>` : ''}
       ${missingOccasion ? `<div class="notice" style="background:#fffbe6;color:#7a5000;"> Missing occasion — please select what type of event this was.</div>` : ''}
       ${isRepeatMgr ? `<div class="notice" style="background:#fff3cd;color:#7a5000;"> Repeat client — ${repeatCountMgr} shows booked. Review animal list before this show.</div>` : ''}
-      ${(()=>{ const prev=getPrevClientAnimals(s); if(!prev) return ''; const names=animalNamesFromIds(prev.animalsTaken); if(!names.length) return ''; return `<div class="notice" style="background:#e8f4fd;color:#1a4a7a;border:1px solid #a8d0f0;"> <strong>Previous visit (${fmtShortDate(prev.date)}):</strong> ${names.join(', ')} — consider switching animals.</div>`; })()}
+      ${(()=>{ const prevList=getPrevClientShows(s); if(!prevList.length) return ''; return prevList.map(prev=>{ const names=animalNamesFromIds(prev.animalsTaken); const sn=(prev.staffNotes||'').trim(); const parts=[]; if(names.length) parts.push(`Animals: ${names.join(', ')}`); if(sn) parts.push(`Staff notes: &ldquo;${esc(sn)}&rdquo;`); if(!parts.length) return ''; return `<div class="notice" style="background:#e8f4fd;color:#1a4a7a;border:1px solid #a8d0f0;margin-bottom:4px;"><strong>Previous visit (${fmtShortDate(prev.date)}):</strong> ${parts.join(' — ')}</div>`; }).join(''); })()}
       <div class="add-row" style="margin-top:0;align-items:center;">
         <span class="status-badge ${st==='completed'?'status-done':st==='cancelled'?'status-open':'status-progress'}">${st.charAt(0).toUpperCase()+st.slice(1)}</span>
         ${(isPast || (isManagerLogin() && s.date === todayStr())) && st!=='completed' && st!=='cancelled' ? `<button class="btn-small" onclick="setShowStatus(${s.id},'completed')">Mark Completed</button>` : ''}
@@ -14591,6 +14613,11 @@ function renderShowManagerCard(s, viewDate, dayNum, totalDays){
           ${takenSpecies.length ? `<div style="margin-top:8px;font-size:13px;color:#1a5a1a;font-weight:600;">Selected: ${takenSpecies.join(', ')}</div>` : ''}
         </div>`;
       })()}
+      <div class="field-block" style="background:#fffbe6;border:1px solid #d4c060;border-radius:8px;padding:10px;">
+        <label style="font-weight:700;color:#7a5a00;">Post-Show Staff Notes</label>
+        <div style="font-size:12px;color:var(--text-light);margin-bottom:6px;">Staff-reported observations after the show — shown on future bookings for this client.</div>
+        <textarea rows="3" style="width:100%;border:1px solid #d4c060;border-radius:6px;padding:8px;font-size:14px;resize:vertical;box-sizing:border-box;background:#fff;" placeholder="Leave blank if nothing to report…" onchange="saveShowField(${s.id},'staffNotes',this.value)">${esc(s.staffNotes||'')}</textarea>
+      </div>
       ${isContinuation && Object.keys(ov).length ? `
       <button class="btn-ghost" style="color:var(--red);font-size:13px;" onclick="clearDayOverride(${s.id},'${viewDate}')">Clear all overrides for this day</button>
       ` : ''}
