@@ -9495,7 +9495,7 @@ function showCardHtml(s, staffName, idx, total, dayShows, viewDate, dayNum, tota
       ${!isShowPast && conflictInfo.names.length ? `<div class="notice" style="background:#fde2e2;color:#a33;"> Scheduling conflict for ${conflictInfo.names.join(', ')} — overlapping or not enough travel time with another show that day.</div>` : ''}
       ${conflictInfo.timeOffNames.length ? `<div class="notice" style="background:#fff3cd;color:#7a5000;"> ${conflictInfo.timeOffNames.join(', ')} ${conflictInfo.timeOffNames.length===1?'has':'have'} approved time off on this day.</div>` : ''}
       ${isRepeat ? `<div class="notice" style="background:#fff3cd;color:#7a5000;"> Repeat client — ${repeatCount} shows booked. Review animal list before this show.</div>` : ''}
-      ${(()=>{ const prevList=getPrevClientShows(s); if(!prevList.length) return ''; return prevList.map(prev=>{ const names=animalNamesFromIds(prev.animalsTaken); const sn=(prev.staffNotes||'').trim(); const parts=[]; if(names.length) parts.push(`Animals: ${names.join(', ')}`); if(sn) parts.push(`Staff notes: &ldquo;${esc(sn)}&rdquo;`); if(!parts.length) return ''; return `<div class="notice" style="background:#e8f4fd;color:#1a4a7a;border:1px solid #a8d0f0;margin-bottom:4px;"><strong>Previous visit (${fmtShortDate(prev.date)}):</strong> ${parts.join(' — ')}</div>`; }).join(''); })()}
+      ${(()=>{ const prevList=getPrevClientShows(s); if(!prevList.length) return ''; return prevList.map(prev=>{ const species=animalSpeciesFromIds(prev.animalsTaken); const sn=(prev.staffNotes||'').trim(); const parts=[]; if(species.length) parts.push(`Animals: ${species.join(', ')}`); if(sn) parts.push(`Staff notes: &ldquo;${esc(sn)}&rdquo;`); if(!parts.length) return ''; return `<div class="notice" style="background:#e8f4fd;color:#1a4a7a;border:1px solid #a8d0f0;margin-bottom:4px;"><strong>Previous visit (${fmtShortDate(prev.date)}):</strong> ${parts.join(' — ')}</div>`; }).join(''); })()}
       ${!isShowPast && chainTooTight ? `<div class="notice" style="background:#fde2e2;color:#a33;"> Not enough time to travel from "${prevShow.title}" (ends ${prevShow.endTime}) and still arrive ${CHAINED_SHOW_MIN_BUFFER_MIN} min early — would need to leave by ${fmtHM(chainLeaveBy)}.</div>` : ''}
       ${s.overnight ? `<div class="notice" style="background:#f0e0ff;color:#5a1a8a;font-weight:700;"> This is an OVERNIGHT event — staff will be staying overnight.${s.overnightNote ? ' ' + s.overnightNote : ''}</div>` : ''}
       <div class="task-tags" style="margin-bottom:10px;">
@@ -14026,6 +14026,13 @@ function animalNamesFromIds(ids){
     return a ? a.name : null;
   }).filter(Boolean);
 }
+function animalSpeciesFromIds(ids){
+  const species = (ids||[]).map(id => {
+    const a = (DATA.animals||[]).find(x=>x.id===id);
+    return a ? (a.species||'Unknown') : null;
+  }).filter(Boolean);
+  return [...new Set(species)].sort((a,b)=>a.localeCompare(b));
+}
 function toggleShowCharacter(showId, character){
   const s = DATA.shows.find(x=>x.id===showId);
   if(!s) return;
@@ -14317,7 +14324,7 @@ function renderShowManagerCard(s, viewDate, dayNum, totalDays){
       ${missingCharacter ? `<div class="notice" style="background:#fff5ec;color:#a84400;"> No character selected — please choose which character(s) are doing the walkaround.</div>` : ''}
       ${missingOccasion ? `<div class="notice" style="background:#fffbe6;color:#7a5000;"> Missing occasion — please select what type of event this was.</div>` : ''}
       ${isRepeatMgr ? `<div class="notice" style="background:#fff3cd;color:#7a5000;"> Repeat client — ${repeatCountMgr} shows booked. Review animal list before this show.</div>` : ''}
-      ${(()=>{ const prevList=getPrevClientShows(s); if(!prevList.length) return ''; return prevList.map(prev=>{ const names=animalNamesFromIds(prev.animalsTaken); const sn=(prev.staffNotes||'').trim(); const parts=[]; if(names.length) parts.push(`Animals: ${names.join(', ')}`); if(sn) parts.push(`Staff notes: &ldquo;${esc(sn)}&rdquo;`); if(!parts.length) return ''; return `<div class="notice" style="background:#e8f4fd;color:#1a4a7a;border:1px solid #a8d0f0;margin-bottom:4px;"><strong>Previous visit (${fmtShortDate(prev.date)}):</strong> ${parts.join(' — ')}</div>`; }).join(''); })()}
+      ${(()=>{ const prevList=getPrevClientShows(s); if(!prevList.length) return ''; return prevList.map(prev=>{ const species=animalSpeciesFromIds(prev.animalsTaken); const sn=(prev.staffNotes||'').trim(); const parts=[]; if(species.length) parts.push(`Animals: ${species.join(', ')}`); if(sn) parts.push(`Staff notes: &ldquo;${esc(sn)}&rdquo;`); if(!parts.length) return ''; return `<div class="notice" style="background:#e8f4fd;color:#1a4a7a;border:1px solid #a8d0f0;margin-bottom:4px;"><strong>Previous visit (${fmtShortDate(prev.date)}):</strong> ${parts.join(' — ')}</div>`; }).join(''); })()}
       <div class="add-row" style="margin-top:0;align-items:center;">
         <span class="status-badge ${st==='completed'?'status-done':st==='cancelled'?'status-open':'status-progress'}">${st.charAt(0).toUpperCase()+st.slice(1)}</span>
         ${(isPast || (isManagerLogin() && s.date === todayStr())) && st!=='completed' && st!=='cancelled' ? `<button class="btn-small" onclick="setShowStatus(${s.id},'completed')">Mark Completed</button>` : ''}
