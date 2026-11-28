@@ -1229,6 +1229,7 @@ function normalizeData(d){
     if(s.occasion===undefined) s.occasion='';
     if(s.animalsTaken===undefined) s.animalsTaken=[];
     if(s.staffNotes===undefined) s.staffNotes='';
+    if(s.paymentNote===undefined) s.paymentNote='';
     if(s.requiresVSC===undefined) s.requiresVSC=false;
     if(s.presentationCount===undefined) s.presentationCount=1;
     if(s.discountPrice===undefined) s.discountPrice=null;
@@ -9365,6 +9366,15 @@ function unmarkDeparted(showId, date){
   const active = document.querySelector('nav.tabs button.active');
   showTab(active ? active.id.replace('tabbtn-','') : 'shows');
 }
+function setPaymentNote(showId, val){
+  const s = DATA.shows.find(x=>x.id===showId);
+  if(!s) return;
+  // Toggle off if already selected
+  s.paymentNote = (s.paymentNote === val) ? '' : val;
+  saveData();
+  const active = document.querySelector('nav.tabs button.active');
+  showTab(active ? active.id.replace('tabbtn-','') : 'shows');
+}
 function thisWeekRange(){
   const now = new Date();
   const day = now.getDay();
@@ -9529,6 +9539,15 @@ function showCardHtml(s, staffName, idx, total, dayShows, viewDate, dayNum, tota
         </div>
       </div>` : ''}
       ${arrivalHtml}
+      ${!s.paid ? `<div class="field-block" style="background:#fef9ec;border:1px solid #e6c84a;border-radius:8px;padding:10px;margin-top:4px;">
+        <label style="font-weight:700;color:#7a5a00;margin-bottom:8px;display:block;">Payment</label>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          ${[['cash','Paid by cash'],['said_paid','Said they paid'],['will_send','Payment will be sent'],['not_asked','Did not ask']].map(([v,lbl])=>{
+            const sel = s.paymentNote===v;
+            return `<button onclick="setPaymentNote(${s.id},'${v}')" style="border:2px solid ${sel?'#b08000':'#d4c060'};border-radius:8px;padding:6px 14px;font-size:14px;cursor:pointer;background:${sel?'#f5e070':'#fff'};color:${sel?'#5a3a00':'#7a5a00'};font-weight:${sel?'700':'400'};">${sel?'&#10003; ':''} ${lbl}</button>`;
+          }).join('')}
+        </div>
+      </div>` : ''}
       ${(()=>{
         const activeAnimals = (DATA.animals||[]).filter(a=>!a.archived);
         if(!activeAnimals.length) return '';
@@ -14108,7 +14127,7 @@ function addShowManager(){
   const overnight = isFair ? !!(document.getElementById('new-show-overnight')&&document.getElementById('new-show-overnight').checked) : false;
   const overnightNote = overnight ? (val('new-show-overnightnote')||'') : '';
   // Always save — conflicts are visible as red cards in the manager view
-  DATA.shows.push({id:nextId(DATA.shows), title, date, endDate, overnight, overnightNote, startTime, endTime, staffNames, vehicle, travelMinutes, arrivalBufferMinutes, clientName, clientPhone, clientEmail, region, childApplicable, childName, address, language, showTypes, characters, occasion, notes, staffNotes:'', mileageCharge, presentationCount, discountPrice, paid, requiresVSC, status:'scheduled'});
+  DATA.shows.push({id:nextId(DATA.shows), title, date, endDate, overnight, overnightNote, startTime, endTime, staffNames, vehicle, travelMinutes, arrivalBufferMinutes, clientName, clientPhone, clientEmail, region, childApplicable, childName, address, language, showTypes, characters, occasion, notes, staffNotes:'', paymentNote:'', mileageCharge, presentationCount, discountPrice, paid, requiresVSC, status:'scheduled'});
   saveData();
   SHOW_MGR_ADD_FORM = false;
   showTab('manager');
@@ -14358,6 +14377,10 @@ function renderShowManagerCard(s, viewDate, dayNum, totalDays){
           <label class="checkbox-line"><input type="checkbox" ${s.paid?'checked':''} onchange="toggleShowBool(${s.id},'paid')"> Paid</label>
         </div>
       </div>
+      ${!s.paid && s.paymentNote ? `<div class="field-block" style="background:#fef9ec;border:1px solid #e6c84a;border-radius:8px;padding:8px 12px;">
+        <span style="font-weight:700;color:#7a5a00;">Payment note (staff): </span>
+        <span style="color:#5a3a00;">${({'cash':'Paid by cash','said_paid':'Said they paid','will_send':'Payment will be sent','not_asked':'Did not ask'})[s.paymentNote]||s.paymentNote}</span>
+      </div>` : ''}
       ${s.showTypes&&s.showTypes.some(t=>FAIRS_SHOW_TYPES.includes(t)) ? `
       <div class="field-block" style="background:#fdf4ff; border:1px solid #d4c5f9; border-radius:8px; padding:10px;">
         <label class="checkbox-line"><input type="checkbox" ${s.overnight?'checked':''} onchange="toggleShowBool(${s.id},'overnight')">  Overnight Event (staff stays overnight)</label>
