@@ -14006,8 +14006,8 @@ function getPrevClientAnimals(show){
     .sort((a,b) => b.date.localeCompare(a.date));
   return prev.length ? prev[0] : null;
 }
-// Returns up to `limit` past shows for the same client that have animals taken or staff notes
-function getPrevClientShows(show, limit=3){
+// Returns all past shows for the same client that have animals taken or staff notes, most recent first
+function getPrevClientShows(show){
   if(!show.clientName && !show.clientEmail) return [];
   const name = (show.clientName||'').trim().toLowerCase();
   const email = (show.clientEmail||'').trim().toLowerCase();
@@ -14017,8 +14017,7 @@ function getPrevClientShows(show, limit=3){
                   ((name && (ps.clientName||'').trim().toLowerCase() === name) ||
                    (email && (ps.clientEmail||'').trim().toLowerCase() === email)) &&
                   ((ps.animalsTaken||[]).length > 0 || (ps.staffNotes||'').trim()))
-    .sort((a,b) => b.date.localeCompare(a.date))
-    .slice(0, limit);
+    .sort((a,b) => b.date.localeCompare(a.date));
 }
 function animalNamesFromIds(ids){
   return (ids||[]).map(id => {
