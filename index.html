@@ -1629,9 +1629,11 @@ function mergeShowArrivals(incomingShows, localShows){
   localShows.forEach(localS => {
     const idx = result.findIndex(s => s.id === localS.id);
     if(idx === -1){
-      // Show exists locally but not in incoming cloud data — preserve it so it isn't lost
-      // (happens when a realtime event arrives in the brief window between saving locally
-      // and the cloud push completing — without this the new show disappears)
+      // Show exists locally but not in incoming cloud data.
+      // Skip it if it was explicitly deleted (tracked in _deletedShowIds) — otherwise
+      // preserve it so a newly-added show isn't lost during a sync race.
+      const deletedIds = DATA._deletedShowIds || [];
+      if(deletedIds.includes(localS.id)) return;
       result.push(Object.assign({}, localS));
       changed = true;
       return;
@@ -8083,6 +8085,11 @@ function undoTask(id){
 function deleteRow(key, id){
   if(!confirm('Delete this permanently? This cannot be undone.')) return;
   DATA[key] = DATA[key].filter(x=>x.id!==id);
+  // Track deleted IDs so the cloud-merge orphan guard doesn't re-insert them
+  if(key === 'shows'){
+    if(!DATA._deletedShowIds) DATA._deletedShowIds = [];
+    if(!DATA._deletedShowIds.includes(id)) DATA._deletedShowIds.push(id);
+  }
   saveData();
   showTab(document.querySelector('nav.tabs button.active').id.replace('tabbtn-',''));
 }
