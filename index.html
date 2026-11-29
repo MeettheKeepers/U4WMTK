@@ -362,6 +362,12 @@
   tr:last-child td{ border-bottom:none; }
 
   .add-row{ display:flex; gap:10px; margin-top:16px; flex-wrap:wrap; }
+  .client-ac-wrap{ position:relative; flex:1; min-width:160px; }
+  .client-ac-wrap input{ width:100%; box-sizing:border-box; }
+  #client-suggestion-dropdown{ display:none; position:absolute; top:100%; left:0; right:0; background:#fff; border:1px solid #c8d8c8; border-radius:8px; box-shadow:0 4px 16px rgba(0,0,0,0.12); z-index:1000; max-height:240px; overflow-y:auto; margin-top:2px; }
+  .client-suggestion-item{ padding:9px 14px; cursor:pointer; font-size:14px; border-bottom:1px solid #f0f4f0; }
+  .client-suggestion-item:last-child{ border-bottom:none; }
+  .client-suggestion-item:hover{ background:#f0f8f0; }
   .add-row input, .add-row select{
     padding:9px 12px; border:1px solid var(--border); border-radius:8px; font-size:14px;
   }
@@ -7904,7 +7910,7 @@ function renderHabitatGroup(g){
   let cardStyle = 'margin-bottom:12px;';
   let statusIcon = '';
   if(hasCritical){ cardStyle += 'border:2px solid var(--red);background:rgba(200,40,40,0.06);'; statusIcon=' '; }
-  else if(allDone && all.length){ cardStyle += 'border:2px solid #2a9d5c;background:rgba(42,157,92,0.06);'; statusIcon=' '; }
+  else if(allDone && all.length){ cardStyle += 'border:2px solid #2a9d5c;background:#e6f5ec;'; statusIcon=' '; }
   // Check for dangerous animals in this task group.
   // Task group IDs (grp_xxx) and animal cardIds (c12) are unrelated systems,
   // so we match by checking if the animal's name or habitat card title appears
@@ -9366,6 +9372,48 @@ function unmarkDeparted(showId, date){
   const active = document.querySelector('nav.tabs button.active');
   showTab(active ? active.id.replace('tabbtn-','') : 'shows');
 }
+/* ── Client autocomplete for new-show form ── */
+function getClientDirectory(){
+  const map = new Map();
+  (DATA.shows||[])
+    .filter(s => s.clientName && s.clientName.trim())
+    .sort((a,b) => b.date.localeCompare(a.date))
+    .forEach(s => {
+      const key = s.clientName.trim().toLowerCase();
+      if(!map.has(key)) map.set(key, {name:s.clientName.trim(), phone:s.clientPhone||'', email:s.clientEmail||'', address:s.address||''});
+    });
+  return [...map.values()].sort((a,b)=>a.name.localeCompare(b.name));
+}
+let _clientAC = [];
+function showClientSuggestions(){
+  const inp = document.getElementById('new-show-client');
+  const dd  = document.getElementById('client-suggestion-dropdown');
+  if(!inp || !dd) return;
+  const q = inp.value.trim().toLowerCase();
+  if(!q){ dd.style.display='none'; return; }
+  _clientAC = getClientDirectory().filter(c => c.name.toLowerCase().includes(q)).slice(0,10);
+  if(!_clientAC.length){ dd.style.display='none'; return; }
+  dd.innerHTML = _clientAC.map((c,i) =>
+    `<div class="client-suggestion-item" onmousedown="selectClientAC(${i})">
+       ${esc(c.name)}
+       ${c.phone ? `<span style="color:#888;font-size:12px;margin-left:8px;">${esc(c.phone)}</span>` : ''}
+     </div>`
+  ).join('');
+  dd.style.display = 'block';
+}
+function selectClientAC(i){
+  const c = _clientAC[i];
+  if(!c) return;
+  const g = id => document.getElementById(id);
+  if(g('new-show-client'))  g('new-show-client').value  = c.name;
+  if(g('new-show-phone'))   g('new-show-phone').value   = c.phone;
+  if(g('new-show-email'))   g('new-show-email').value   = c.email;
+  if(g('new-show-address')){ g('new-show-address').value = c.address; autoFillTravelTimeNewShow(); }
+  const dd = g('client-suggestion-dropdown');
+  if(dd) dd.style.display = 'none';
+}
+function hideClientSuggestions(){ setTimeout(()=>{ const d=document.getElementById('client-suggestion-dropdown'); if(d) d.style.display='none'; },150); }
+
 function setPaymentNote(showId, val){
   const s = DATA.shows.find(x=>x.id===showId);
   if(!s) return;
@@ -14170,7 +14218,10 @@ function renderShowForm(){
       <div class="sub">Enter a start time, end time, travel time, and arrival buffer above to see the computed pack/travel/arrival schedule for this show.</div>
     </div>
     <div class="add-row">
-      <input type="text" id="new-show-client" placeholder="Client name">
+      <div class="client-ac-wrap">
+        <input type="text" id="new-show-client" placeholder="Client name" autocomplete="off" oninput="showClientSuggestions()" onblur="hideClientSuggestions()">
+        <div id="client-suggestion-dropdown"></div>
+      </div>
       <input type="text" id="new-show-phone" placeholder="Client phone">
       <input type="email" id="new-show-email" placeholder="Client email">
     </div>
