@@ -1630,10 +1630,12 @@ function mergeShowArrivals(incomingShows, localShows){
     const idx = result.findIndex(s => s.id === localS.id);
     if(idx === -1){
       // Show exists locally but not in incoming cloud data.
-      // Skip it if it was explicitly deleted (tracked in _deletedShowIds) — otherwise
-      // preserve it so a newly-added show isn't lost during a sync race.
+      // Skip it if it was explicitly deleted (tracked in _deletedShowIds).
+      // Also skip past shows — they can never be "newly added" in a sync race,
+      // so a past show missing from cloud was deliberately deleted.
       const deletedIds = DATA._deletedShowIds || [];
       if(deletedIds.includes(localS.id)) return;
+      if(localS.date && localS.date < today) return;
       result.push(Object.assign({}, localS));
       changed = true;
       return;
