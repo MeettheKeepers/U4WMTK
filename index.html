@@ -9423,6 +9423,38 @@ function selectClientAC(i){
 }
 function hideClientSuggestions(){ setTimeout(()=>{ const d=document.getElementById('client-suggestion-dropdown'); if(d) d.style.display='none'; },150); }
 
+let _clientACEdit = [], _clientACEditId = null;
+function showClientSuggestionsEdit(showId, val){
+  _clientACEditId = showId;
+  const dd = document.getElementById('client-ac-dd-'+showId);
+  if(!dd) return;
+  const q = (val||'').trim().toLowerCase();
+  if(!q){ dd.style.display='none'; return; }
+  _clientACEdit = getClientDirectory().filter(c => c.name.toLowerCase().includes(q)).slice(0,10);
+  if(!_clientACEdit.length){ dd.style.display='none'; return; }
+  dd.innerHTML = _clientACEdit.map((c,i) =>
+    `<div class="client-suggestion-item" onmousedown="selectClientACEdit(${showId},${i})">
+       ${esc(c.name)}
+       ${c.phone ? `<span style="color:#888;font-size:12px;margin-left:8px;">${esc(c.phone)}</span>` : ''}
+     </div>`
+  ).join('');
+  dd.style.display = 'block';
+}
+function selectClientACEdit(showId, i){
+  const c = _clientACEdit[i];
+  if(!c) return;
+  const s = DATA.shows.find(x=>x.id===showId);
+  if(!s) return;
+  s.clientName  = c.name;
+  s.clientPhone = c.phone;
+  s.clientEmail = c.email;
+  if(c.address) s.address = c.address;
+  saveData();
+  const active = document.querySelector('nav.tabs button.active');
+  showTab(active ? active.id.replace('tabbtn-','') : 'manager');
+}
+function hideClientSuggestionsEdit(showId){ setTimeout(()=>{ const d=document.getElementById('client-ac-dd-'+showId); if(d) d.style.display='none'; },150); }
+
 function setPaymentNote(showId, val){
   const s = DATA.shows.find(x=>x.id===showId);
   if(!s) return;
@@ -14514,17 +14546,21 @@ function renderShowManagerCard(s, viewDate, dayNum, totalDays){
       </div>
       ${overtime ? s.staffNames.map(n=>`<div class="notice"> ${n}'s estimated day is ${fmtDuration(plan.totalMinutes)} (over 8 hours).</div>`).join('') : ''}
       <div class="add-row" style="margin-top:0;">
-        <div class="field-block" style="flex:1; min-width:160px;">
+        <div class="field-block" style="flex:1; min-width:160px; position:relative;">
           <label>Client name</label>
-          <input type="text" value="${esc(s.clientName)}" onchange="saveShowField(${s.id},'clientName',this.value)">
+          <input type="text" value="${esc(s.clientName)}" autocomplete="off"
+            oninput="showClientSuggestionsEdit(${s.id},this.value)"
+            onblur="hideClientSuggestionsEdit(${s.id})"
+            onchange="saveShowField(${s.id},'clientName',this.value)">
+          <div id="client-ac-dd-${s.id}" style="display:none;position:absolute;top:100%;left:0;right:0;background:#fff;border:1px solid #c8d8c8;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,0.12);z-index:1000;max-height:220px;overflow-y:auto;margin-top:2px;"></div>
         </div>
         <div class="field-block" style="flex:1; min-width:160px;">
           <label>Client phone</label>
-          <input type="text" value="${esc(s.clientPhone)}" onchange="saveShowField(${s.id},'clientPhone',this.value)">
+          <input type="text" id="client-ph-${s.id}" value="${esc(s.clientPhone)}" onchange="saveShowField(${s.id},'clientPhone',this.value)">
         </div>
         <div class="field-block" style="flex:1; min-width:200px;">
           <label>Client email</label>
-          <input type="email" value="${esc(s.clientEmail||'')}" onchange="saveShowField(${s.id},'clientEmail',this.value)">
+          <input type="email" id="client-em-${s.id}" value="${esc(s.clientEmail||'')}" onchange="saveShowField(${s.id},'clientEmail',this.value)">
         </div>
       </div>
       <div class="field-block">
