@@ -12891,9 +12891,29 @@ let MGR_ALL_TASKS_OPEN = true; // All Tasks card expanded by default
 let SHOW_MGR_VIEW = 'upcoming';
 let ARCHIVE_YEAR = null; // which year tab is selected in archive view
 let ARCHIVE_SHOW_FILTER = null; // null | 'unpaid' | 'missing_contact' | 'conflicts' | 'missing_occasion' | 'not_completed' | 'missing_location' | 'missing_travel' | 'missing_region'
+let UPCOMING_SHOW_FILTER = null; // null | 'missing_info' | 'missing_contact' | 'missing_occasion' | 'missing_vehicle' | 'missing_location' | 'missing_travel' | 'conflicts'
 function setArchiveFilter(f){
   ARCHIVE_SHOW_FILTER = (ARCHIVE_SHOW_FILTER === f) ? null : f; // toggle
   showTab('manager');
+}
+function setUpcomingFilter(f){
+  UPCOMING_SHOW_FILTER = (UPCOMING_SHOW_FILTER === f) ? null : f; // toggle
+  showTab('manager');
+}
+function _upcomingShowMatchesFilter(s, f){
+  if(!f) return true;
+  const needsOcc = (s.showTypes||[]).some(t=>OCCASION_SHOW_TYPES.includes(t));
+  if(f==='missing_info')     return !s.staffNames.length || !s.showTypes.length;
+  if(f==='missing_contact')  return !s.clientPhone || !s.clientEmail;
+  if(f==='missing_occasion') return needsOcc && (!s.occasion || s.occasion==='Unknown');
+  if(f==='missing_vehicle')  return !s.vehicle || s.vehicle.trim().length === 0;
+  if(f==='missing_location') return !s.address || s.address.trim().length < 5;
+  if(f==='missing_travel')   return !s.travelMinutes || s.travelMinutes === 0;
+  if(f==='conflicts')        return !s.staffNames.length || !s.showTypes.length
+                                 || !s.vehicle || s.vehicle.trim().length === 0
+                                 || (needsOcc && (!s.occasion||s.occasion==='Unknown'))
+                                 || !s.clientPhone || !s.clientEmail;
+  return true;
 }
 function _archiveShowMatchesFilter(s, f){
   if(!f) return true;
@@ -12918,6 +12938,7 @@ function setShowMgrView(v){
   SHOW_MGR_VIEW = v;
   EXPANDED_ARCHIVE_SHOWS = {};
   ARCHIVE_SHOW_FILTER = null;
+  UPCOMING_SHOW_FILTER = null;
   if(v === 'archive'){
     const pastShows = DATA.shows.filter(s=>!isShowUpcoming(s));
     const years = [...new Set(pastShows.map(s=>(s.date||'').slice(0,4)))].filter(Boolean).sort().reverse();
@@ -15988,7 +16009,10 @@ function renderManager(){
     const archiveList = ARCHIVE_SHOW_FILTER
       ? archiveByYear.filter(s=>_archiveShowMatchesFilter(s, ARCHIVE_SHOW_FILTER))
       : archiveByYear;
-    const list = SHOW_MGR_VIEW === 'upcoming' ? upcomingShows : archiveList;
+    const upcomingFiltered = UPCOMING_SHOW_FILTER
+      ? upcomingShows.filter(s=>_upcomingShowMatchesFilter(s, UPCOMING_SHOW_FILTER))
+      : upcomingShows;
+    const list = SHOW_MGR_VIEW === 'upcoming' ? upcomingFiltered : archiveList;
     // Expand multi-day shows into per-day instances for manager view
     const mgrInstances = [];
     list.forEach(s=>{
@@ -16023,6 +16047,34 @@ function renderManager(){
           <button class="detail-tab-btn ${SHOW_MGR_VIEW==='archive'?'active':''}" onclick="setShowMgrView('archive')">Archive / Past (${pastShows.length} show${pastShows.length===1?'':'s'})</button>
         </div>
         ${archiveYearTabsHtml}
+        ${SHOW_MGR_VIEW === 'upcoming' ? (()=>{
+          const pool = upcomingShows;
+          const counts = {
+            missing_info:     pool.filter(s=>_upcomingShowMatchesFilter(s,'missing_info')).length,
+            missing_contact:  pool.filter(s=>_upcomingShowMatchesFilter(s,'missing_contact')).length,
+            missing_occasion: pool.filter(s=>_upcomingShowMatchesFilter(s,'missing_occasion')).length,
+            missing_vehicle:  pool.filter(s=>_upcomingShowMatchesFilter(s,'missing_vehicle')).length,
+            missing_location: pool.filter(s=>_upcomingShowMatchesFilter(s,'missing_location')).length,
+            missing_travel:   pool.filter(s=>_upcomingShowMatchesFilter(s,'missing_travel')).length,
+            conflicts:        pool.filter(s=>_upcomingShowMatchesFilter(s,'conflicts')).length,
+          };
+          const btn = (key, label, activeColor, dotColor) => {
+            const active = UPCOMING_SHOW_FILTER === key;
+            const cnt = counts[key];
+            return `<button onclick="setUpcomingFilter('${key}')" style="display:inline-flex;align-items:center;gap:5px;padding:4px 12px;border-radius:16px;border:1.5px solid ${active?activeColor:'var(--border)'};background:${active?activeColor+'22':'#fff'};color:${active?activeColor:'#444'};font-size:12px;font-weight:600;cursor:pointer;">${cnt>0?`<span style="width:7px;height:7px;border-radius:50%;background:${dotColor};display:inline-block;"></span>`:''}${label} (${cnt})</button>`;
+          };
+          return `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;padding:10px 12px;background:#f9f9f9;border-radius:8px;border:1px solid var(--border);">
+            <span style="font-size:12px;color:#888;align-self:center;margin-right:4px;">Filter:</span>
+            ${btn('missing_info',     'Missing Info',        '#7c3fad', '#7c3fad')}
+            ${btn('missing_contact',  'Missing Contact',     '#555555', '#b0b0b0')}
+            ${btn('missing_occasion', 'Missing Occasion',    '#b07a00', '#e6a817')}
+            ${btn('missing_vehicle',  'Missing Vehicle',     '#b05000', '#e07020')}
+            ${btn('missing_location', 'Missing Location',    '#1a5fa8', '#3b82f6')}
+            ${btn('missing_travel',   'Missing Travel Time', '#1a7a5e', '#1a7a5e')}
+            ${btn('conflicts',        'Has Issues',          '#c0453a', '#c0453a')}
+            ${UPCOMING_SHOW_FILTER?`<button onclick="setUpcomingFilter(null)" style="padding:4px 10px;border-radius:16px;border:1px solid #ccc;background:#fff;color:#666;font-size:12px;cursor:pointer;">Clear ×</button>`:''}
+          </div>`;
+        })() : ''}
         ${SHOW_MGR_VIEW === 'archive' ? (()=>{
           const yr = ARCHIVE_YEAR || null;
           const pool = yr ? pastShows.filter(s=>(s.date||'').startsWith(yr)) : pastShows;
