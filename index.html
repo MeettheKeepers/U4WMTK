@@ -1240,6 +1240,10 @@ function normalizeData(d){
     if(s.requiresVSC===undefined) s.requiresVSC=false;
     if(s.presentationCount===undefined) s.presentationCount=1;
     if(s.discountPrice===undefined) s.discountPrice=null;
+    if(s.depositAmount===undefined) s.depositAmount=null;
+    if(s.depositPaid===undefined) s.depositPaid=false;
+    if(s.balanceAmount===undefined) s.balanceAmount=null;
+    if(s.balancePaid===undefined) s.balancePaid=false;
     // Ensure array fields always exist — prevents crashes in showDateGroupStatus and showConflictInfo
     if(!s.staffNames) s.staffNames = [];
     if(!s.showTypes) s.showTypes = s.showType ? [s.showType] : [];
@@ -8884,6 +8888,11 @@ function showStdPrice(s){
 }
 // Effective revenue for any show type (discount overrides std price)
 function showRevenue(s){
+  // For Fairs/Festivals shows use deposit + balance total when set
+  const isFairs = (s.showTypes||[]).some(t=>FAIRS_SHOW_TYPES.includes(t));
+  if(isFairs && (s.depositAmount!=null || s.balanceAmount!=null)){
+    return (parseFloat(s.depositAmount)||0) + (parseFloat(s.balanceAmount)||0);
+  }
   if(s.discountPrice!=null && s.discountPrice!=='') return parseFloat(s.discountPrice)||0;
   return showStdPrice(s);
 }
@@ -12892,6 +12901,18 @@ let SHOW_MGR_VIEW = 'upcoming';
 let ARCHIVE_YEAR = null; // which year tab is selected in archive view
 let ARCHIVE_SHOW_FILTER = null; // null | 'unpaid' | 'missing_contact' | 'conflicts' | 'missing_occasion' | 'not_completed' | 'missing_location' | 'missing_travel' | 'missing_region'
 let UPCOMING_SHOW_FILTER = null; // null | 'missing_info' | 'missing_contact' | 'missing_occasion' | 'missing_vehicle' | 'missing_location' | 'missing_travel' | 'conflicts'
+let SHOW_FIELD_FILTER = {region: null, occasion: null, showType: null}; // cross-view field filters
+function setShowFieldFilter(field, val){
+  SHOW_FIELD_FILTER = {...SHOW_FIELD_FILTER, [field]: val || null};
+  showTab('manager');
+}
+function _applyFieldFilter(shows){
+  let list = shows;
+  if(SHOW_FIELD_FILTER.region)   list = list.filter(s=>(s.region||'').trim() === SHOW_FIELD_FILTER.region);
+  if(SHOW_FIELD_FILTER.occasion) list = list.filter(s=>(s.occasion||'') === SHOW_FIELD_FILTER.occasion);
+  if(SHOW_FIELD_FILTER.showType) list = list.filter(s=>(s.showTypes||[]).includes(SHOW_FIELD_FILTER.showType));
+  return list;
+}
 function setArchiveFilter(f){
   ARCHIVE_SHOW_FILTER = (ARCHIVE_SHOW_FILTER === f) ? null : f; // toggle
   showTab('manager');
@@ -12900,16 +12921,22 @@ function setUpcomingFilter(f){
   UPCOMING_SHOW_FILTER = (UPCOMING_SHOW_FILTER === f) ? null : f; // toggle
   showTab('manager');
 }
+function _fairsDepositOwing(s){
+  const isFairs = (s.showTypes||[]).some(t=>FAIRS_SHOW_TYPES.includes(t));
+  if(!isFairs) return false;
+  return (s.depositAmount!=null && !s.depositPaid) || (s.balanceAmount!=null && !s.balancePaid);
+}
 function _upcomingShowMatchesFilter(s, f){
   if(!f) return true;
   const needsOcc = (s.showTypes||[]).some(t=>OCCASION_SHOW_TYPES.includes(t));
-  if(f==='missing_info')     return !s.staffNames.length || !s.showTypes.length;
-  if(f==='missing_contact')  return !s.clientPhone || !s.clientEmail;
-  if(f==='missing_occasion') return needsOcc && (!s.occasion || s.occasion==='Unknown');
-  if(f==='missing_vehicle')  return !s.vehicle || s.vehicle.trim().length === 0;
-  if(f==='missing_location') return !s.address || s.address.trim().length < 5;
-  if(f==='missing_travel')   return !s.travelMinutes || s.travelMinutes === 0;
-  if(f==='conflicts')        return !s.staffNames.length || !s.showTypes.length
+  if(f==='missing_info')      return !s.staffNames.length || !s.showTypes.length;
+  if(f==='missing_contact')   return !s.clientPhone || !s.clientEmail;
+  if(f==='missing_occasion')  return needsOcc && (!s.occasion || s.occasion==='Unknown');
+  if(f==='missing_vehicle')   return !s.vehicle || s.vehicle.trim().length === 0;
+  if(f==='missing_location')  return !s.address || s.address.trim().length < 5;
+  if(f==='missing_travel')    return !s.travelMinutes || s.travelMinutes === 0;
+  if(f==='deposit_owing')     return _fairsDepositOwing(s);
+  if(f==='conflicts')         return !s.staffNames.length || !s.showTypes.length
                                  || !s.vehicle || s.vehicle.trim().length === 0
                                  || (needsOcc && (!s.occasion||s.occasion==='Unknown'))
                                  || !s.clientPhone || !s.clientEmail;
@@ -13060,6 +13087,11 @@ function saveShowField(id, field, value){
     }
   }
   s[field] = value;
+  // Auto-sync paid status for Fairs shows when both deposit and balance are marked paid
+  if(field === 'depositPaid' || field === 'balancePaid'){
+    const isFairs = (s.showTypes||[]).some(t=>FAIRS_SHOW_TYPES.includes(t));
+    if(isFairs && s.depositPaid && s.balancePaid) s.paid = true;
+  }
   saveData();
   showTab('manager');
 }
@@ -14449,6 +14481,11 @@ function renderShowManagerCard(s, viewDate, dayNum, totalDays){
         </div>
         <button class="btn-ghost" onclick="deleteRow('shows',${s.id})">Remove</button>
       </div>
+      <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px;">
+        ${(s.showTypes||[]).map(t=>`<span onclick="setShowFieldFilter('showType','${esc(t)}')" style="display:inline-block;padding:1px 8px;border-radius:10px;border:1px solid #c5d8f0;background:#e8f4ff;color:#1a5fa8;font-size:11px;font-weight:600;cursor:pointer;" title="Filter by show type">${esc(t)}</span>`).join('')}
+        ${s.occasion&&s.occasion!=='Unknown'?`<span onclick="setShowFieldFilter('occasion','${esc(s.occasion)}')" style="display:inline-block;padding:1px 8px;border-radius:10px;border:1px solid #a0d4a0;background:#edfaf2;color:#1a6a2e;font-size:11px;font-weight:600;cursor:pointer;" title="Filter by occasion">${esc(s.occasion)}</span>`:''}
+        ${(s.region||'').trim()?`<span onclick="setShowFieldFilter('region','${esc((s.region||'').trim())}')" style="display:inline-block;padding:1px 8px;border-radius:10px;border:1px solid #d0c0f0;background:#f4f0ff;color:#5a2aaa;font-size:11px;font-weight:600;cursor:pointer;" title="Filter by region">${esc((s.region||'').trim())}</span>`:''}
+      </div>
       ${isContinuation ? `<div class="notice" style="background:#e8f4ff;color:#1a5fa8;font-size:13px;">Changing times or notes here only affects Day ${dayNum}. Staff, client, vehicle and other details are shared across all days.</div>` : ''}
       ${missingMgr && !mgrConflictActive ? `<div class="notice" style="background:#f0e0ff;color:#5a1a8a;"> Missing: ${[!s.staffNames.length?'no staff assigned':null,!s.showTypes.length?'no package/show type':null,(!isPast&&!s.vehicle)?'no vehicle':null].filter(Boolean).join(', ')}.</div>` : ''}
       ${!isPast && conflictInfo.names.length ? `<div class="notice" style="background:#fde2e2;color:#a33;"> Scheduling conflict for ${conflictInfo.names.join(', ')} — overlapping or not enough travel time with another show that day. Adjust times, travel, or arrival buffer to clear this.</div>` : ''}
@@ -14495,6 +14532,38 @@ function renderShowManagerCard(s, viewDate, dayNum, totalDays){
       ${!s.paid && s.paymentNote ? `<div class="field-block" style="background:#fef9ec;border:1px solid #e6c84a;border-radius:8px;padding:8px 12px;">
         <span style="font-weight:700;color:#7a5a00;">Payment note (staff): </span>
         <span style="color:#5a3a00;">${({'cash':'Paid by cash','said_paid':'Said they paid','will_send':'Payment will be sent','not_asked':'Did not ask'})[s.paymentNote]||s.paymentNote}</span>
+      </div>` : ''}
+      ${s.showTypes&&s.showTypes.some(t=>FAIRS_SHOW_TYPES.includes(t)) && !isContinuation ? `
+      <div class="field-block" style="background:#f0faf8; border:1px solid #7dcfb0; border-radius:8px; padding:12px;">
+        <label style="color:#1a5a40; font-weight:700; margin-bottom:10px; display:block;">Deposit &amp; Balance</label>
+        <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;">
+          <div style="flex:1;min-width:140px;">
+            <label style="font-size:12px;color:#555;">Deposit amount ($)</label>
+            <input type="number" min="0" step="0.01" value="${s.depositAmount!=null?parseFloat(s.depositAmount).toFixed(2):''}" placeholder="0.00" onchange="saveShowField(${s.id},'depositAmount',this.value===''?null:parseFloat(this.value))" style="margin-top:4px;">
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;padding-bottom:4px;">
+            ${s.depositPaid
+              ? `<span style="color:#1a7a3a;font-weight:700;font-size:13px;">&#10003; Deposit Paid</span> <button class="btn-ghost" style="font-size:12px;" onclick="saveShowField(${s.id},'depositPaid',false);showTab('manager')">Undo</button>`
+              : `<button class="btn-small" style="background:#1a7a3a;border-color:#1a7a3a;" onclick="saveShowField(${s.id},'depositPaid',true);showTab('manager')">Mark Deposit Paid</button>`}
+          </div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-top:10px;">
+          <div style="flex:1;min-width:140px;">
+            <label style="font-size:12px;color:#555;">Balance amount ($)</label>
+            <input type="number" min="0" step="0.01" value="${s.balanceAmount!=null?parseFloat(s.balanceAmount).toFixed(2):''}" placeholder="0.00" onchange="saveShowField(${s.id},'balanceAmount',this.value===''?null:parseFloat(this.value))" style="margin-top:4px;">
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;padding-bottom:4px;">
+            ${s.balancePaid
+              ? `<span style="color:#1a7a3a;font-weight:700;font-size:13px;">&#10003; Balance Paid</span> <button class="btn-ghost" style="font-size:12px;" onclick="saveShowField(${s.id},'balancePaid',false);showTab('manager')">Undo</button>`
+              : `<button class="btn-small" style="background:#1a5fa8;border-color:#1a5fa8;" onclick="saveShowField(${s.id},'balancePaid',true);showTab('manager')">Mark Balance Paid</button>`}
+          </div>
+        </div>
+        ${(s.depositAmount!=null||s.balanceAmount!=null) ? `
+        <div style="margin-top:10px;padding-top:8px;border-top:1px solid #a0d4c0;display:flex;align-items:center;gap:16px;">
+          <span style="font-weight:700;color:#1a3a2a;font-size:14px;">Total: $${((parseFloat(s.depositAmount)||0)+(parseFloat(s.balanceAmount)||0)).toFixed(2)}</span>
+          <span style="font-size:12px;color:#555;">(used as show revenue)</span>
+          ${s.depositPaid && s.balancePaid ? `<span style="color:#1a7a3a;font-weight:700;font-size:13px;">&#10003; Fully Paid</span>` : ''}
+        </div>` : ''}
       </div>` : ''}
       ${s.showTypes&&s.showTypes.some(t=>FAIRS_SHOW_TYPES.includes(t)) ? `
       <div class="field-block" style="background:#fdf4ff; border:1px solid #d4c5f9; border-radius:8px; padding:10px;">
@@ -16006,12 +16075,12 @@ function renderManager(){
     const archiveByYear = SHOW_MGR_VIEW === 'archive' && ARCHIVE_YEAR
       ? pastShows.filter(s=>(s.date||'').startsWith(ARCHIVE_YEAR))
       : pastShows;
-    const archiveList = ARCHIVE_SHOW_FILTER
+    const archiveList = _applyFieldFilter(ARCHIVE_SHOW_FILTER
       ? archiveByYear.filter(s=>_archiveShowMatchesFilter(s, ARCHIVE_SHOW_FILTER))
-      : archiveByYear;
-    const upcomingFiltered = UPCOMING_SHOW_FILTER
+      : archiveByYear);
+    const upcomingFiltered = _applyFieldFilter(UPCOMING_SHOW_FILTER
       ? upcomingShows.filter(s=>_upcomingShowMatchesFilter(s, UPCOMING_SHOW_FILTER))
-      : upcomingShows;
+      : upcomingShows);
     const list = SHOW_MGR_VIEW === 'upcoming' ? upcomingFiltered : archiveList;
     // Expand multi-day shows into per-day instances for manager view
     const mgrInstances = [];
@@ -16042,6 +16111,25 @@ function renderManager(){
       <div class="card">
         <h2>Show Management</h2>
         <div class="sub">Add and edit every show here. Staff only see the read-only Shows tab. A show automatically moves from Upcoming to Archive / Past the day after it happens — there's no manual archive step.</div>
+        ${(()=>{
+          const allShows = DATA.shows;
+          const regions  = [...new Set(allShows.map(s=>(s.region||'').trim()).filter(Boolean))].sort();
+          const occasions= [...new Set(allShows.map(s=>s.occasion||'').filter(Boolean))].sort();
+          const showTypes= [...new Set(allShows.flatMap(s=>s.showTypes||[]))].sort();
+          const hasAny   = SHOW_FIELD_FILTER.region || SHOW_FIELD_FILTER.occasion || SHOW_FIELD_FILTER.showType;
+          const sel = (field, opts, placeholder) => `
+            <select onchange="setShowFieldFilter('${field}',this.value)" style="font-size:13px;padding:5px 8px;border-radius:8px;border:1.5px solid ${SHOW_FIELD_FILTER[field]?'#1a5fa8':'var(--border)'};background:${SHOW_FIELD_FILTER[field]?'#e8f4ff':'#fff'};color:${SHOW_FIELD_FILTER[field]?'#1a5fa8':'#444'};font-weight:${SHOW_FIELD_FILTER[field]?'700':'400'};cursor:pointer;">
+              <option value="">${placeholder}</option>
+              ${opts.map(o=>`<option value="${esc(o)}" ${SHOW_FIELD_FILTER[field]===o?'selected':''}>${esc(o)}</option>`).join('')}
+            </select>`;
+          return `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px;padding:8px 10px;background:#f4f8ff;border-radius:8px;border:1px solid #d0e4ff;">
+            <span style="font-size:12px;color:#555;font-weight:600;">Search:</span>
+            ${sel('region',   regions,   'All Regions')}
+            ${sel('occasion', occasions, 'All Occasions')}
+            ${sel('showType', showTypes, 'All Show Types')}
+            ${hasAny ? `<button onclick="SHOW_FIELD_FILTER={region:null,occasion:null,showType:null};showTab('manager');" style="padding:4px 10px;border-radius:16px;border:1px solid #ccc;background:#fff;color:#666;font-size:12px;cursor:pointer;">Clear ×</button>` : ''}
+          </div>`;
+        })()}
         <div class="detail-tabs">
           <button class="detail-tab-btn ${SHOW_MGR_VIEW==='upcoming'?'active':''}" onclick="setShowMgrView('upcoming')">Upcoming (${upcomingShows.length} show${upcomingShows.length===1?'':'s'})</button>
           <button class="detail-tab-btn ${SHOW_MGR_VIEW==='archive'?'active':''}" onclick="setShowMgrView('archive')">Archive / Past (${pastShows.length} show${pastShows.length===1?'':'s'})</button>
@@ -16056,6 +16144,7 @@ function renderManager(){
             missing_vehicle:  pool.filter(s=>_upcomingShowMatchesFilter(s,'missing_vehicle')).length,
             missing_location: pool.filter(s=>_upcomingShowMatchesFilter(s,'missing_location')).length,
             missing_travel:   pool.filter(s=>_upcomingShowMatchesFilter(s,'missing_travel')).length,
+            deposit_owing:    pool.filter(s=>_upcomingShowMatchesFilter(s,'deposit_owing')).length,
             conflicts:        pool.filter(s=>_upcomingShowMatchesFilter(s,'conflicts')).length,
           };
           const btn = (key, label, activeColor, dotColor) => {
@@ -16070,8 +16159,9 @@ function renderManager(){
             ${btn('missing_occasion', 'Missing Occasion',    '#b07a00', '#e6a817')}
             ${btn('missing_vehicle',  'Missing Vehicle',     '#b05000', '#e07020')}
             ${btn('missing_location', 'Missing Location',    '#1a5fa8', '#3b82f6')}
-            ${btn('missing_travel',   'Missing Travel Time', '#1a7a5e', '#1a7a5e')}
-            ${btn('conflicts',        'Has Issues',          '#c0453a', '#c0453a')}
+            ${btn('missing_travel',   'Missing Travel Time',   '#1a7a5e', '#1a7a5e')}
+            ${btn('deposit_owing',    'Deposit/Balance Owing', '#1a5a40', '#7dcfb0')}
+            ${btn('conflicts',        'Has Issues',            '#c0453a', '#c0453a')}
             ${UPCOMING_SHOW_FILTER?`<button onclick="setUpcomingFilter(null)" style="padding:4px 10px;border-radius:16px;border:1px solid #ccc;background:#fff;color:#666;font-size:12px;cursor:pointer;">Clear ×</button>`:''}
           </div>`;
         })() : ''}
@@ -16196,12 +16286,20 @@ function renderManager(){
               const _titleColor = _archiveRowColor ? `color:${_archiveRowColor.color};` : '';
               const _dotStyle = _archiveRowColor ? `color:${_archiveRowColor.dot};font-size:8px;` : 'color:#ccc;font-size:8px;';
               const _titleAttr = _archiveRowColor ? ` title="${_archiveRowColor.title}"` : '';
-              const summaryRow = `<div style="display:flex;align-items:center;gap:10px;padding:9px 4px;cursor:pointer;border-bottom:1px solid #eee;" onclick="toggleArchiveShow(${sid})" onmouseover="this.style.background='#f5f7fa'" onmouseout="this.style.background=''">
-                <span style="color:#aaa;font-size:11px;min-width:10px;">${expanded ? '▾' : '▸'}</span>
-                <span style="${_dotStyle}">●</span>
-                <strong style="flex:1;font-size:14px;${_titleColor}"${_titleAttr}>${esc(_as.title||'Untitled')}</strong>
-                ${timeStr ? `<span style="color:#666;font-size:13px;white-space:nowrap;">${timeStr}</span>` : ''}
-                <span style="color:#888;font-size:13px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(_as.clientName||'')}</span>
+              const _chips = [
+                ...(_as.showTypes||[]).map(t=>`<span onclick="event.stopPropagation();setShowFieldFilter('showType','${esc(t)}')" style="display:inline-block;padding:1px 7px;border-radius:10px;border:1px solid #c5d8f0;background:#e8f4ff;color:#1a5fa8;font-size:11px;font-weight:600;cursor:pointer;" title="Filter by show type">${esc(t)}</span>`),
+                _as.occasion&&_as.occasion!=='Unknown' ? `<span onclick="event.stopPropagation();setShowFieldFilter('occasion','${esc(_as.occasion)}')" style="display:inline-block;padding:1px 7px;border-radius:10px;border:1px solid #a0d4a0;background:#edfaf2;color:#1a6a2e;font-size:11px;font-weight:600;cursor:pointer;" title="Filter by occasion">${esc(_as.occasion)}</span>` : '',
+                (_as.region||'').trim() ? `<span onclick="event.stopPropagation();setShowFieldFilter('region','${esc((_as.region||'').trim())}')" style="display:inline-block;padding:1px 7px;border-radius:10px;border:1px solid #d0c0f0;background:#f4f0ff;color:#5a2aaa;font-size:11px;font-weight:600;cursor:pointer;" title="Filter by region">${esc((_as.region||'').trim())}</span>` : '',
+              ].filter(Boolean).join(' ');
+              const summaryRow = `<div style="border-bottom:1px solid #eee;" onmouseover="this.style.background='#f5f7fa'" onmouseout="this.style.background=''">
+                <div style="display:flex;align-items:center;gap:10px;padding:9px 4px;cursor:pointer;" onclick="toggleArchiveShow(${sid})">
+                  <span style="color:#aaa;font-size:11px;min-width:10px;">${expanded ? '▾' : '▸'}</span>
+                  <span style="${_dotStyle}">●</span>
+                  <strong style="flex:1;font-size:14px;${_titleColor}"${_titleAttr}>${esc(_as.title||'Untitled')}</strong>
+                  ${timeStr ? `<span style="color:#666;font-size:13px;white-space:nowrap;">${timeStr}</span>` : ''}
+                  <span style="color:#888;font-size:13px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(_as.clientName||'')}</span>
+                </div>
+                ${_chips ? `<div style="padding:0 4px 7px 26px;display:flex;flex-wrap:wrap;gap:4px;">${_chips}</div>` : ''}
               </div>`;
               return expanded ? summaryRow + renderShowManagerCard(inst.s, inst.date, inst.dayNum, inst.totalDays) : summaryRow;
             }).join('')}
