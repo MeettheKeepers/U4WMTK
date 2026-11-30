@@ -705,7 +705,7 @@ function getShowStaffRoster(){ return DATA.team.filter(m=>!m.archived).map(m=>m.
 const SHOW_TYPES_LIST = ["Country","Continent","Battle Match","Character Walkaround","MTK Racing","Archeology","Science","Display","Fairs/Festivals","Family Fun Fest"];
 const CHARACTERS_LIST = ["Bee","Dino","Trixie","Spiderman","Spider Gwen","Mario","Ironman","Gorilla","Rescue Pup","Felix The Fox","Snowman"];
 function getCharactersList(){ return (DATA && Array.isArray(DATA.characters) && DATA.characters.length) ? DATA.characters : CHARACTERS_LIST; }
-const OCCASION_SHOW_TYPES = ["Country","Continent","Battle Match","Science","Archeology"];
+const OCCASION_SHOW_TYPES = ["Country","Continent","Battle Match","Science","Archeology","Fairs/Festivals"];
 const OCCASIONS_LIST = ["Birthday","School","Daycare","Summer Camp","Retirement Home","Special Needs Program","Fairs/Festivals","Keepers Family Fun Fest","Other","Unknown"];
 const SHOW_REGIONS = [
   {id:'O1',  label:'O1 – Alfred / Vankleek Hill'},
@@ -1233,6 +1233,7 @@ function normalizeData(d){
     if(s.region===undefined) s.region='';
     if(s.characters===undefined) s.characters=[];
     if(s.occasion===undefined) s.occasion='';
+    if(!s.occasion && (s.showTypes||[]).includes('Fairs/Festivals')) s.occasion = 'Fairs/Festivals';
     if(s.animalsTaken===undefined) s.animalsTaken=[];
     if(s.staffNotes===undefined) s.staffNotes='';
     if(s.paymentNote===undefined) s.paymentNote='';
@@ -13092,6 +13093,7 @@ function toggleShowTypeAssign(id, type){
   if(!s) return;
   const i = s.showTypes.indexOf(type);
   if(i>=0) s.showTypes.splice(i,1); else s.showTypes.push(type);
+  if(s.showTypes.includes('Fairs/Festivals') && !s.occasion) s.occasion = 'Fairs/Festivals';
   saveData();
   showTab('manager');
 }
@@ -14192,7 +14194,7 @@ function addShowManager(){
   const showTypes = Array.from(document.querySelectorAll('.add-show-type:checked')).map(el=>el.value);
   const characters = Array.from(document.querySelectorAll('.add-show-character:checked')).map(el=>el.value);
   const occasionEl = document.querySelector('.add-show-occasion:checked');
-  const occasion = occasionEl ? occasionEl.value : '';
+  const occasion = showTypes.includes('Fairs/Festivals') ? 'Fairs/Festivals' : (occasionEl ? occasionEl.value : '');
   const vehicle = val('new-show-vehicle');
   const travelMinutes = Number(val('new-show-travel'))||0;
   const arrivalBufferMinutes = Number(val('new-show-buffer'))||SHOW_DEFAULT_ARRIVAL_BUFFER_MIN;
