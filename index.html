@@ -14732,7 +14732,7 @@ function renderShowManagerCard(s, viewDate, dayNum, totalDays){
       <div class="field-block" style="background:#f0faf0; border:1px solid #a0d4a0; border-radius:8px; padding:10px;">
         <label style="color:#1a6a1a; font-weight:700;">Occasion</label>
         <div class="task-tags" style="margin-top:8px;">
-          ${OCCASIONS_LIST.map(o=>`<label class="checkbox-line" style="margin-right:4px;"><input type="radio" name="occasion-${s.id}" ${s.occasion===o?'checked':''} onchange="setShowOccasion(${s.id},'${o}')"> ${o}</label>`).join('')}
+          ${OCCASIONS_LIST.map(o=>`<label class="checkbox-line" style="margin-right:4px;"><input type="radio" name="occasion-${s.id}-${dayNum||0}" ${s.occasion===o?'checked':''} onchange="setShowOccasion(${s.id},'${o}')"> ${o}</label>`).join('')}
         </div>
       </div>` : ''}
       <div class="field-block">
