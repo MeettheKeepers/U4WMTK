@@ -13195,6 +13195,26 @@ function toggleShowTypeAssign(id, type){
   saveData();
   showTab('manager');
 }
+// Auto-adds Wild Presentations when Fairs/Festivals is checked in manager card
+function toggleShowTypeAssignAuto(id, type, checked){
+  const s = DATA.shows.find(x=>x.id===id);
+  if(!s) return;
+  if(checked){ if(!s.showTypes.includes(type)) s.showTypes.push(type); }
+  else { const i=s.showTypes.indexOf(type); if(i>=0) s.showTypes.splice(i,1); }
+  // Auto-add Wild Presentations when Fairs/Festivals is checked
+  if(type==='Fairs/Festivals' && checked && !s.showTypes.includes('Wild Presentations'))
+    s.showTypes.push('Wild Presentations');
+  if(s.showTypes.includes('Fairs/Festivals') && !s.occasion) s.occasion = 'Fairs/Festivals';
+  saveData();
+  showTab('manager');
+}
+// Auto-checks Wild Presentations when Fairs/Festivals is checked in new show form
+function autoCheckWildPresentations(changedEl){
+  if(changedEl.value === 'Fairs/Festivals' && changedEl.checked){
+    const wpEl = Array.from(document.querySelectorAll('.add-show-type')).find(el=>el.value==='Wild Presentations');
+    if(wpEl && !wpEl.checked){ wpEl.checked = true; }
+  }
+}
 function autoFillNewShowEnd(){
   const startEl = document.getElementById('new-show-start');
   const endEl = document.getElementById('new-show-end');
@@ -14400,7 +14420,7 @@ function renderShowForm(){
     <div class="field-block">
       <label>Show type(s)</label>
       <div class="task-tags">
-        ${SHOW_TYPES_LIST.filter(t=>t!=='Wild Presentations').map(t=>`<label class="checkbox-line" style="margin-right:4px;"><input type="checkbox" class="add-show-type" value="${t}" onchange="updateFairFields();updateCharacterFields();updateOccasionFields();updateNewShowPricing()"> ${t}</label>`).join('')}
+        ${SHOW_TYPES_LIST.map(t=>`<label class="checkbox-line" style="margin-right:4px;"><input type="checkbox" class="add-show-type" value="${t}" onchange="updateFairFields();updateCharacterFields();updateOccasionFields();updateNewShowPricing();autoCheckWildPresentations(this)"> ${t}</label>`).join('')}
       </div>
     </div>
     <div class="field-block" id="new-show-pricing-block" style="display:none;background:#f4f8ff;border:1px solid #b8d0f0;border-radius:8px;padding:10px;">
@@ -14439,12 +14459,6 @@ function renderShowForm(){
         <label class="checkbox-line"><input type="checkbox" id="new-show-overnight" onchange="updateOvernightNote()">  Overnight Event (staff stays overnight)</label>
         <div id="new-show-overnight-note-block" style="display:none; margin-top:8px;">
           <input type="text" id="new-show-overnightnote" placeholder="Note for staff (e.g. Hotel booked, bring overnight bag)">
-        </div>
-      </div>
-      <div style="margin-top:12px;padding-top:10px;border-top:1px solid #d4c5f9;">
-        <label style="font-weight:700;color:#5a1a8a;font-size:13px;">Wild Presentations?</label>
-        <div style="margin-top:6px;">
-          <label class="checkbox-line"><input type="checkbox" class="add-show-type" value="Wild Presentations"> Wild Presentations <span style="color:#888;font-size:12px;">($1,400/day)</span></label>
         </div>
       </div>
     </div>
@@ -14760,7 +14774,7 @@ function renderShowManagerCard(s, viewDate, dayNum, totalDays){
       <div class="field-block">
         <label>Show type(s)</label>
         <div class="task-tags">
-          ${SHOW_TYPES_LIST.filter(t=>t!=='Wild Presentations').map(t=>`<label class="checkbox-line" style="margin-right:4px;"><input type="checkbox" ${s.showTypes.includes(t)?'checked':''} onchange="toggleShowTypeAssign(${s.id},'${t}')"> ${t}</label>`).join('')}
+          ${SHOW_TYPES_LIST.map(t=>`<label class="checkbox-line" style="margin-right:4px;"><input type="checkbox" ${s.showTypes.includes(t)?'checked':''} onchange="toggleShowTypeAssignAuto(${s.id},'${t}',this.checked)"> ${t}</label>`).join('')}
         </div>
       </div>
       ${s.showTypes&&s.showTypes.includes('Character Walkaround') ? `
@@ -14768,13 +14782,6 @@ function renderShowManagerCard(s, viewDate, dayNum, totalDays){
         <label style="color:#1a5a8a; font-weight:700;"> Characters for this Walkaround</label>
         <div class="task-tags" style="margin-top:8px;">
           ${getCharactersList().map(c=>`<label class="checkbox-line" style="margin-right:4px;"><input type="checkbox" ${(s.characters||[]).includes(c)?'checked':''} onchange="toggleShowCharacter(${s.id},'${c}')"> ${c}</label>`).join('')}
-        </div>
-      </div>` : ''}
-      ${s.showTypes&&s.showTypes.some(t=>FAIRS_SHOW_TYPES.includes(t)) ? `
-      <div class="field-block" style="background:#fdf4ff; border:1px solid #d4c5f9; border-radius:8px; padding:10px;">
-        <label style="color:#7c3fad; font-weight:700;"> Wild Presentations?</label>
-        <div class="task-tags" style="margin-top:8px;">
-          <label class="checkbox-line"><input type="checkbox" ${s.showTypes.includes('Wild Presentations')?'checked':''} onchange="toggleShowTypeAssign(${s.id},'Wild Presentations')"> Wild Presentations <span style="color:#888;font-size:12px;">($1,400/day)</span></label>
         </div>
       </div>` : ''}
       ${(()=>{
