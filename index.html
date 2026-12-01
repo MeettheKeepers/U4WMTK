@@ -12923,15 +12923,20 @@ function checkCompanyFlag(val){
 }
 function filterClientRows(q){
   const query = (q||'').trim().toLowerCase();
+  const occFilter = (document.getElementById('client-occasion-filter')||{}).value||'';
   const rows = document.querySelectorAll('.client-row');
   let visible = 0;
   rows.forEach(row => {
-    const match = !query || (row.dataset.search||'').includes(query);
+    const textMatch = !query || (row.dataset.search||'').includes(query);
+    const occMatch = !occFilter || (row.dataset.occasions||'').split('|').includes(occFilter.toLowerCase());
+    const match = textMatch && occMatch;
     row.style.display = match ? '' : 'none';
     if(match) visible++;
   });
   const countEl = document.getElementById('client-search-count');
-  if(countEl) countEl.textContent = query ? `${visible} of ${rows.length} clients` : `${rows.length} clients · sorted A–Z`;
+  const total = rows.length;
+  const filtering = query || occFilter;
+  if(countEl) countEl.textContent = filtering ? `${visible} of ${total} clients` : `${total} clients · sorted A–Z`;
 }
 function _applyFieldFilter(shows){
   let list = shows;
@@ -18067,8 +18072,9 @@ function renderManager(){
         const occs = [...c.occasions].filter(o=>o&&o!=='Unknown');
         const coCount = c.company ? (companyShowCount[c.company.toLowerCase()]||0) : 0;
         const searchData = [c.name, c.email||'', c.phone||'', c.company||''].join('|').toLowerCase();
+        const occData = occs.map(o=>o.toLowerCase()).join('|');
         return `
-        <tr class="client-row" data-search="${esc(searchData)}" style="border-bottom:1px solid var(--border);${c.count > 1 ? 'background:#fffbea;' : ''}">
+        <tr class="client-row" data-search="${esc(searchData)}" data-occasions="${esc(occData)}" style="border-bottom:1px solid var(--border);${c.count > 1 ? 'background:#fffbea;' : ''}">
           <td style="padding:10px 12px;font-weight:600;">
             ${esc(c.name)}
             ${c.count > 1 ? `<div style="display:inline-block;background:#c47d00;color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:12px;margin-left:8px;vertical-align:middle;">${c.count} shows</div>` : ''}
@@ -18089,8 +18095,13 @@ function renderManager(){
         <div style="margin-bottom:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
           <input type="text" id="client-search-input" placeholder="Search by name, email, phone, or company..." value=""
             oninput="filterClientRows(this.value)"
-            style="flex:1;min-width:200px;max-width:500px;padding:8px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:14px;">
-          <button onclick="document.getElementById('client-search-input').value='';filterClientRows('')" style="padding:7px 12px;border-radius:8px;border:1px solid #ccc;background:#fff;color:#666;font-size:13px;cursor:pointer;">Clear</button>
+            style="flex:1;min-width:200px;max-width:340px;padding:8px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:14px;">
+          <select id="client-occasion-filter" onchange="filterClientRows(document.getElementById('client-search-input').value)"
+            style="padding:8px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:14px;background:var(--bg);">
+            <option value="">All occasions</option>
+            ${allOccasions.map(o=>`<option value="${esc(o)}">${esc(o)}</option>`).join('')}
+          </select>
+          <button onclick="document.getElementById('client-search-input').value='';document.getElementById('client-occasion-filter').value='';filterClientRows('')" style="padding:7px 12px;border-radius:8px;border:1px solid #ccc;background:#fff;color:#666;font-size:13px;cursor:pointer;">Clear</button>
           <span id="client-search-count" style="color:var(--text-light);font-size:13px;">${allClients.length} clients · sorted A–Z</span>
         </div>
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
