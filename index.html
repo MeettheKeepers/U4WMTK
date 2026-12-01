@@ -1230,6 +1230,7 @@ function normalizeData(d){
     if(s.travelDayHours===undefined) s.travelDayHours=8;
     if(s.clientEmail===undefined) s.clientEmail='';
     if(s.clientPhone===undefined) s.clientPhone='';
+    if(s.company===undefined) s.company='N/A';
     if(s.region===undefined) s.region='';
     if(s.characters===undefined) s.characters=[];
     if(s.occasion===undefined) s.occasion='';
@@ -9399,7 +9400,7 @@ function getClientDirectory(){
     .sort((a,b) => b.date.localeCompare(a.date))
     .forEach(s => {
       const key = s.clientName.trim().toLowerCase();
-      if(!map.has(key)) map.set(key, {name:s.clientName.trim(), phone:s.clientPhone||'', email:s.clientEmail||'', address:s.address||''});
+      if(!map.has(key)) map.set(key, {name:s.clientName.trim(), phone:s.clientPhone||'', email:s.clientEmail||'', address:s.address||'', company:s.company&&s.company!=='N/A'?s.company:''});
     });
   return [...map.values()].sort((a,b)=>a.name.localeCompare(b.name));
 }
@@ -9427,6 +9428,7 @@ function selectClientAC(i){
   if(g('new-show-client'))  g('new-show-client').value  = c.name;
   if(g('new-show-phone'))   g('new-show-phone').value   = c.phone;
   if(g('new-show-email'))   g('new-show-email').value   = c.email;
+  if(g('new-show-company')&&c.company) g('new-show-company').value = c.company;
   if(g('new-show-address')){ g('new-show-address').value = c.address; autoFillTravelTimeNewShow(); }
   const dd = g('client-suggestion-dropdown');
   if(dd) dd.style.display = 'none';
@@ -9459,6 +9461,7 @@ function selectClientACEdit(showId, i){
   s.clientPhone = c.phone;
   s.clientEmail = c.email;
   if(c.address) s.address = c.address;
+  if(c.company) s.company = c.company;
   saveData();
   const active = document.querySelector('nav.tabs button.active');
   showTab(active ? active.id.replace('tabbtn-','') : 'manager');
@@ -12902,6 +12905,7 @@ let ARCHIVE_YEAR = null; // which year tab is selected in archive view
 let ARCHIVE_SHOW_FILTER = null; // null | 'unpaid' | 'missing_contact' | 'conflicts' | 'missing_occasion' | 'not_completed' | 'missing_location' | 'missing_travel' | 'missing_region'
 let UPCOMING_SHOW_FILTER = null; // null | 'missing_info' | 'missing_contact' | 'missing_occasion' | 'missing_vehicle' | 'missing_location' | 'missing_travel' | 'conflicts'
 let SHOW_FIELD_FILTER = {region: null, occasion: null, showType: null}; // cross-view field filters
+let CLIENT_SEARCH = '';
 function setShowFieldFilter(field, val){
   SHOW_FIELD_FILTER = {...SHOW_FIELD_FILTER, [field]: val || null};
   showTab('manager');
@@ -14254,6 +14258,7 @@ function addShowManager(){
   const clientName = val('new-show-client');
   const clientPhone = val('new-show-phone');
   const clientEmail = val('new-show-email');
+  const company = val('new-show-company')||'N/A';
   const region = val('new-show-region');
   const childApplicable = document.getElementById('new-show-childcheck').checked;
   const childName = val('new-show-childname');
@@ -14271,7 +14276,7 @@ function addShowManager(){
   const overnight = isFair ? !!(document.getElementById('new-show-overnight')&&document.getElementById('new-show-overnight').checked) : false;
   const overnightNote = overnight ? (val('new-show-overnightnote')||'') : '';
   // Always save — conflicts are visible as red cards in the manager view
-  DATA.shows.push({id:nextId(DATA.shows), title, date, endDate, overnight, overnightNote, startTime, endTime, staffNames, vehicle, travelMinutes, arrivalBufferMinutes, clientName, clientPhone, clientEmail, region, childApplicable, childName, address, language, showTypes, characters, occasion, notes, staffNotes:'', paymentNote:'', mileageCharge, presentationCount, discountPrice, paid, requiresVSC, status:'scheduled'});
+  DATA.shows.push({id:nextId(DATA.shows), title, date, endDate, overnight, overnightNote, startTime, endTime, staffNames, vehicle, travelMinutes, arrivalBufferMinutes, clientName, clientPhone, clientEmail, company, region, childApplicable, childName, address, language, showTypes, characters, occasion, notes, staffNotes:'', paymentNote:'', mileageCharge, presentationCount, discountPrice, paid, requiresVSC, status:'scheduled'});
   saveData();
   SHOW_MGR_ADD_FORM = false;
   showTab('manager');
@@ -14320,6 +14325,19 @@ function renderShowForm(){
       </div>
       <input type="text" id="new-show-phone" placeholder="Client phone">
       <input type="email" id="new-show-email" placeholder="Client email">
+    </div>
+    <div class="add-row">
+      <div class="field-block" style="flex:1;">
+        <label>Company / Organization <span style="font-weight:400;color:#888;font-size:12px;">(school, daycare, camp, etc. — N/A for private)</span></label>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input type="text" id="new-show-company" placeholder="N/A" value="N/A"
+            list="new-show-company-list" autocomplete="off" style="flex:1;">
+          <datalist id="new-show-company-list">
+            ${[...new Set((DATA.shows||[]).map(s=>(s.company||'').trim()).filter(c=>c&&c!=='N/A'))].sort().map(c=>`<option value="${esc(c)}">`).join('')}
+          </datalist>
+          <button type="button" class="btn-ghost" style="white-space:nowrap;font-size:12px;" onclick="document.getElementById('new-show-company').value='N/A'">Set N/A</button>
+        </div>
+      </div>
     </div>
     <div class="field-block">
       <label>Region</label>
@@ -14653,6 +14671,19 @@ function renderShowManagerCard(s, viewDate, dayNum, totalDays){
         <div class="field-block" style="flex:1; min-width:200px;">
           <label>Client email</label>
           <input type="email" id="client-em-${s.id}" value="${esc(s.clientEmail||'')}" onchange="saveShowField(${s.id},'clientEmail',this.value)">
+        </div>
+      </div>
+      <div class="add-row" style="margin-top:0;">
+        <div class="field-block" style="flex:1;">
+          <label>Company / Organization</label>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input type="text" value="${esc(s.company||'N/A')}" list="company-dl-${s.id}" autocomplete="off" style="flex:1;"
+              onchange="saveShowField(${s.id},'company',this.value||'N/A')">
+            <datalist id="company-dl-${s.id}">
+              ${[...new Set((DATA.shows||[]).map(x=>(x.company||'').trim()).filter(c=>c&&c!=='N/A'))].sort().map(c=>`<option value="${esc(c)}">`).join('')}
+            </datalist>
+            <button class="btn-ghost" style="font-size:12px;white-space:nowrap;" onclick="saveShowField(${s.id},'company','N/A');showTab('manager')">N/A</button>
+          </div>
         </div>
       </div>
       <div class="field-block">
@@ -17978,18 +18009,27 @@ function renderManager(){
         if(!name) return;
         const email = (s.clientEmail||'').trim();
         const phone = (s.clientPhone||'').trim();
+        const company = (s.company&&s.company!=='N/A') ? s.company.trim() : '';
         const date = s.date||'';
         const occ = (s.occasion||'').trim();
-        if(!clientMap[name]){ clientMap[name] = { name, email, phone, lastDate: date, count: 1, occasions: new Set(occ ? [occ] : []) }; }
+        if(!clientMap[name]){ clientMap[name] = { name, email, phone, company, lastDate: date, count: 1, occasions: new Set(occ ? [occ] : []) }; }
         else {
           if(email && !clientMap[name].email) clientMap[name].email = email;
           if(phone && !clientMap[name].phone) clientMap[name].phone = phone;
+          if(company && !clientMap[name].company) clientMap[name].company = company;
           if(date > clientMap[name].lastDate) clientMap[name].lastDate = date;
           if(occ) clientMap[name].occasions.add(occ);
           clientMap[name].count++;
         }
       });
-      const clients = Object.values(clientMap).sort((a,b) => a.name.localeCompare(b.name));
+      const allClients = Object.values(clientMap).sort((a,b) => a.name.localeCompare(b.name));
+      const _cq = CLIENT_SEARCH.trim().toLowerCase();
+      const clients = _cq ? allClients.filter(c =>
+        c.name.toLowerCase().includes(_cq) ||
+        (c.email||'').toLowerCase().includes(_cq) ||
+        (c.phone||'').replace(/\D/g,'').includes(_cq.replace(/\D/g,'')) ||
+        (c.company||'').toLowerCase().includes(_cq)
+      ) : allClients;
       // All distinct occasions across all clients (excluding Unknown/blank)
       const allOccasions = [...new Set(clients.flatMap(c=>[...c.occasions].filter(o=>o&&o!=='Unknown')))].sort();
       const clientRows = clients.map(c => {
@@ -18000,6 +18040,7 @@ function renderManager(){
             ${esc(c.name)}
             ${c.count > 1 ? `<div style="display:inline-block;background:#c47d00;color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:12px;margin-left:8px;vertical-align:middle;">${c.count} shows</div>` : ''}
           </td>
+          <td style="padding:10px 12px;color:var(--text-light);">${c.company ? `<span style="font-weight:600;color:#1a5fa8;">${esc(c.company)}</span>` : '<span style="color:#bbb;">—</span>'}</td>
           <td style="padding:10px 12px;color:var(--text-light);">${esc(c.email)||'<span style="color:#bbb;">—</span>'}</td>
           <td style="padding:10px 12px;color:var(--text-light);">${esc(c.phone)||'<span style="color:#bbb;">—</span>'}</td>
           <td style="padding:10px 12px;color:var(--text-light);">${occs.length ? occs.map(o=>`<span style="display:inline-block;background:var(--surface);border:1px solid var(--border);font-size:11px;padding:2px 7px;border-radius:10px;margin:2px 2px 2px 0;">${esc(o)}</span>`).join('') : '<span style="color:#bbb;">—</span>'}</td>
@@ -18010,8 +18051,14 @@ function renderManager(){
       }).join('');
       const allEmails = clients.filter(c=>c.email).map(c=>c.email);
       analyticsBody = `
+        <div style="margin-bottom:12px;">
+          <input type="text" placeholder="Search by name, email, phone, or company..." value="${esc(CLIENT_SEARCH)}"
+            oninput="CLIENT_SEARCH=this.value;showTab('manager')"
+            style="width:100%;max-width:500px;padding:8px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:14px;">
+          ${CLIENT_SEARCH ? `<button onclick="CLIENT_SEARCH='';showTab('manager')" style="margin-left:8px;padding:7px 12px;border-radius:8px;border:1px solid #ccc;background:#fff;color:#666;font-size:13px;cursor:pointer;">Clear ×</button>` : ''}
+        </div>
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
-          <span style="color:var(--text-light);font-size:13px;">${clients.length} total clients · sorted A–Z</span>
+          <span style="color:var(--text-light);font-size:13px;">${clients.length}${_cq?' matching':''} of ${allClients.length} total clients · sorted A–Z</span>
           ${allEmails.length ? `
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             <select id="copy-occasion-filter" style="padding:6px 10px;border:1px solid var(--border);border-radius:7px;font-size:13px;background:var(--bg);">
@@ -18026,6 +18073,7 @@ function renderManager(){
           <table style="width:100%;border-collapse:collapse;">
             <thead><tr style="border-bottom:2px solid var(--border);text-align:left;">
               <th style="padding:8px 12px 8px 0;font-size:13px;color:var(--text-light);">Name</th>
+              <th style="padding:8px 12px;font-size:13px;color:var(--text-light);">Company</th>
               <th style="padding:8px 12px;font-size:13px;color:var(--text-light);">Email</th>
               <th style="padding:8px 12px;font-size:13px;color:var(--text-light);">Phone</th>
               <th style="padding:8px 12px;font-size:13px;color:var(--text-light);">Occasions</th>
