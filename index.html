@@ -12910,6 +12910,17 @@ function setShowFieldFilter(field, val){
   SHOW_FIELD_FILTER = {...SHOW_FIELD_FILTER, [field]: val || null};
   showTab('manager');
 }
+function checkCompanyFlag(val){
+  const co = (val||'').trim();
+  const notice = document.getElementById('company-flag-notice');
+  if(!notice) return;
+  if(!co || co.toLowerCase() === 'n/a'){ notice.style.display = 'none'; return; }
+  const count = (DATA.shows||[]).filter(s => (s.company||'').trim().toLowerCase() === co.toLowerCase() && (s.company||'').trim() !== 'N/A').length;
+  if(count > 0){
+    notice.style.display = '';
+    notice.innerHTML = `<span style="font-weight:700;color:#1a5fa8;">${count} show${count===1?'':'s'}</span> already booked for this company.`;
+  } else { notice.style.display = 'none'; }
+}
 function filterClientRows(q){
   const query = (q||'').trim().toLowerCase();
   const rows = document.querySelectorAll('.client-row');
@@ -14343,12 +14354,14 @@ function renderShowForm(){
         <label>Company / Organization <span style="font-weight:400;color:#888;font-size:12px;">(school, daycare, camp, etc. — N/A for private)</span></label>
         <div style="display:flex;gap:8px;align-items:center;">
           <input type="text" id="new-show-company" placeholder="N/A" value="N/A"
-            list="new-show-company-list" autocomplete="off" style="flex:1;">
+            list="new-show-company-list" autocomplete="off" style="flex:1;"
+            oninput="checkCompanyFlag(this.value)" onchange="checkCompanyFlag(this.value)">
           <datalist id="new-show-company-list">
             ${[...new Set((DATA.shows||[]).map(s=>(s.company||'').trim()).filter(c=>c&&c!=='N/A'))].sort().map(c=>`<option value="${esc(c)}">`).join('')}
           </datalist>
-          <button type="button" class="btn-ghost" style="white-space:nowrap;font-size:12px;" onclick="document.getElementById('new-show-company').value='N/A'">Set N/A</button>
+          <button type="button" class="btn-ghost" style="white-space:nowrap;font-size:12px;" onclick="document.getElementById('new-show-company').value='N/A';checkCompanyFlag('N/A')">Set N/A</button>
         </div>
+        <div id="company-flag-notice" style="display:none;margin-top:6px;padding:7px 12px;background:#e8f0fb;border:1px solid #b3cdf5;border-radius:8px;font-size:13px;color:#1a4a8a;"></div>
       </div>
     </div>
     <div class="field-block">
@@ -18034,6 +18047,12 @@ function renderManager(){
           clientMap[name].count++;
         }
       });
+      // Company show counts (across all client names)
+      const companyShowCount = {};
+      (DATA.shows||[]).forEach(s => {
+        const co = (s.company||'').trim();
+        if(co && co !== 'N/A') companyShowCount[co.toLowerCase()] = (companyShowCount[co.toLowerCase()]||0) + 1;
+      });
       const allClients = Object.values(clientMap).sort((a,b) => a.name.localeCompare(b.name));
       const _cq = CLIENT_SEARCH.trim().toLowerCase();
       const clients = _cq ? allClients.filter(c =>
@@ -18046,6 +18065,7 @@ function renderManager(){
       const allOccasions = [...new Set(clients.flatMap(c=>[...c.occasions].filter(o=>o&&o!=='Unknown')))].sort();
       const clientRows = allClients.map(c => {
         const occs = [...c.occasions].filter(o=>o&&o!=='Unknown');
+        const coCount = c.company ? (companyShowCount[c.company.toLowerCase()]||0) : 0;
         const searchData = [c.name, c.email||'', c.phone||'', c.company||''].join('|').toLowerCase();
         return `
         <tr class="client-row" data-search="${esc(searchData)}" style="border-bottom:1px solid var(--border);${c.count > 1 ? 'background:#fffbea;' : ''}">
@@ -18053,7 +18073,9 @@ function renderManager(){
             ${esc(c.name)}
             ${c.count > 1 ? `<div style="display:inline-block;background:#c47d00;color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:12px;margin-left:8px;vertical-align:middle;">${c.count} shows</div>` : ''}
           </td>
-          <td style="padding:10px 12px;color:var(--text-light);">${c.company ? `<span style="font-weight:600;color:#1a5fa8;">${esc(c.company)}</span>` : '<span style="color:#bbb;">—</span>'}</td>
+          <td style="padding:10px 12px;color:var(--text-light);">
+            ${c.company ? `<span style="font-weight:600;color:#1a5fa8;">${esc(c.company)}</span>${coCount > 1 ? `<div style="display:inline-block;background:#1a5fa8;color:#fff;font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;margin-left:6px;vertical-align:middle;">${coCount} shows</div>` : ''}` : '<span style="color:#bbb;">—</span>'}
+          </td>
           <td style="padding:10px 12px;color:var(--text-light);">${esc(c.email)||'<span style="color:#bbb;">—</span>'}</td>
           <td style="padding:10px 12px;color:var(--text-light);">${esc(c.phone)||'<span style="color:#bbb;">—</span>'}</td>
           <td style="padding:10px 12px;color:var(--text-light);">${occs.length ? occs.map(o=>`<span style="display:inline-block;background:var(--surface);border:1px solid var(--border);font-size:11px;padding:2px 7px;border-radius:10px;margin:2px 2px 2px 0;">${esc(o)}</span>`).join('') : '<span style="color:#bbb;">—</span>'}</td>
