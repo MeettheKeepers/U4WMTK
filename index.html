@@ -8935,18 +8935,26 @@ function calcShowProfit(s){
   const hasFairs      = types.some(t=>[...FAIRS_SHOW_TYPES,'Family Fun Fest'].includes(t));
   if(!hasOutreach && !hasCharWalk && !hasMTKRacing && !hasFairs) return null;
 
+  // For Fairs: multiply expenses by number of event days
+  const numEventDays = hasFairs ? getShowDays(s).length : 1;
+
   const baseRevenue = showRevenue(s);
   const mileageCharge = parseFloat(s.mileageCharge)||0;
   const revenue = baseRevenue + mileageCharge;
 
   const plan = showShiftPlan(s);
-  const shiftHours = Math.ceil(plan.totalMinutes / 60);
+  const shiftHoursPerDay = Math.ceil(plan.totalMinutes / 60);
+  const shiftHours = shiftHoursPerDay * numEventDays;
   let staffLines = [];
   (s.staffNames||[]).forEach(name=>{
     const m = DATA.team.find(x=>x.name===name);
     const rate = m && m.hourlyRate ? parseFloat(m.hourlyRate) : null;
-    staffLines.push({name, rate, hours:shiftHours, cost: rate!=null ? shiftHours*rate : null});
+    staffLines.push({name, rate, hours:shiftHours, hoursPerDay:shiftHoursPerDay, numDays:numEventDays, cost: rate!=null ? shiftHours*rate : null});
   });
+
+  // U4W animal rental — $50/day for Fairs events
+  const U4W_DAILY = 50;
+  const u4wCost = hasFairs ? U4W_DAILY * numEventDays : 0;
 
   const km = travelKm(s.travelMinutes);
   const kmRate = (s.vehicle||'').toLowerCase().includes('chevy express') ? 0.70 : 0.50;
@@ -8969,7 +8977,7 @@ function calcShowProfit(s){
 
   const knownStaffCost = staffLines.filter(l=>l.cost!=null).reduce((a,l)=>a+l.cost, 0);
   const missingRates = staffLines.filter(l=>l.cost===null);
-  const totalKnownCost = knownStaffCost + mileageCost + travelDayStaffCost + perDiemTotal;
+  const totalKnownCost = knownStaffCost + mileageCost + travelDayStaffCost + perDiemTotal + u4wCost;
   const profit = revenue - totalKnownCost;
 
   // Build show type label
@@ -8981,9 +8989,9 @@ function calcShowProfit(s){
   else if(hasMTKRacing)  typeLabel = 'MTK Racing';
   else                   typeLabel = types.filter(t=>hasFairs||FAIRS_SHOW_TYPES.includes(t)).join(' / ') || 'Show';
 
-  return {revenue, baseRevenue, mileageCharge, staffLines, shiftHours, km, kmRate, mileageCost,
+  return {revenue, baseRevenue, mileageCharge, staffLines, shiftHours, shiftHoursPerDay, numEventDays, km, kmRate, mileageCost,
           travelDay, travelDayHours, travelDayLines, travelDayStaffCost, perDiemTotal, PER_DIEM,
-          knownStaffCost, totalKnownCost, profit, missingRates, typeLabel,
+          knownStaffCost, totalKnownCost, profit, missingRates, typeLabel, hasFairs, u4wCost, U4W_DAILY,
           outreachTypes: types.filter(t=>OUTREACH_PRICES[t])};
 }
 
@@ -15003,7 +15011,7 @@ function renderShowManagerCard(s, viewDate, dayNum, totalDays){
         const legMultiplier = (sameDayShows.length <= 1 || isLastOfDay) ? 2 : 1;
         const legMileageCost = s.skipMileage ? 0 : prof.km * legMultiplier * prof.kmRate;
         const legStaffCost = prof.staffLines.filter(l=>l.cost!=null).reduce((a,l)=>a+l.cost, 0);
-        const legProfit = prof.revenue - legStaffCost - legMileageCost - (prof.travelDayStaffCost||0) - (prof.perDiemTotal||0);
+        const legProfit = prof.revenue - legStaffCost - legMileageCost - (prof.travelDayStaffCost||0) - (prof.perDiemTotal||0) - (prof.u4wCost||0);
         const legProfitColor = legProfit >= 0 ? '#1a6b2e' : '#c0392b';
         const legProfitBg    = legProfit >= 0 ? '#edfaf2' : '#fff0f0';
         return `<div style="margin-top:16px;border-top:2px solid #e0e0d0;padding-top:14px;">
@@ -15018,7 +15026,7 @@ function renderShowManagerCard(s, viewDate, dayNum, totalDays){
           </div>` : ''}
           ${prof.staffLines.map(l=>`
           <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid #f0ece3;font-size:13px;">
-            <span style="color:#555;">${esc(l.name)} — ${l.hours}h @ ${l.rate!=null?fmtC(l.rate)+'/hr':'no rate set'}</span>
+            <span style="color:#555;">${esc(l.name)} — ${prof.hasFairs && prof.numEventDays > 1 ? `${l.hoursPerDay}h/day × ${l.numDays} days` : `${l.hours}h`}${l.rate!=null?' @ '+fmtC(l.rate)+'/hr':' — no rate set'}</span>
             <span style="color:#c0392b;">${l.cost!=null?'−'+fmtC(l.cost):'—'}</span>
           </div>`).join('')}
           <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid #f0ece3;font-size:13px;">
@@ -15037,6 +15045,11 @@ function renderShowManagerCard(s, viewDate, dayNum, totalDays){
           <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid #f0ece3;font-size:13px;">
             <span style="color:#555;">Per diem — ${(s.staffNames||[]).length} staff × $${prof.PER_DIEM}/day</span>
             <span style="color:#c0392b;">−${fmtC(prof.perDiemTotal)}</span>
+          </div>` : ''}
+          ${prof.u4wCost > 0 ? `
+          <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid #f0ece3;font-size:13px;">
+            <span style="color:#555;">U4W Animal Rental — $${prof.U4W_DAILY}/day × ${prof.numEventDays} day${prof.numEventDays===1?'':'s'}</span>
+            <span style="color:#c0392b;">−${fmtC(prof.u4wCost)}</span>
           </div>` : ''}
           ${prof.missingRates.length ? `<div style="font-size:12px;color:#c08000;padding:4px 0;">No hourly rate set for: ${prof.missingRates.map(l=>esc(l.name)).join(', ')}</div>` : ''}
           <div style="display:flex;justify-content:space-between;padding:8px 10px;border-radius:8px;margin-top:6px;background:${legProfitBg};">
