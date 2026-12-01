@@ -17048,6 +17048,39 @@ function renderManager(){
         ${yearRows}
         <hr style="border:none;border-top:1px solid var(--border);margin:20px 0;">
         ${statBoxes}
+        ${(()=>{
+          const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+          const monthCounts = new Array(12).fill(0);
+          completedShows.forEach(s => {
+            const m = parseInt((s.date||'').slice(5,7)) - 1;
+            if(m >= 0 && m < 12) monthCounts[m]++;
+          });
+          const maxMonth = Math.max(1, ...monthCounts);
+          const sortedMonthIdxs = monthCounts.map((c,i)=>i).sort((a,b)=>monthCounts[b]-monthCounts[a]);
+          const busiestIdx = sortedMonthIdxs[0];
+          const slowestIdx = sortedMonthIdxs.filter(i=>monthCounts[i]>0).pop();
+          const monthRows = MONTHS.map((name, i) => {
+            const count = monthCounts[i];
+            const pct = Math.round((count / maxMonth) * 100);
+            const isBusiest = i === busiestIdx && count > 0;
+            const isSlowest = i === slowestIdx && count > 0 && slowestIdx !== busiestIdx;
+            const barColor = isBusiest ? '#1a7a3a' : isSlowest ? '#c0453a' : '#1a8ad4';
+            return `<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+              <span style="font-weight:600;font-size:13px;width:90px;flex-shrink:0;">${name}</span>
+              <div style="flex:1;background:var(--hover);border-radius:5px;height:16px;overflow:hidden;max-width:380px;">
+                <div style="background:${barColor};height:16px;width:${pct}%;border-radius:5px;transition:width .3s;"></div>
+              </div>
+              <span style="font-size:13px;font-weight:700;color:${barColor};min-width:30px;">${count}</span>
+              ${isBusiest ? `<span style="font-size:11px;font-weight:700;color:#1a7a3a;background:#e6f4ea;padding:2px 7px;border-radius:10px;">Busiest</span>` : ''}
+              ${isSlowest ? `<span style="font-size:11px;font-weight:700;color:#c0453a;background:#fde8e6;padding:2px 7px;border-radius:10px;">Slowest</span>` : ''}
+            </div>`;
+          }).join('');
+          return `<hr style="border:none;border-top:1px solid var(--border);margin:20px 0;">
+            <h3 style="margin:0 0 4px;">Shows by month${SHOWS_YEAR_DRILL ? ` — ${SHOWS_YEAR_DRILL}` : ' (all years combined)'}</h3>
+            <div class="sub" style="margin-bottom:14px;">${completedShows.length} completed show${completedShows.length===1?'':'s'}${SHOWS_YEAR_DRILL?'':' · click a year above to filter'}. Green = busiest, red = slowest month with shows.</div>
+            ${monthRows}`;
+        })()}
+        <hr style="border:none;border-top:1px solid var(--border);margin:20px 0;">
         <h3 style="margin-bottom:14px;">Completed shows by type</h3>
         ${histOutreach
           ? `<div class="empty" style="color:var(--text-light);font-size:13px;">Only outreach totals (Country / Continent / Other / Free) are available for ${SHOWS_YEAR_DRILL}. Individual show type breakdown not recorded.</div>`
