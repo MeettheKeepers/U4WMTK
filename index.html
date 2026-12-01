@@ -702,7 +702,7 @@
    ========================================================= */
 const STORAGE_KEY = "ufw_app_data_v8";
 function getShowStaffRoster(){ return DATA.team.filter(m=>!m.archived).map(m=>m.name); }
-const SHOW_TYPES_LIST = ["Country","Continent","Battle Match","Character Walkaround","MTK Racing","Archeology","Science","Display","Fairs/Festivals","Family Fun Fest"];
+const SHOW_TYPES_LIST = ["Country","Continent","Battle Match","Character Walkaround","MTK Racing","Archeology","Science","Display","Fairs/Festivals","Wild Presentations","Family Fun Fest"];
 const CHARACTERS_LIST = ["Bee","Dino","Trixie","Spiderman","Spider Gwen","Mario","Ironman","Gorilla","Rescue Pup","Felix The Fox","Snowman"];
 function getCharactersList(){ return (DATA && Array.isArray(DATA.characters) && DATA.characters.length) ? DATA.characters : CHARACTERS_LIST; }
 const OCCASION_SHOW_TYPES = ["Country","Continent","Battle Match","Character Walkaround","MTK Racing","Archeology","Science","Display","Fairs/Festivals","Family Fun Fest"];
@@ -958,7 +958,7 @@ function normalizeData(d){
       ? ['staff','transportPerDay','perDiems','accommodations','misc','tripDays','travelSetupDays','travelCostTrip','u4wAgreement','basePrice','pricingDiscount1','pricingDiscount2','pricingDiscount3','pricingDiscount4','pricingDiscount5']
       : ['staff','fuel','perDiems','accommodations','misc','u4wAgreement','showPrice1','showPrice2','showPrice3','showPrice4','showDiscount1','showDiscount2','showDiscount3','showDiscount4','showStaffHourlyRate'];
     fields.forEach(f=>{
-      if(d.showCosts[cat][f]===undefined) d.showCosts[cat][f] = f==='tripDays' ? 1 : f==='u4wAgreement' ? 50 : f==='basePrice' ? 2500 : f==='showPrice1' ? 350 : f==='showPrice2' ? 650 : f==='showPrice3' ? 900 : f==='showPrice4' ? 1050 : 0;
+      if(d.showCosts[cat][f]===undefined) d.showCosts[cat][f] = f==='tripDays' ? 1 : f==='u4wAgreement' ? 50 : f==='basePrice' ? (cat==='wildPresentations' ? 1400 : 2500) : f==='showPrice1' ? 350 : f==='showPrice2' ? 650 : f==='showPrice3' ? 900 : f==='showPrice4' ? 1050 : 0;
     });
     // Character Walkaround gets separate rate/discount per character count
     if(cat==='characterWalkaround') {
@@ -14400,7 +14400,7 @@ function renderShowForm(){
     <div class="field-block">
       <label>Show type(s)</label>
       <div class="task-tags">
-        ${SHOW_TYPES_LIST.map(t=>`<label class="checkbox-line" style="margin-right:4px;"><input type="checkbox" class="add-show-type" value="${t}" onchange="updateFairFields();updateCharacterFields();updateOccasionFields();updateNewShowPricing()"> ${t}</label>`).join('')}
+        ${SHOW_TYPES_LIST.filter(t=>t!=='Wild Presentations').map(t=>`<label class="checkbox-line" style="margin-right:4px;"><input type="checkbox" class="add-show-type" value="${t}" onchange="updateFairFields();updateCharacterFields();updateOccasionFields();updateNewShowPricing()"> ${t}</label>`).join('')}
       </div>
     </div>
     <div class="field-block" id="new-show-pricing-block" style="display:none;background:#f4f8ff;border:1px solid #b8d0f0;border-radius:8px;padding:10px;">
@@ -14439,6 +14439,12 @@ function renderShowForm(){
         <label class="checkbox-line"><input type="checkbox" id="new-show-overnight" onchange="updateOvernightNote()">  Overnight Event (staff stays overnight)</label>
         <div id="new-show-overnight-note-block" style="display:none; margin-top:8px;">
           <input type="text" id="new-show-overnightnote" placeholder="Note for staff (e.g. Hotel booked, bring overnight bag)">
+        </div>
+      </div>
+      <div style="margin-top:12px;padding-top:10px;border-top:1px solid #d4c5f9;">
+        <label style="font-weight:700;color:#5a1a8a;font-size:13px;">Wild Presentations?</label>
+        <div style="margin-top:6px;">
+          <label class="checkbox-line"><input type="checkbox" class="add-show-type" value="Wild Presentations"> Wild Presentations <span style="color:#888;font-size:12px;">($1,400/day)</span></label>
         </div>
       </div>
     </div>
@@ -14754,7 +14760,7 @@ function renderShowManagerCard(s, viewDate, dayNum, totalDays){
       <div class="field-block">
         <label>Show type(s)</label>
         <div class="task-tags">
-          ${SHOW_TYPES_LIST.map(t=>`<label class="checkbox-line" style="margin-right:4px;"><input type="checkbox" ${s.showTypes.includes(t)?'checked':''} onchange="toggleShowTypeAssign(${s.id},'${t}')"> ${t}</label>`).join('')}
+          ${SHOW_TYPES_LIST.filter(t=>t!=='Wild Presentations').map(t=>`<label class="checkbox-line" style="margin-right:4px;"><input type="checkbox" ${s.showTypes.includes(t)?'checked':''} onchange="toggleShowTypeAssign(${s.id},'${t}')"> ${t}</label>`).join('')}
         </div>
       </div>
       ${s.showTypes&&s.showTypes.includes('Character Walkaround') ? `
@@ -14762,6 +14768,13 @@ function renderShowManagerCard(s, viewDate, dayNum, totalDays){
         <label style="color:#1a5a8a; font-weight:700;"> Characters for this Walkaround</label>
         <div class="task-tags" style="margin-top:8px;">
           ${getCharactersList().map(c=>`<label class="checkbox-line" style="margin-right:4px;"><input type="checkbox" ${(s.characters||[]).includes(c)?'checked':''} onchange="toggleShowCharacter(${s.id},'${c}')"> ${c}</label>`).join('')}
+        </div>
+      </div>` : ''}
+      ${s.showTypes&&s.showTypes.some(t=>FAIRS_SHOW_TYPES.includes(t)) ? `
+      <div class="field-block" style="background:#fdf4ff; border:1px solid #d4c5f9; border-radius:8px; padding:10px;">
+        <label style="color:#7c3fad; font-weight:700;"> Wild Presentations?</label>
+        <div class="task-tags" style="margin-top:8px;">
+          <label class="checkbox-line"><input type="checkbox" ${s.showTypes.includes('Wild Presentations')?'checked':''} onchange="toggleShowTypeAssign(${s.id},'Wild Presentations')"> Wild Presentations <span style="color:#888;font-size:12px;">($1,400/day)</span></label>
         </div>
       </div>` : ''}
       ${(()=>{
@@ -16328,11 +16341,16 @@ function renderManager(){
             // Outreach: day-level calc (merges shared mileage + staff hours intelligently)
             const day = calcDayProfit(g.instances);
             // Non-outreach: per-show profit (MTK Racing, Char Walkaround, Fairs, etc.)
+            const nonOutreachProfit = g.instances
+              .filter(i=>!(i.s.showTypes||[]).some(t=>OUTREACH_PRICES[t]))
+              .reduce((sum, i)=>{
+                const p = calcShowProfit(i.s);
+                if(!p) return sum;
+                // For multi-day shows, distribute profit evenly across days
+                return sum + p.profit / (i.totalDays || 1);
+              }, 0);
             const nonOutreach = g.instances.map(i=>i.s)
               .filter(s=>!(s.showTypes||[]).some(t=>OUTREACH_PRICES[t]));
-            const nonOutreachProfit = nonOutreach.reduce((sum,s)=>{
-              const p = calcShowProfit(s); return sum + (p ? p.profit : 0);
-            }, 0);
             const hasAny = day || nonOutreach.some(s=>calcShowProfit(s));
             if(!hasAny) return '';
             const totalProfit = (day ? day.profit : 0) + nonOutreachProfit;
