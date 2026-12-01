@@ -12910,6 +12910,18 @@ function setShowFieldFilter(field, val){
   SHOW_FIELD_FILTER = {...SHOW_FIELD_FILTER, [field]: val || null};
   showTab('manager');
 }
+function filterClientRows(q){
+  const query = (q||'').trim().toLowerCase();
+  const rows = document.querySelectorAll('.client-row');
+  let visible = 0;
+  rows.forEach(row => {
+    const match = !query || (row.dataset.search||'').includes(query);
+    row.style.display = match ? '' : 'none';
+    if(match) visible++;
+  });
+  const countEl = document.getElementById('client-search-count');
+  if(countEl) countEl.textContent = query ? `${visible} of ${rows.length} clients` : `${rows.length} clients · sorted A–Z`;
+}
 function _applyFieldFilter(shows){
   let list = shows;
   if(SHOW_FIELD_FILTER.region)   list = list.filter(s=>(s.region||'').trim() === SHOW_FIELD_FILTER.region);
@@ -18032,10 +18044,11 @@ function renderManager(){
       ) : allClients;
       // All distinct occasions across all clients (excluding Unknown/blank)
       const allOccasions = [...new Set(clients.flatMap(c=>[...c.occasions].filter(o=>o&&o!=='Unknown')))].sort();
-      const clientRows = clients.map(c => {
+      const clientRows = allClients.map(c => {
         const occs = [...c.occasions].filter(o=>o&&o!=='Unknown');
+        const searchData = [c.name, c.email||'', c.phone||'', c.company||''].join('|').toLowerCase();
         return `
-        <tr style="border-bottom:1px solid var(--border);${c.count > 1 ? 'background:#fffbea;' : ''}">
+        <tr class="client-row" data-search="${esc(searchData)}" style="border-bottom:1px solid var(--border);${c.count > 1 ? 'background:#fffbea;' : ''}">
           <td style="padding:10px 12px;font-weight:600;">
             ${esc(c.name)}
             ${c.count > 1 ? `<div style="display:inline-block;background:#c47d00;color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:12px;margin-left:8px;vertical-align:middle;">${c.count} shows</div>` : ''}
@@ -18049,16 +18062,17 @@ function renderManager(){
           <td style="padding:10px 12px;"><button class="btn-ghost" style="font-size:12px;padding:3px 10px;white-space:nowrap;" onclick="renameClient('${esc(c.name).replace(/'/g,"\\'")}')">Rename / Merge</button></td>
         </tr>`;
       }).join('');
-      const allEmails = clients.filter(c=>c.email).map(c=>c.email);
+      const allEmails = allClients.filter(c=>c.email).map(c=>c.email);
       analyticsBody = `
-        <div style="margin-bottom:12px;">
-          <input type="text" placeholder="Search by name, email, phone, or company..." value="${esc(CLIENT_SEARCH)}"
-            oninput="CLIENT_SEARCH=this.value;showTab('manager')"
-            style="width:100%;max-width:500px;padding:8px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:14px;">
-          ${CLIENT_SEARCH ? `<button onclick="CLIENT_SEARCH='';showTab('manager')" style="margin-left:8px;padding:7px 12px;border-radius:8px;border:1px solid #ccc;background:#fff;color:#666;font-size:13px;cursor:pointer;">Clear ×</button>` : ''}
+        <div style="margin-bottom:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <input type="text" id="client-search-input" placeholder="Search by name, email, phone, or company..." value=""
+            oninput="filterClientRows(this.value)"
+            style="flex:1;min-width:200px;max-width:500px;padding:8px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:14px;">
+          <button onclick="document.getElementById('client-search-input').value='';filterClientRows('')" style="padding:7px 12px;border-radius:8px;border:1px solid #ccc;background:#fff;color:#666;font-size:13px;cursor:pointer;">Clear</button>
+          <span id="client-search-count" style="color:var(--text-light);font-size:13px;">${allClients.length} clients · sorted A–Z</span>
         </div>
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
-          <span style="color:var(--text-light);font-size:13px;">${clients.length}${_cq?' matching':''} of ${allClients.length} total clients · sorted A–Z</span>
+          <span></span>
           ${allEmails.length ? `
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             <select id="copy-occasion-filter" style="padding:6px 10px;border:1px solid var(--border);border-radius:7px;font-size:13px;background:var(--bg);">
