@@ -16985,8 +16985,8 @@ function renderManager(){
             ${charRows}`;
         })()}
         ${(()=>{
-          // Only count shows where an occasion was explicitly selected via the occasion picker
-          const occasionShows = viewShows.filter(s=>(s.showTypes||[]).some(t=>OCCASION_SHOW_TYPES.includes(t)));
+          // Only count completed shows where an occasion was explicitly selected via the occasion picker
+          const occasionShows = completedShows.filter(s=>(s.showTypes||[]).some(t=>OCCASION_SHOW_TYPES.includes(t)));
           if(!occasionShows.length) return '';
           const occCounts = {};
           OCCASIONS_LIST.forEach(o => { occCounts[o] = 0; });
@@ -17018,7 +17018,7 @@ function renderManager(){
         ${(()=>{
           const regionCounts = {};
           SHOW_REGIONS.forEach(r => { regionCounts[r.id] = 0; });
-          viewShows.forEach(s => { if(s.region && regionCounts[s.region]!==undefined) regionCounts[s.region]++; });
+          completedShows.forEach(s => { if(s.region && regionCounts[s.region]!==undefined) regionCounts[s.region]++; });
           const maxRegion = Math.max(1, ...Object.values(regionCounts));
           const sortedRegions = SHOW_REGIONS.slice().sort((a,b) => regionCounts[b.id] - regionCounts[a.id]);
           const regionRows = sortedRegions.map(r => {
