@@ -12902,7 +12902,9 @@ let MGR_ALL_TASKS_OPEN = true; // All Tasks card expanded by default
 /* ---------- MANAGER: SHOWS ---------- */
 let SHOW_MGR_VIEW = 'upcoming';
 let ARCHIVE_YEAR = null; // which year tab is selected in archive view
-let ARCHIVE_SHOW_FILTER = null; // null | 'unpaid' | 'missing_contact' | 'conflicts' | 'missing_occasion' | 'not_completed' | 'missing_location' | 'missing_travel' | 'missing_region'
+let ARCHIVE_SHOW_FILTER = null;
+let SHOW_CLIENT_SEARCH = '';
+let _showClientSearchTimer = null; // null | 'unpaid' | 'missing_contact' | 'conflicts' | 'missing_occasion' | 'not_completed' | 'missing_location' | 'missing_travel' | 'missing_region'
 let UPCOMING_SHOW_FILTER = null; // null | 'missing_info' | 'missing_contact' | 'missing_occasion' | 'missing_vehicle' | 'missing_location' | 'missing_travel' | 'conflicts'
 let SHOW_FIELD_FILTER = {region: null, occasion: null, showType: null}; // cross-view field filters
 let CLIENT_SEARCH = '';
@@ -12947,6 +12949,16 @@ function _applyFieldFilter(shows){
 }
 function setArchiveFilter(f){
   ARCHIVE_SHOW_FILTER = (ARCHIVE_SHOW_FILTER === f) ? null : f; // toggle
+  showTab('manager');
+}
+function setShowClientSearch(v){
+  clearTimeout(_showClientSearchTimer);
+  _showClientSearchTimer = setTimeout(()=>{ SHOW_CLIENT_SEARCH = v; showTab('manager'); }, 300);
+}
+function clearShowClientSearch(){
+  SHOW_CLIENT_SEARCH = '';
+  const inp = document.getElementById('show-client-search-input');
+  if(inp) inp.value = '';
   showTab('manager');
 }
 function setUpcomingFilter(f){
@@ -12995,6 +13007,7 @@ function collapseShowDates(showList){
 }
 function setShowMgrView(v){
   SHOW_MGR_VIEW = v;
+  SHOW_CLIENT_SEARCH = '';
   EXPANDED_ARCHIVE_SHOWS = {};
   ARCHIVE_SHOW_FILTER = null;
   UPCOMING_SHOW_FILTER = null;
@@ -16132,17 +16145,30 @@ function renderManager(){
     if(SHOW_MGR_VIEW === 'archive' && archiveYears.length && !archiveYears.includes(ARCHIVE_YEAR)){
       ARCHIVE_YEAR = archiveYears[0];
     }
+    // Client search — when active, search all shows across both views
+    const _csq = SHOW_CLIENT_SEARCH.trim().toLowerCase();
+    function _matchesClientSearch(s){
+      if(!_csq) return true;
+      const phone = (_csq).replace(/\D/g,'');
+      return (s.clientName||'').toLowerCase().includes(_csq) ||
+             (s.clientEmail||'').toLowerCase().includes(_csq) ||
+             (phone && (s.clientPhone||'').replace(/\D/g,'').includes(phone)) ||
+             (s.company&&s.company!=='N/A'&&s.company.toLowerCase().includes(_csq));
+    }
     // Filter to selected year when in archive mode, then apply active filter
-    const archiveByYear = SHOW_MGR_VIEW === 'archive' && ARCHIVE_YEAR
+    const archiveByYear = SHOW_MGR_VIEW === 'archive' && ARCHIVE_YEAR && !_csq
       ? pastShows.filter(s=>(s.date||'').startsWith(ARCHIVE_YEAR))
       : pastShows;
-    const archiveList = _applyFieldFilter(ARCHIVE_SHOW_FILTER
+    const archiveList = _applyFieldFilter(ARCHIVE_SHOW_FILTER && !_csq
       ? archiveByYear.filter(s=>_archiveShowMatchesFilter(s, ARCHIVE_SHOW_FILTER))
       : archiveByYear);
-    const upcomingFiltered = _applyFieldFilter(UPCOMING_SHOW_FILTER
+    const upcomingFiltered = _applyFieldFilter(UPCOMING_SHOW_FILTER && !_csq
       ? upcomingShows.filter(s=>_upcomingShowMatchesFilter(s, UPCOMING_SHOW_FILTER))
       : upcomingShows);
-    const list = SHOW_MGR_VIEW === 'upcoming' ? upcomingFiltered : archiveList;
+    // When client search is active, combine all shows and filter; otherwise use current view
+    const list = _csq
+      ? _applyFieldFilter([...DATA.shows].filter(_matchesClientSearch))
+      : (SHOW_MGR_VIEW === 'upcoming' ? upcomingFiltered : archiveList);
     // Expand multi-day shows into per-day instances for manager view
     const mgrInstances = [];
     list.forEach(s=>{
@@ -16150,7 +16176,7 @@ function renderManager(){
       days.forEach((d,i)=> mgrInstances.push({s, date:d, dayNum:i+1, totalDays:days.length}));
     });
     mgrInstances.sort((a,b)=>{
-      const cmp = SHOW_MGR_VIEW==='archive' ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date);
+      const cmp = (_csq || SHOW_MGR_VIEW==='archive') ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date);
       return cmp || (a.s.startTime||'').localeCompare(b.s.startTime||'');
     });
     const mgrByDate={}, mgrDateOrder=[];
@@ -16160,7 +16186,7 @@ function renderManager(){
     });
     const showGroups = mgrDateOrder.map(d=>({date:d, instances:mgrByDate[d]}));
     const groupDates = showGroups.map(g=>g.date);
-    const archiveYearTabsHtml = SHOW_MGR_VIEW === 'archive' && archiveYears.length > 1
+    const archiveYearTabsHtml = !_csq && SHOW_MGR_VIEW === 'archive' && archiveYears.length > 1
       ? `<div class="detail-tabs" style="margin-top:8px;">
           ${archiveYears.map(yr=>{
             const cnt = pastShows.filter(s=>(s.date||'').startsWith(yr)).length;
@@ -16185,10 +16211,13 @@ function renderManager(){
             </select>`;
           return `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px;padding:8px 10px;background:#f4f8ff;border-radius:8px;border:1px solid #d0e4ff;">
             <span style="font-size:12px;color:#555;font-weight:600;">Search:</span>
+            <input type="text" id="show-client-search-input" placeholder="Client name, phone, email, company…" value="${esc(SHOW_CLIENT_SEARCH)}"
+              oninput="setShowClientSearch(this.value)"
+              style="padding:4px 10px;border-radius:8px;border:1.5px solid ${SHOW_CLIENT_SEARCH?'#1a5fa8':'var(--border)'};background:${SHOW_CLIENT_SEARCH?'#e8f4ff':'#fff'};font-size:13px;min-width:220px;color:#333;">
             ${sel('region',   regions,   'All Regions')}
             ${sel('occasion', occasions, 'All Occasions')}
             ${sel('showType', showTypes, 'All Show Types')}
-            ${hasAny ? `<button onclick="SHOW_FIELD_FILTER={region:null,occasion:null,showType:null};showTab('manager');" style="padding:4px 10px;border-radius:16px;border:1px solid #ccc;background:#fff;color:#666;font-size:12px;cursor:pointer;">Clear ×</button>` : ''}
+            ${hasAny || SHOW_CLIENT_SEARCH ? `<button onclick="SHOW_FIELD_FILTER={region:null,occasion:null,showType:null};clearShowClientSearch();" style="padding:4px 10px;border-radius:16px;border:1px solid #ccc;background:#fff;color:#666;font-size:12px;cursor:pointer;">Clear all ×</button>` : ''}
           </div>`;
         })()}
         <div class="detail-tabs">
@@ -16196,7 +16225,8 @@ function renderManager(){
           <button class="detail-tab-btn ${SHOW_MGR_VIEW==='archive'?'active':''}" onclick="setShowMgrView('archive')">Archive / Past (${pastShows.length} show${pastShows.length===1?'':'s'})</button>
         </div>
         ${archiveYearTabsHtml}
-        ${SHOW_MGR_VIEW === 'upcoming' ? (()=>{
+        ${_csq ? `<div style="margin-top:8px;padding:8px 12px;background:#e8f4ff;border:1px solid #b3cdf5;border-radius:8px;font-size:13px;color:#1a4a8a;">Showing <strong>${list.length} show${list.length===1?'':'s'}</strong> across all dates matching "${esc(SHOW_CLIENT_SEARCH)}"</div>` : ''}
+        ${!_csq && SHOW_MGR_VIEW === 'upcoming' ? (()=>{
           const pool = upcomingShows;
           const counts = {
             missing_info:     pool.filter(s=>_upcomingShowMatchesFilter(s,'missing_info')).length,
@@ -16226,7 +16256,7 @@ function renderManager(){
             ${UPCOMING_SHOW_FILTER?`<button onclick="setUpcomingFilter(null)" style="padding:4px 10px;border-radius:16px;border:1px solid #ccc;background:#fff;color:#666;font-size:12px;cursor:pointer;">Clear ×</button>`:''}
           </div>`;
         })() : ''}
-        ${SHOW_MGR_VIEW === 'archive' ? (()=>{
+        ${!_csq && SHOW_MGR_VIEW === 'archive' ? (()=>{
           const yr = ARCHIVE_YEAR || null;
           const pool = yr ? pastShows.filter(s=>(s.date||'').startsWith(yr)) : pastShows;
           const counts = {
