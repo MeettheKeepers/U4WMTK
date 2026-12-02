@@ -2167,7 +2167,7 @@ function isOwnerLogin(){ return getLoginLevel()==='owner'; }
 function canAccessTab(tabId){
   const l = getLoginLevel();
   if(l==='owner' || l==='manager') return true;
-  if(l==='supervisor') return !['analytics','staff','logins','incidents','data'].includes(tabId);
+  if(l==='supervisor') return !['analytics','staff','logins','incidents','data','u4w'].includes(tabId);
   return false;
 }
 function isFundingCoordinator(){
