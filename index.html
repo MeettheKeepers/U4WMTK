@@ -6890,10 +6890,10 @@ function bizTag(biz){
 
 /* ---------- DASHBOARD ---------- */
 function completedShowsTotal(){
-  // Historical years with show counts + live shows from years NOT in HISTORICAL_YEARS
-  const historical = HISTORICAL_YEARS.reduce((sum, y) => sum + (y.shows || 0), 0);
-  const histYears = new Set(HISTORICAL_YEARS.map(y=>String(y.year)));
-  const liveCompleted = DATA.shows.filter(s=> showStatus(s)==='completed' && !histYears.has((s.date||'').slice(0,4))).length;
+  // Use live data for any year that has actual shows in DATA.shows; fall back to HISTORICAL_YEARS for years with no live data (2021, 2022)
+  const liveYears = new Set(DATA.shows.map(s=>(s.date||'').slice(0,4)).filter(Boolean));
+  const historical = HISTORICAL_YEARS.filter(y=>!liveYears.has(String(y.year))).reduce((sum,y)=>sum+(y.shows||0),0);
+  const liveCompleted = DATA.shows.filter(s=>showStatus(s)==='completed').length;
   return historical + liveCompleted;
 }
 function completedShowsLast3Months(){
