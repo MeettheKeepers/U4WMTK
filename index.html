@@ -401,7 +401,7 @@
     font-size:13px; padding:4px 12px; border-radius:10px;
   }
   .task-card{
-    border:1px solid var(--border); border-radius:14px; padding:18px 20px; margin-bottom:14px;
+    border:1px solid var(--border); border-radius:14px; padding:18px 20px; margin-bottom:14px; background:var(--white);
   }
   .task-card-top{ display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
   .task-card-top h3{ margin:0; font-size:17px; }
@@ -7932,7 +7932,7 @@ function renderHabitatGroup(g){
   const doneTasks = all.filter(t=>t.done);
   let cardStyle = 'margin-bottom:12px;';
   let statusIcon = '';
-  if(hasCritical){ cardStyle += 'border:2px solid var(--red);background:rgba(200,40,40,0.06);'; statusIcon=' '; }
+  if(hasCritical){ cardStyle += 'border:2px solid var(--red);background:#fff5f5;'; statusIcon=' '; }
   else if(allDone && all.length){ cardStyle += 'border:2px solid #2a9d5c;background:#e6f5ec;'; statusIcon=' '; }
   // Check for dangerous animals in this task group.
   // Task group IDs (grp_xxx) and animal cardIds (c12) are unrelated systems,
