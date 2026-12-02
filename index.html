@@ -8945,11 +8945,27 @@ function calcShowProfit(s){
   const plan = showShiftPlan(s);
   const shiftHoursPerDay = Math.ceil(plan.totalMinutes / 60);
   const shiftHours = shiftHoursPerDay * numEventDays;
+
+  // For multi-day Fairs: aggregate staff per person across all days using dayOverrides.
+  // A person added only to Day 4 should count 1 day, not numEventDays.
+  let staffDayCounts = {};
+  if(hasFairs && numEventDays > 1){
+    getShowDays(s).forEach(date=>{
+      const dayStaff = (s.dayOverrides && s.dayOverrides[date] && s.dayOverrides[date].staffNames)
+        ? s.dayOverrides[date].staffNames
+        : (s.staffNames||[]);
+      dayStaff.forEach(n=>{ staffDayCounts[n] = (staffDayCounts[n]||0) + 1; });
+    });
+  } else {
+    (s.staffNames||[]).forEach(n=>{ staffDayCounts[n] = numEventDays; });
+  }
+
   let staffLines = [];
-  (s.staffNames||[]).forEach(name=>{
+  Object.entries(staffDayCounts).forEach(([name, personDays])=>{
     const m = DATA.team.find(x=>x.name===name);
     const rate = m && m.hourlyRate ? parseFloat(m.hourlyRate) : null;
-    staffLines.push({name, rate, hours:shiftHours, hoursPerDay:shiftHoursPerDay, numDays:numEventDays, cost: rate!=null ? shiftHours*rate : null});
+    const totalHours = shiftHoursPerDay * personDays;
+    staffLines.push({name, rate, hours:totalHours, hoursPerDay:shiftHoursPerDay, numDays:personDays, cost: rate!=null ? totalHours*rate : null});
   });
 
   // U4W animal rental — $50/day for Fairs events
@@ -8973,7 +8989,8 @@ function calcShowProfit(s){
     });
   }
   const travelDayStaffCost = travelDayLines.filter(l=>l.cost!=null).reduce((a,l)=>a+l.cost, 0);
-  const perDiemTotal = travelDay ? PER_DIEM * (s.staffNames||[]).length : 0;
+  const uniqueStaffCount = Object.keys(staffDayCounts).length || (s.staffNames||[]).length;
+  const perDiemTotal = travelDay ? PER_DIEM * uniqueStaffCount : 0;
 
   const knownStaffCost = staffLines.filter(l=>l.cost!=null).reduce((a,l)=>a+l.cost, 0);
   const missingRates = staffLines.filter(l=>l.cost===null);
@@ -8989,7 +9006,7 @@ function calcShowProfit(s){
   else if(hasMTKRacing)  typeLabel = 'MTK Racing';
   else                   typeLabel = types.filter(t=>hasFairs||FAIRS_SHOW_TYPES.includes(t)).join(' / ') || 'Show';
 
-  return {revenue, baseRevenue, mileageCharge, staffLines, shiftHours, shiftHoursPerDay, numEventDays, km, kmRate, mileageCost,
+  return {revenue, baseRevenue, mileageCharge, staffLines, shiftHours, shiftHoursPerDay, numEventDays, uniqueStaffCount, km, kmRate, mileageCost,
           travelDay, travelDayHours, travelDayLines, travelDayStaffCost, perDiemTotal, PER_DIEM,
           knownStaffCost, totalKnownCost, profit, missingRates, typeLabel, hasFairs, u4wCost, U4W_DAILY,
           outreachTypes: types.filter(t=>OUTREACH_PRICES[t])};
@@ -15043,7 +15060,7 @@ function renderShowManagerCard(s, viewDate, dayNum, totalDays){
             <span style="color:#c0392b;">${l.cost!=null?'−'+fmtC(l.cost):'—'}</span>
           </div>`).join('')}
           <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid #f0ece3;font-size:13px;">
-            <span style="color:#555;">Per diem — ${(s.staffNames||[]).length} staff × $${prof.PER_DIEM}/day</span>
+            <span style="color:#555;">Per diem — ${prof.uniqueStaffCount||prof.staffLines.length} staff × $${prof.PER_DIEM}/day</span>
             <span style="color:#c0392b;">−${fmtC(prof.perDiemTotal)}</span>
           </div>` : ''}
           ${prof.u4wCost > 0 ? `
