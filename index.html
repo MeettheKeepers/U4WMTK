@@ -15025,9 +15025,9 @@ function renderShowManagerCard(s, viewDate, dayNum, totalDays){
             <span style="font-weight:600;color:#1a6b2e;">+${fmtC(prof.mileageCharge)}</span>
           </div>` : ''}
           ${prof.staffLines.map(l=>`
-          <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid #f0ece3;font-size:13px;">
-            <span style="color:#555;">${esc(l.name)} — ${prof.hasFairs && prof.numEventDays > 1 ? `${l.hoursPerDay}h/day × ${l.numDays} days` : `${l.hours}h`}${l.rate!=null?' @ '+fmtC(l.rate)+'/hr':' — no rate set'}</span>
-            <span style="color:#c0392b;">${l.cost!=null?'−'+fmtC(l.cost):'—'}</span>
+          <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid #f0ece3;font-size:13px;${l.rate==null?'background:#fffbe6;border-radius:4px;padding:5px 6px;':''}">
+            <span style="color:${l.rate!=null?'#555':'#c08000'};font-weight:${l.rate!=null?'400':'600'};">${esc(l.name)} — ${prof.hasFairs && prof.numEventDays > 1 ? `${l.hoursPerDay}h/day × ${l.numDays} days` : `${l.hours}h`}${l.rate!=null?' @ '+fmtC(l.rate)+'/hr':' ⚠ no hourly rate set — go to Team to add one'}</span>
+            <span style="color:${l.cost!=null?'#c0392b':'#c08000'};font-weight:600;">${l.cost!=null?'−'+fmtC(l.cost):'not counted'}</span>
           </div>`).join('')}
           <div style="display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid #f0ece3;font-size:13px;">
             <span style="color:#555;">Mileage — ${s.skipMileage ? '<em style="color:#888;">skipped (multi-day event)</em>' : `${prof.km} km × ${legMultiplier} @ ${fmtC(prof.kmRate)}/km${legMultiplier===1?' (one-way leg)':' (there + back)'}`}</span>
@@ -15051,7 +15051,6 @@ function renderShowManagerCard(s, viewDate, dayNum, totalDays){
             <span style="color:#555;">U4W Animal Rental — $${prof.U4W_DAILY}/day × ${prof.numEventDays} day${prof.numEventDays===1?'':'s'}</span>
             <span style="color:#c0392b;">−${fmtC(prof.u4wCost)}</span>
           </div>` : ''}
-          ${prof.missingRates.length ? `<div style="font-size:12px;color:#c08000;padding:4px 0;">No hourly rate set for: ${prof.missingRates.map(l=>esc(l.name)).join(', ')}</div>` : ''}
           <div style="display:flex;justify-content:space-between;padding:8px 10px;border-radius:8px;margin-top:6px;background:${legProfitBg};">
             <span style="font-weight:700;font-size:14px;">Estimated Profit</span>
             <span style="font-weight:800;font-size:15px;color:${legProfitColor};">${legProfit>=0?'+':''}${fmtC(legProfit)}</span>
