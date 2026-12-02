@@ -8946,19 +8946,14 @@ function calcShowProfit(s){
   const shiftHoursPerDay = Math.ceil(plan.totalMinutes / 60);
   const shiftHours = shiftHoursPerDay * numEventDays;
 
-  // For multi-day Fairs: aggregate staff per person across all days using dayOverrides.
-  // A person added only to Day 4 should count 1 day, not numEventDays.
-  let staffDayCounts = {};
-  if(hasFairs && numEventDays > 1){
-    getShowDays(s).forEach(date=>{
-      const dayStaff = (s.dayOverrides && s.dayOverrides[date] && s.dayOverrides[date].staffNames)
-        ? s.dayOverrides[date].staffNames
-        : (s.staffNames||[]);
-      dayStaff.forEach(n=>{ staffDayCounts[n] = (staffDayCounts[n]||0) + 1; });
-    });
-  } else {
-    (s.staffNames||[]).forEach(n=>{ staffDayCounts[n] = numEventDays; });
+  // Gather all unique staff: base list + anyone in any day override.
+  // Each person counts for the full numEventDays regardless of which day they were added.
+  const allStaffSet = new Set(s.staffNames||[]);
+  if(hasFairs && s.dayOverrides){
+    Object.values(s.dayOverrides).forEach(ov=>{ (ov.staffNames||[]).forEach(n=>allStaffSet.add(n)); });
   }
+  const staffDayCounts = {};
+  allStaffSet.forEach(n=>{ staffDayCounts[n] = numEventDays; });
 
   let staffLines = [];
   Object.entries(staffDayCounts).forEach(([name, personDays])=>{
