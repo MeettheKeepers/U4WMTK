@@ -707,6 +707,12 @@ const CHARACTERS_LIST = ["Bee","Dino","Trixie","Spiderman","Spider Gwen","Mario"
 function getCharactersList(){ return (DATA && Array.isArray(DATA.characters) && DATA.characters.length) ? DATA.characters : CHARACTERS_LIST; }
 const OCCASION_SHOW_TYPES = ["Country","Continent","Battle Match","Character Walkaround","MTK Racing","Archeology","Science","Display","Fairs/Festivals","Family Fun Fest"];
 const OCCASIONS_LIST = ["Birthday","School","Daycare","Summer Camp/Youth Group","Retirement Home","Special Needs Program","Event/Party","Fairs/Festivals","Keepers Family Fun Fest","Other","Unknown"];
+// Returns true only if this show type requires an occasion AND occasion tracking applies (2025+)
+function showNeedsOccasion(s){
+  const year = parseInt((s.date||'').slice(0,4));
+  if(year && year <= 2024) return false;
+  return (s.showTypes||[]).some(t=>OCCASION_SHOW_TYPES.includes(t));
+}
 const SHOW_REGIONS = [
   {id:'O1',  label:'O1 – Alfred / Vankleek Hill'},
   {id:'O2',  label:'O2 – Plantagenet / Rockland'},
@@ -9321,8 +9327,7 @@ function showDateGroupStatus(instances){
   if(shows.some(s=>(s.showTypes||[]).includes('Character Walkaround') && !(s.characters||[]).length))
     return {border:'#e67e22', bg:'#fff5ec', label:' No character selected', text:'#a84400'};
   if(isPastGroup && shows.some(s=>{
-    const needsOcc=(s.showTypes||[]).some(t=>OCCASION_SHOW_TYPES.includes(t));
-    return needsOcc && (!s.occasion||s.occasion==='Unknown');
+    return showNeedsOccasion(s) && (!s.occasion||s.occasion==='Unknown');
   }))
     return {border:'#e6a817', bg:'#fffbea', label:' Missing occasion', text:'#7a5000'};
   if(shows.some(s=>!s.paid))
@@ -9649,11 +9654,11 @@ function showCardHtml(s, staffName, idx, total, dayShows, viewDate, dayNum, tota
         <strong>Address:</strong> ${s.address||'—'}<br>
         ${s.region ? `<strong>Region:</strong> ${esc(s.region)}<br>` : ''}
         <strong>Show type(s):</strong> ${s.showTypes.join(', ')||'—'}
-        ${s.showTypes&&s.showTypes.some(t=>OCCASION_SHOW_TYPES.includes(t)) ? `<br><strong>Occasion:</strong> ${s.occasion||'<span style="color:#c08000;">Unknown</span>'}` : ''}
+        ${showNeedsOccasion(s)||s.occasion ? `<br><strong>Occasion:</strong> ${s.occasion||'<span style="color:#c08000;">Unknown</span>'}` : ''}
         ${(s.characters||[]).length ? `<br><strong>Characters:</strong> ${s.characters.join(', ')}` : ''}
         ${es.notes ? `<br><strong>Notes:</strong> ${es.notes}` : ''}
       </div>
-      ${s.showTypes&&s.showTypes.some(t=>OCCASION_SHOW_TYPES.includes(t))&&(!s.occasion||s.occasion==='Unknown') ? `
+      ${showNeedsOccasion(s)&&(!s.occasion||s.occasion==='Unknown') ? `
       <div class="field-block" style="background:#fffbe6; border:1px solid #f0d060; border-radius:8px; padding:10px; margin-top:8px;">
         <div style="font-weight:700; color:#7a5a00; margin-bottom:8px;"> What is the occasion for this show? (tap to update)</div>
         <div style="display:flex; flex-wrap:wrap; gap:6px;">
@@ -12992,7 +12997,7 @@ function _fairsDepositOwing(s){
 }
 function _upcomingShowMatchesFilter(s, f){
   if(!f) return true;
-  const needsOcc = (s.showTypes||[]).some(t=>OCCASION_SHOW_TYPES.includes(t));
+  const needsOcc = showNeedsOccasion(s);
   if(f==='missing_info')      return !s.staffNames.length || !s.showTypes.length;
   if(f==='missing_contact')   return !s.clientPhone || !s.clientEmail;
   if(f==='missing_occasion')  return needsOcc && (!s.occasion || s.occasion==='Unknown');
@@ -13008,7 +13013,7 @@ function _upcomingShowMatchesFilter(s, f){
 }
 function _archiveShowMatchesFilter(s, f){
   if(!f) return true;
-  const needsOcc = (s.showTypes||[]).some(t=>OCCASION_SHOW_TYPES.includes(t));
+  const needsOcc = showNeedsOccasion(s);
   if(f==='unpaid')           return !s.paid;
   if(f==='missing_contact')  return !s.clientPhone || !s.clientEmail;
   if(f==='missing_occasion') return needsOcc && (!s.occasion || s.occasion==='Unknown');
@@ -14566,7 +14571,7 @@ function renderShowManagerCard(s, viewDate, dayNum, totalDays){
   const dayArrivals = isContinuation ? getDayArrivals(s, viewDate) : (s.arrivals||[]);
   const dayDepartures = isContinuation ? getDayDepartures(s, viewDate) : (s.departures||[]);
   const isCompletedMgr = st === 'completed';
-  const needsOccasion = (s.showTypes||[]).some(t=>OCCASION_SHOW_TYPES.includes(t));
+  const needsOccasion = showNeedsOccasion(s);
   const missingOccasion = isPast && needsOccasion && (!s.occasion || s.occasion==='Unknown');
   const missingCharacter = (s.showTypes||[]).includes('Character Walkaround') && !(s.characters||[]).length;
   const missingContact = isPast && (!s.clientPhone || !s.clientEmail);
@@ -16415,7 +16420,7 @@ function renderManager(){
                   return {color:'#7c3fad', dot:'#7c3fad', title:'Missing staff or show type'};
                 if((_as.showTypes||[]).includes('Character Walkaround') && !(_as.characters||[]).length)
                   return {color:'#e67e22', dot:'#e67e22', title:'No character selected'};
-                const needsOcc = (_as.showTypes||[]).some(t=>OCCASION_SHOW_TYPES.includes(t));
+                const needsOcc = showNeedsOccasion(_as);
                 if(needsOcc && (!_as.occasion||_as.occasion==='Unknown'))
                   return {color:'#b07a00', dot:'#e6a817', title:'Missing occasion'};
                 if(!_as.paid)
@@ -17165,7 +17170,8 @@ function renderManager(){
           const occCounts = {};
           OCCASIONS_LIST.forEach(o => { occCounts[o] = 0; });
           occasionShows.forEach(s => {
-            const o = s.occasion||'Unknown';
+            const o = s.occasion;
+            if(!o) return; // skip shows with no occasion recorded
             if(occCounts[o]!==undefined) occCounts[o]++; else occCounts['Unknown']++;
           });
           const maxOcc = Math.max(1, ...Object.values(occCounts));
