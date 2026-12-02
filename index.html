@@ -2167,8 +2167,14 @@ function isOwnerLogin(){ return getLoginLevel()==='owner'; }
 function canAccessTab(tabId){
   const l = getLoginLevel();
   if(l==='owner' || l==='manager') return true;
-  if(l==='supervisor') return !['analytics','staff','logins','incidents'].includes(tabId);
+  if(l==='supervisor') return !['analytics','staff','logins','incidents','data'].includes(tabId);
   return false;
+}
+function isFundingCoordinator(){
+  const myName = getWelcomeStaffName();
+  if(!myName) return false;
+  const me = DATA.team.find(m=>m.name===myName);
+  return !!(me && (me.specialties||[]).includes('Funding Coordinator'));
 }
 function canAccessFinancials(){ return isOwnerLogin(); }
 /* ---------- SUPERVISOR ---------- */
@@ -2265,7 +2271,7 @@ function visibleTabs(){
     if(t.id === 'familyfunfest') return isManagerLogin() || getLoginLevel()==='supervisor';
     if(t.id === 'supervisor') return !isManagerLogin() && hasSupervisorAccess();
     if(t.id === 'admin') return hasAdminAccess();
-    if(t.id === 'u4w') return isManagerLogin() || hasNonProfitAccess() || hasFoundationAccess();
+    if(t.id === 'u4w') return isOwnerOrManager() || (getLoginLevel()!=='supervisor' && (isFundingCoordinator() || hasNonProfitAccess() || hasFoundationAccess()));
     if(t.id === 'wildlife-show') return isManagerLogin() || hasWildlifeShowAccess();
     if(t.id === 'keepers-song') return true; // visible to all staff
     if(t.id === 'mtk-racing') return true; // visible to all staff (view-only unless granted)
@@ -7547,7 +7553,7 @@ function renderDashboard(){
       }).join('')}
     </div>` : ''}
     ${myDecidedNotifications.length ? `
-    <div class="card" style="border-left:5px solid var(--green,#27ae60);background:var(--bg-card);">
+    <div class="card" style="border-left:5px solid var(--green,#27ae60);">
       <h2 style="margin-bottom:10px;"> Time Off Update</h2>
       ${myDecidedNotifications.map(r=>{const ttLabel=r.timeType==='morning'?` ·  Unavailable until ${r.timeNote||'?'}`:r.timeType==='afternoon'?` ·  Available until ${r.timeNote||'?'}`:'';return`
         <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);gap:12px;flex-wrap:wrap;">
