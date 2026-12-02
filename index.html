@@ -8932,7 +8932,7 @@ function calcShowProfit(s){
   const hasOutreach   = types.some(t=>OUTREACH_PRICES[t]);
   const hasCharWalk   = types.includes('Character Walkaround');
   const hasMTKRacing  = types.includes('MTK Racing');
-  const hasFairs      = types.some(t=>[...FAIRS_SHOW_TYPES,'Family Fun Fest'].includes(t));
+  const hasFairs      = types.some(t=>[...FAIRS_SHOW_TYPES,'Family Fun Fest'].includes(t)) || types.includes('Wild Presentations');
   if(!hasOutreach && !hasCharWalk && !hasMTKRacing && !hasFairs) return null;
 
   // For Fairs: multiply expenses by number of event days
@@ -14812,7 +14812,8 @@ function renderShowManagerCard(s, viewDate, dayNum, totalDays){
         const hasOutreach   = types.some(t=>OUTREACH_PRICES[t]);
         const hasCharWalk   = types.includes('Character Walkaround');
         const hasMTKRacing  = types.includes('MTK Racing');
-        const hasFairs      = types.some(t=>[...FAIRS_SHOW_TYPES,'Family Fun Fest'].includes(t));
+        const hasWildPres   = types.includes('Wild Presentations');
+        const hasFairs      = types.some(t=>[...FAIRS_SHOW_TYPES,'Family Fun Fest'].includes(t)) || hasWildPres;
         if(!hasOutreach && !hasCharWalk && !hasMTKRacing && !hasFairs) return '';
 
         const hasDiscount = s.discountPrice!=null && s.discountPrice!=='';
@@ -14848,7 +14849,7 @@ function renderShowManagerCard(s, viewDate, dayNum, totalDays){
             <div style="font-size:11px;color:#888;margin-top:4px;">Currently ${(s.characters||[]).length} character${(s.characters||[]).length!==1?'s':''} selected above</div>
           </div>`;
         } else {
-          const typeLabel = hasMTKRacing ? 'MTK Racing' : 'Fair / Festival';
+          const typeLabel = hasMTKRacing ? 'MTK Racing' : types.some(t=>FAIRS_SHOW_TYPES.includes(t)||t==='Family Fun Fest') ? 'Fair / Festival' : 'Wild Presentations';
           topSection = `<div style="flex:1;min-width:200px;">
             <div style="font-size:12px;font-weight:700;color:#1a3a6a;margin-bottom:4px;text-transform:uppercase;letter-spacing:.05em;">${typeLabel}</div>
             <div style="font-size:12px;color:#555;">Base price from Analytics pricing settings: <strong>$${stdPrice.toFixed(2)}</strong></div>
