@@ -1257,6 +1257,8 @@ function normalizeData(d){
           delete n.reportsTo; // clear any singular reportsTo that would exclude them from the connector
         });
       }
+      // Clear reportsToNodes from tier-4+ nodes so their connectors center correctly
+      nodes.filter(n=>n.tier>=4).forEach(n=>{ delete n.reportsToNodes; });
     })();
   }
   if(d.welcome && d.welcome.soundsystems===undefined) d.welcome.soundsystems='';
@@ -4620,6 +4622,7 @@ function renderWelcomeOrgChart(editable){
   function renderConnector(topNodes, bottomNodes){
     if(!topNodes.length||!bottomNodes.length) return '';
     const tc=topNodes.length, bc=bottomNodes.length;
+    const lineColor='#888';
     const lines=[];
 
     // Check if bottom nodes use reportsToNodes (connect from specific top nodes only)
@@ -4632,20 +4635,20 @@ function renderWelcomeOrgChart(editable){
       // Drop from each parent top node
       parentIndices.forEach(pi=>{
         const pct=(2*pi+1)/(2*tc)*100;
-        lines.push(`<div style="position:absolute;left:calc(${pct}% - 1px);top:0;width:2px;height:30px;background:#ccc;"></div>`);
+        lines.push(`<div style="position:absolute;left:calc(${pct}% - 1px);top:0;width:2px;height:30px;background:${lineColor};"></div>`);
       });
       // Horizontal bar spanning parents
       const pLeft=(2*Math.min(...parentIndices)+1)/(2*tc)*100;
       const pRight=(2*Math.max(...parentIndices)+1)/(2*tc)*100;
-      if(parentIndices.length>1) lines.push(`<div style="position:absolute;left:${pLeft}%;top:29px;width:${pRight-pLeft}%;height:2px;background:#ccc;"></div>`);
+      if(parentIndices.length>1) lines.push(`<div style="position:absolute;left:${pLeft}%;top:29px;width:${pRight-pLeft}%;height:2px;background:${lineColor};"></div>`);
       const pMid=(pLeft+pRight)/2;
-      lines.push(`<div style="position:absolute;left:calc(${pMid}% - 1px);top:29px;width:2px;height:${bc>1?31:60}px;background:#ccc;"></div>`);
+      lines.push(`<div style="position:absolute;left:calc(${pMid}% - 1px);top:29px;width:2px;height:${bc>1?31:60}px;background:${lineColor};"></div>`);
       if(bc>1){
         const bl=1/(2*bc)*100, br=(2*bc-1)/(2*bc)*100;
-        lines.push(`<div style="position:absolute;left:${bl}%;top:59px;width:${br-bl}%;height:2px;background:#ccc;"></div>`);
+        lines.push(`<div style="position:absolute;left:${bl}%;top:59px;width:${br-bl}%;height:2px;background:${lineColor};"></div>`);
         for(let i=0;i<bc;i++){
           const pct=(2*i+1)/(2*bc)*100;
-          lines.push(`<div style="position:absolute;left:calc(${pct}% - 1px);top:59px;width:2px;height:31px;background:#ccc;"></div>`);
+          lines.push(`<div style="position:absolute;left:calc(${pct}% - 1px);top:59px;width:2px;height:31px;background:${lineColor};"></div>`);
         }
       }
       return `<div style="position:relative;height:90px;">${lines.join('')}</div>`;
@@ -4654,18 +4657,18 @@ function renderWelcomeOrgChart(editable){
     // Generic connector
     for(let i=0;i<tc;i++){
       const pct=(2*i+1)/(2*tc)*100;
-      lines.push(`<div style="position:absolute;left:calc(${pct}% - 1px);top:0;width:2px;height:30px;background:#ccc;"></div>`);
+      lines.push(`<div style="position:absolute;left:calc(${pct}% - 1px);top:0;width:2px;height:30px;background:${lineColor};"></div>`);
     }
     const tl=1/(2*tc)*100, tr=(2*tc-1)/(2*tc)*100;
-    if(tc>1) lines.push(`<div style="position:absolute;left:${tl}%;top:29px;width:${tr-tl}%;height:2px;background:#ccc;"></div>`);
+    if(tc>1) lines.push(`<div style="position:absolute;left:${tl}%;top:29px;width:${tr-tl}%;height:2px;background:${lineColor};"></div>`);
     const mid=50;
-    lines.push(`<div style="position:absolute;left:calc(${mid}% - 1px);top:29px;width:2px;height:${bc>1?31:60}px;background:#ccc;"></div>`);
+    lines.push(`<div style="position:absolute;left:calc(${mid}% - 1px);top:29px;width:2px;height:${bc>1?31:60}px;background:${lineColor};"></div>`);
     if(bc>1){
       const bl=1/(2*bc)*100, br=(2*bc-1)/(2*bc)*100;
-      lines.push(`<div style="position:absolute;left:${bl}%;top:59px;width:${br-bl}%;height:2px;background:#ccc;"></div>`);
+      lines.push(`<div style="position:absolute;left:${bl}%;top:59px;width:${br-bl}%;height:2px;background:${lineColor};"></div>`);
       for(let i=0;i<bc;i++){
         const pct=(2*i+1)/(2*bc)*100;
-        lines.push(`<div style="position:absolute;left:calc(${pct}% - 1px);top:59px;width:2px;height:31px;background:#ccc;"></div>`);
+        lines.push(`<div style="position:absolute;left:calc(${pct}% - 1px);top:59px;width:2px;height:31px;background:${lineColor};"></div>`);
       }
     }
     return `<div style="position:relative;height:90px;">${lines.join('')}</div>`;
@@ -4704,7 +4707,7 @@ function renderWelcomeOrgChart(editable){
     : `<div style="font-size:13px;color:#666;text-align:center;margin-top:4px;">${esc(bottom.description||'')}</div>`;
   const hasBottomContent = (bottom.title||'').trim() || (bottom.subtitle||'').trim() || (bottom.description||'').trim();
   const bottomHtml = hasBottomContent ? `
-    <div style="display:flex;justify-content:center;height:20px;"><div style="border-left:2px solid #ccc;width:2px;"></div></div>
+    <div style="display:flex;justify-content:center;height:20px;"><div style="border-left:2px solid #888;width:2px;"></div></div>
     <div style="border:2px solid #ddd;border-radius:12px;padding:16px;background:#f9f9f9;">${bTitle}${bSub}${bDesc}</div>` : '';
 
   const hint = isMgr ? `<div style="font-size:12px;color:#999;text-align:center;margin-bottom:10px;">Click any text to edit • Changes save automatically</div>` : '';
