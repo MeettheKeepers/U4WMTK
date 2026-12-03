@@ -1249,10 +1249,13 @@ function normalizeData(d){
         const maxId = Math.max(0, ...nodes.map(n=>typeof n.id==='number'?n.id:0));
         nodes.push({id:maxId+1,name:'Sales',title:'Sales',responsibilities:['Sales','Lead Generation','Marketing Strategies'],color:'#7a3d3d',tier:2,assignedMembers:[],hidden:false,interests:{}});
       }
-      // Point all tier-3 nodes' connector lines to whichever node is named "Supervisor"
+      // Point all tier-3 nodes' connector lines to Supervisor only
       const supNode = nodes.find(n=>(n.name||'').toLowerCase()==='supervisor');
       if(supNode){
-        nodes.filter(n=>n.tier===3).forEach(n=>{ n.reportsToNodes = [supNode.id]; });
+        nodes.filter(n=>n.tier===3).forEach(n=>{
+          n.reportsToNodes = [supNode.id];
+          delete n.reportsTo; // clear any singular reportsTo that would exclude them from the connector
+        });
       }
     })();
   }
