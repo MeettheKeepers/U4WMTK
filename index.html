@@ -1037,6 +1037,12 @@ function normalizeData(d){
   if(!Array.isArray(d.personal.sharedToday)) d.personal.sharedToday = [];
   if(!Array.isArray(d.personal.mainCalEvents)) d.personal.mainCalEvents = [];
   (d.personal.events||[]).forEach(ev=>{ if(ev.includeJanie===undefined) ev.includeJanie=false; });
+  if(!Array.isArray(d.personal.yearlyBirthdays)) d.personal.yearlyBirthdays = [
+    {id:1,name:'Leo',mmdd:'02-28',birthYear:2023},
+    {id:2,name:'Lynx',mmdd:'05-18',birthYear:2021},
+    {id:3,name:'Janie',mmdd:'04-08',birthYear:1992},
+    {id:4,name:'Kyle',mmdd:'09-26',birthYear:1989}
+  ];
   if(d.welcome.mtkprovides===undefined) d.welcome.mtkprovides = "Meet The Keepers Provides the Following!\n\n• MTK adheres to our safe and harassment free workspace.\n• MTK pays $0.50 per km when using own vehicle starting from the center for outreach (Km's based on Google Maps) — If there is a road closure and the route is changed, please contact the office to re-adjust.\n• MTK is an equal opportunity employer and prides itself on its diversity and inclusion.\n• When traveling overnight with MTK, all accommodations are covered.\n• $30 per diem per day for food and expenses when travelling.\n• When traveling with MTK or working fairs and festivals, you will be guaranteed an 8 hour shift per day.\n• MTK will train you on all animals for outreach and will ensure that you are comfortable with all the animals.\n• When wearing mascots, you will be wearing them for a limit of 1 hour at a time to ensure comfort. (Time adjusted for weight of mascot and temperature)\n• Every employee is entitled to an unpaid 30-minute break for every consecutive 5-hour shift. If you are needed by your employer during the 30-minute break, you will be paid for said break.\n• When credit cards are needed, you will be provided with a company card to be used only for work related purchases.";
   if(!d.logins || !d.logins.length) d.logins = [{id:1, username:"kyle", password:"wildlife", name:"Kyle", role:"manager"}];
   (d.team||[]).forEach(m=>{
@@ -10086,7 +10092,7 @@ function renderCalMonthView(){
     const personalBlocks=renderPersonalCalBlocks(ds);
     cells+=`<div onclick="calGoDay('${ds}')" style="cursor:pointer;min-height:90px;padding:4px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);vertical-align:top;overflow:hidden;">
       <div style="width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:${isToday?700:400};background:${isToday?'#e67e22':'transparent'};color:${isToday?'#fff':'inherit'};margin-bottom:3px;${isToday?'box-shadow:0 0 0 2px #fff,0 0 0 4px #e67e22;':''};">${d}</div>
-      ${evts}${more}${staffRow}${offDots}${personalBlocks}
+      ${evts}${more}${staffRow}${offDots}${birthdayPillsForDate(ds)}${personalBlocks}
     </div>`;
   }
   const filled=(firstDow+daysInMonth)%7;
@@ -10279,8 +10285,26 @@ function getActiveSharedEntries(){
 }
 
 // Render personal event pills for a calendar month cell
+function birthdayPillsForDate(ds){
+  const mmdd = ds.slice(5);
+  const year = parseInt(ds.slice(0,4));
+  let pills = '';
+  // Keepers Anniversary — Oct 18, founded 2016
+  if(mmdd === '10-18'){
+    const years = year - 2016;
+    if(years > 0) pills += `<div style="background:#f0c000;color:#3a2d00;border-radius:3px;padding:1px 5px;font-size:11px;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">MTK ${years} Year Anniversary</div>`;
+  }
+  // Staff birthdays
+  (DATA.team||[]).filter(m=>!m.archived && m.birthday && m.birthday.slice(5)===mmdd).forEach(m=>{
+    pills += `<div style="background:#e8d5f5;color:#5a1a8a;border-radius:3px;padding:1px 5px;font-size:11px;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Birthday: ${esc(m.name.split(' ')[0])}</div>`;
+  });
+  return pills;
+}
+
 function renderPersonalCalBlocks(ds){
   const colorMap = getOwnerColorMap();
+  const mmdd = ds.slice(5);
+  const year = parseInt(ds.slice(0,4));
   const pills = [];
 
   // 1. Permanent mainCalEvents for this date
@@ -10322,6 +10346,12 @@ function renderPersonalCalBlocks(ds){
         });
       });
     }
+  });
+
+  // 3. Yearly personal birthdays (Leo, Lynx, Janie, Kyle)
+  (DATA.personal.yearlyBirthdays||[]).filter(b=>b.mmdd===mmdd).forEach(b=>{
+    const age = year - b.birthYear;
+    pills.push(`<div style="background:#fde8f5;color:#8a1a5a;border-radius:3px;padding:1px 5px;font-size:11px;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Birthday: ${esc(b.name)}${age>0?' (turns '+age+')':''}</div>`);
   });
 
   return pills.join('');
