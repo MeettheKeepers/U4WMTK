@@ -1225,44 +1225,34 @@ function normalizeData(d){
         delete n.assignedMember;
       }
     });
-    // Org chart restructure migration: move Office Admin to tier 2, strip old responsibilities,
-    // add Supervisor, Funding Coordinator, and Sales nodes if not already present.
+    // Org chart migration: strip removed responsibilities from Office Admin, add missing
+    // tier-2 roles, and wire all tier-3 nodes to report only to Supervisor.
     (()=>{
       const nodes = d.welcome.orgChart.nodes;
-      const officeNode = nodes.find(n=>(n.title||'').toLowerCase().includes('office administrator'));
+      // Strip old responsibilities from Office Admin (check both name and title)
+      const officeNode = nodes.find(n=>(n.name||'').toLowerCase().includes('office')||(n.title||'').toLowerCase().includes('office administrator'));
       if(officeNode){
         officeNode.tier = 2;
-        officeNode.responsibilities = officeNode.responsibilities.filter(r=>
+        officeNode.responsibilities = (officeNode.responsibilities||[]).filter(r=>
           !['Grant Applications','Fundraising Coordination'].includes(r)
         );
       }
-      const hasSupervisor = nodes.some(n=>(n.title||'').toLowerCase()==='supervisor');
-      if(!hasSupervisor){
-        const maxId = Math.max(0, ...nodes.map(n=>typeof n.id==='number'?n.id:0));
-        nodes.push({id:maxId+1,name:'Supervisor',title:'Supervisor',responsibilities:['Staff Oversight','Daily Operations','On-Site Lead','Team Accountability'],color:'#3d4873',tier:2,assignedMembers:[],hidden:false,interests:{}});
-      }
-      const hasFunding = nodes.some(n=>(n.title||'').toLowerCase().includes('funding coordinator'));
+      // Add Funding Coordinator if missing (check both name and title)
+      const hasFunding = nodes.some(n=>(n.name||'').toLowerCase().includes('funding')||(n.title||'').toLowerCase().includes('funding'));
       if(!hasFunding){
         const maxId = Math.max(0, ...nodes.map(n=>typeof n.id==='number'?n.id:0));
         nodes.push({id:maxId+1,name:'Funding',title:'Funding Coordinator',responsibilities:['Grant Applications','Leading Fundraisers','Community Partnerships','Sponsorship Coordination'],color:'#2d6b5a',tier:2,assignedMembers:[],hidden:false,interests:{}});
       }
-      const hasSales = nodes.some(n=>(n.title||'').toLowerCase()==='sales');
+      // Add Sales if missing
+      const hasSales = nodes.some(n=>(n.name||'').toLowerCase()==='sales'||(n.title||'').toLowerCase()==='sales');
       if(!hasSales){
         const maxId = Math.max(0, ...nodes.map(n=>typeof n.id==='number'?n.id:0));
         nodes.push({id:maxId+1,name:'Sales',title:'Sales',responsibilities:['Sales','Lead Generation','Marketing Strategies'],color:'#7a3d3d',tier:2,assignedMembers:[],hidden:false,interests:{}});
       }
-      // Ensure tier-3 operational role nodes exist and all point only to Supervisor
-      const supervisorNode = nodes.find(n=>(n.title||'').toLowerCase()==='supervisor');
-      if(supervisorNode){
-        const supId = supervisorNode.id;
-        const tier3Roles = [
-          {name:'Animal Care',title:'Animal Care'},
-          {name:'MTK Entertainer',title:'MTK Entertainer'},
-          {name:'Facilities',title:'Facilities'},
-          {name:'Wildlife Educator',title:'Wildlife Educator'}
-        ];
-        // Set reportsToNodes on existing tier-3 nodes so lines point only to Supervisor
-        nodes.filter(n=>n.tier===3).forEach(n=>{ n.reportsToNodes = [supId]; });
+      // Point all tier-3 nodes' connector lines to whichever node is named "Supervisor"
+      const supNode = nodes.find(n=>(n.name||'').toLowerCase()==='supervisor');
+      if(supNode){
+        nodes.filter(n=>n.tier===3).forEach(n=>{ n.reportsToNodes = [supNode.id]; });
       }
     })();
   }
