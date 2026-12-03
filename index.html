@@ -1255,7 +1255,7 @@ function normalizeData(d){
         const maxId = Math.max(0, ...nodes.map(n=>typeof n.id==='number'?n.id:0));
         nodes.push({id:maxId+1,name:'Sales',title:'Sales',responsibilities:['Sales','Lead Generation','Marketing Strategies'],color:'#7a3d3d',tier:2,assignedMembers:[],hidden:false,interests:{}});
       }
-      // Add tier-3 operational role nodes under Supervisor if not already present
+      // Ensure tier-3 operational role nodes exist and all point only to Supervisor
       const supervisorNode = nodes.find(n=>(n.title||'').toLowerCase()==='supervisor');
       if(supervisorNode){
         const supId = supervisorNode.id;
@@ -1266,8 +1266,11 @@ function normalizeData(d){
           {name:'Wildlife Educator',title:'Wildlife Educator'}
         ];
         tier3Roles.forEach(role=>{
-          const exists = nodes.some(n=>n.tier===3&&(n.title||'').toLowerCase()===role.title.toLowerCase());
-          if(!exists){
+          const existing = nodes.find(n=>n.tier===3&&(n.title||'').toLowerCase()===role.title.toLowerCase());
+          if(existing){
+            // Ensure reportsToNodes points only to Supervisor
+            existing.reportsToNodes = [supId];
+          } else {
             const maxId = Math.max(0, ...nodes.map(n=>typeof n.id==='number'?n.id:0));
             nodes.push({id:maxId+1,name:role.name,title:role.title,responsibilities:[],color:'#2d6b3d',tier:3,assignedMembers:[],reportsToNodes:[supId],hidden:false,interests:{}});
           }
