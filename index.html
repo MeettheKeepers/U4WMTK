@@ -1200,7 +1200,14 @@ function normalizeData(d){
         {id:1,name:'Kyle',title:'Co-Owner / Chief Executive Officer (CEO)',responsibilities:['Shows & Events','Scheduling & Payroll','Finances & Business Decisions','Client Relations'],color:'#1e3a5f',tier:0,assignedMember:'Kyle'},
         {id:2,name:'Janie',title:'Co-Owner / Animal Care Curator',responsibilities:['Animal Health & Welfare','Diets & Husbandry','Veterinary Care','Animal Care Standards'],color:'#2d5a4a',tier:0,assignedMember:'Janie'},
         {id:3,name:'Alan',title:'Operations Manager',responsibilities:['Enforce Policies & Procedures','Staff Accountability','Inspections & Work Quality','Injury & Incident Compliance','Corrective Action Follow-Up'],color:'#3d4873',tier:1,assignedMember:'Alan'},
-        {id:4,name:'Office',title:'Office Administrator',responsibilities:['Answer Emails & Inquiries','Social Media Content','Grant Applications','Fundraising Coordination','Administrative Records'],color:'#5a3d75',tier:1,assignedMember:''}
+        {id:4,name:'Office',title:'Office Administrator',responsibilities:['Answer Emails & Inquiries','Social Media Content','Administrative Records'],color:'#5a3d75',tier:2,assignedMembers:[]},
+        {id:5,name:'Supervisor',title:'Supervisor',responsibilities:['Staff Oversight','Daily Operations','On-Site Lead','Team Accountability'],color:'#3d4873',tier:2,assignedMembers:[]},
+        {id:6,name:'Funding',title:'Funding Coordinator',responsibilities:['Grant Applications','Leading Fundraisers','Community Partnerships','Sponsorship Coordination'],color:'#2d6b5a',tier:2,assignedMembers:[]},
+        {id:7,name:'Sales',title:'Sales',responsibilities:['Sales','Lead Generation','Marketing Strategies'],color:'#7a3d3d',tier:2,assignedMembers:[]},
+        {id:8,name:'Animal Care',title:'Animal Care',responsibilities:[],color:'#2d6b3d',tier:3,assignedMembers:[],reportsToNodes:[5]},
+        {id:9,name:'MTK Entertainer',title:'MTK Entertainer',responsibilities:[],color:'#2d6b3d',tier:3,assignedMembers:[],reportsToNodes:[5]},
+        {id:10,name:'Facilities',title:'Facilities',responsibilities:[],color:'#2d6b3d',tier:3,assignedMembers:[],reportsToNodes:[5]},
+        {id:11,name:'Wildlife Educator',title:'Wildlife Educator',responsibilities:[],color:'#2d6b3d',tier:3,assignedMembers:[],reportsToNodes:[5]}
       ],
       bottomBox:{title:'ALL OPERATIONAL EMPLOYEES',subtitle:'Animal Care • Wildlife Educators • Events & Entertainment • Support Staff',description:'Alan oversees compliance with established procedures; Kyle and Janie direct their respective departments'}
     };
@@ -1222,6 +1229,51 @@ function normalizeData(d){
         delete n.assignedMember;
       }
     });
+    // Org chart restructure migration: move Office Admin to tier 2, strip old responsibilities,
+    // add Supervisor, Funding Coordinator, and Sales nodes if not already present.
+    (()=>{
+      const nodes = d.welcome.orgChart.nodes;
+      const officeNode = nodes.find(n=>(n.title||'').toLowerCase().includes('office administrator'));
+      if(officeNode){
+        officeNode.tier = 2;
+        officeNode.responsibilities = officeNode.responsibilities.filter(r=>
+          !['Grant Applications','Fundraising Coordination'].includes(r)
+        );
+      }
+      const hasSupervisor = nodes.some(n=>(n.title||'').toLowerCase()==='supervisor');
+      if(!hasSupervisor){
+        const maxId = Math.max(0, ...nodes.map(n=>typeof n.id==='number'?n.id:0));
+        nodes.push({id:maxId+1,name:'Supervisor',title:'Supervisor',responsibilities:['Staff Oversight','Daily Operations','On-Site Lead','Team Accountability'],color:'#3d4873',tier:2,assignedMembers:[],hidden:false,interests:{}});
+      }
+      const hasFunding = nodes.some(n=>(n.title||'').toLowerCase().includes('funding coordinator'));
+      if(!hasFunding){
+        const maxId = Math.max(0, ...nodes.map(n=>typeof n.id==='number'?n.id:0));
+        nodes.push({id:maxId+1,name:'Funding',title:'Funding Coordinator',responsibilities:['Grant Applications','Leading Fundraisers','Community Partnerships','Sponsorship Coordination'],color:'#2d6b5a',tier:2,assignedMembers:[],hidden:false,interests:{}});
+      }
+      const hasSales = nodes.some(n=>(n.title||'').toLowerCase()==='sales');
+      if(!hasSales){
+        const maxId = Math.max(0, ...nodes.map(n=>typeof n.id==='number'?n.id:0));
+        nodes.push({id:maxId+1,name:'Sales',title:'Sales',responsibilities:['Sales','Lead Generation','Marketing Strategies'],color:'#7a3d3d',tier:2,assignedMembers:[],hidden:false,interests:{}});
+      }
+      // Add tier-3 operational role nodes under Supervisor if not already present
+      const supervisorNode = nodes.find(n=>(n.title||'').toLowerCase()==='supervisor');
+      if(supervisorNode){
+        const supId = supervisorNode.id;
+        const tier3Roles = [
+          {name:'Animal Care',title:'Animal Care'},
+          {name:'MTK Entertainer',title:'MTK Entertainer'},
+          {name:'Facilities',title:'Facilities'},
+          {name:'Wildlife Educator',title:'Wildlife Educator'}
+        ];
+        tier3Roles.forEach(role=>{
+          const exists = nodes.some(n=>n.tier===3&&(n.title||'').toLowerCase()===role.title.toLowerCase());
+          if(!exists){
+            const maxId = Math.max(0, ...nodes.map(n=>typeof n.id==='number'?n.id:0));
+            nodes.push({id:maxId+1,name:role.name,title:role.title,responsibilities:[],color:'#2d6b3d',tier:3,assignedMembers:[],reportsToNodes:[supId],hidden:false,interests:{}});
+          }
+        });
+      }
+    })();
   }
   if(d.welcome && d.welcome.soundsystems===undefined) d.welcome.soundsystems='';
   if(d.welcome && d.welcome.incidents===undefined) d.welcome.incidents='Log any injury or minor incident here. For major incidents, contact a supervisor immediately.';
@@ -3436,7 +3488,7 @@ const WELCOME_TABS = [
   {id:'safety', label:'Health & Safety'},
   {id:'soundsystems', label:'Sound Systems'},
   {id:'shows', label:'Shows & Presentations'},
-  {id:'orgchart', label:'Org Chart'}
+  {id:'orgchart', label:'Team Roles'}
 ];
 let WELCOME_TAB = 'about';
 function getAllWelcomeTabs(){
@@ -3527,7 +3579,7 @@ function renderWelcome(){
       ocAckHtml = `
         <label class="checkbox-line">
           <input type="checkbox" onchange="if(this.checked) ackWelcomeSection('orgchart');">
-          I, ${esc(staffName)}, have read and understood "Org Chart."
+          I, ${esc(staffName)}, have read and understood "Team Roles."
         </label>
         <div class="sub" style="margin-top:6px;">This is a one-time acknowledgment and will be recorded in your employee file.</div>
       `;
@@ -3539,7 +3591,7 @@ function renderWelcome(){
         <div class="detail-tabs">${tabsHtml}</div>
       </div>
       <div class="card">
-        <h2 style="margin-bottom:4px;">Organizational Chart</h2>
+        <h2 style="margin-bottom:4px;">Team Roles</h2>
         ${renderWelcomeOrgChart(false)}
         ${ocAckHtml ? `<div style="margin-top:18px;border-top:1px solid var(--border);padding-top:16px;">${ocAckHtml}</div>` : ''}
       </div>`;
@@ -17148,8 +17200,8 @@ function renderManager(){
         </div>
       </div>
       <div class="card">
-        <h2>Org Chart</h2>
-        <div class="sub" style="margin-bottom:14px;">This is what staff see on the Org Chart tab (view-only for them). Edit boxes and tiers here — changes save automatically.</div>
+        <h2>Team Roles</h2>
+        <div class="sub" style="margin-bottom:14px;">This is what staff see on the Team Roles tab (view-only for them). Edit boxes and tiers here — changes save automatically.</div>
         ${renderWelcomeOrgChart(true)}
       </div>
       ${renderSupervisorAccessPanel('welcome')}
