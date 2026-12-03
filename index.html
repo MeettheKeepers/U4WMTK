@@ -1260,7 +1260,7 @@ function normalizeData(d){
   (d.repairs||[]).forEach(r=>{ if(r.archived===undefined) r.archived=false; });
   (d.incidents||[]).forEach(i=>{ if(i.archived===undefined) i.archived=false; });
   (d.roadTasks||[]).forEach(t=>{ if(t.acknowledged===undefined) t.acknowledged=false; if(t.acknowledgedAt===undefined) t.acknowledgedAt=null; });
-  (d.shows||[]).forEach(s=>{ if(!s.arrivals) s.arrivals=[]; if(!s.departures) s.departures=[]; if(!s.dayOverrides) s.dayOverrides={}; });
+  (d.shows||[]).forEach(s=>{ if(!s.arrivals) s.arrivals=[]; if(!s.departures) s.departures=[]; if(!s.dayOverrides) s.dayOverrides={}; if(s.travelKm===undefined) s.travelKm=null; });
   (d.animals||[]).forEach(a=>{ if(a.importantNote===undefined) a.importantNote=''; if(a.archiveReason===undefined) a.archiveReason=''; });
   if(d.habitatNotes===undefined) d.habitatNotes='';
   if(d.bowlNotes===undefined) d.bowlNotes='';
@@ -8927,7 +8927,7 @@ function calcOutreachProfit(s){
     const rate = m && m.hourlyRate ? parseFloat(m.hourlyRate) : null;
     staffLines.push({name, rate, hours:shiftHours, cost: rate!=null ? shiftHours*rate : null});
   });
-  const km = travelKm(s.travelMinutes);
+  const km = s.travelKm != null ? parseFloat(s.travelKm) : travelKm(s.travelMinutes);
   const isPersonal = (s.vehicle||'').toLowerCase().includes('personal');
   const kmRate = (s.vehicle||'').toLowerCase().includes('chevy express') ? 0.70 : 0.50;
   const mileageCost = s.skipMileage ? 0 : km * 2 * kmRate;
@@ -8980,7 +8980,7 @@ function calcShowProfit(s){
   const U4W_DAILY = 50;
   const u4wCost = hasFairs ? U4W_DAILY * numEventDays : 0;
 
-  const km = travelKm(s.travelMinutes);
+  const km = s.travelKm != null ? parseFloat(s.travelKm) : travelKm(s.travelMinutes);
   const kmRate = (s.vehicle||'').toLowerCase().includes('chevy express') ? 0.70 : 0.50;
   const mileageCost = s.skipMileage ? 0 : km * 2 * kmRate;
 
@@ -9049,7 +9049,7 @@ function calcDayProfit(instances){
   });
   // Mileage: one round trip, using the furthest show's km as the base distance,
   // plus one-way km for any additional shows (they're stops on the same trip out/back)
-  const kmByShow = outreachShows.map(s=>travelKm(s.travelMinutes)).sort((a,b)=>b-a);
+  const kmByShow = outreachShows.map(s=>s.travelKm!=null?parseFloat(s.travelKm):travelKm(s.travelMinutes)).sort((a,b)=>b-a);
   const totalKm = kmByShow.length > 1
     ? kmByShow[0] * 2 + kmByShow.slice(1).reduce((a,k)=>a+k,0)
     : kmByShow[0] * 2;
@@ -13181,7 +13181,10 @@ function autoFillTravelTimeNewShow(){
   _travelLookupTimer = setTimeout(()=>{
     lookupTravelTime(
       address,
-      mins => { const el=document.getElementById('new-show-travel'); if(el){ el.value=mins; updateNewShowPlanPreview(); } },
+      (mins, km) => {
+        const el=document.getElementById('new-show-travel'); if(el){ el.value=mins; updateNewShowPlanPreview(); }
+        const kmEl=document.getElementById('new-show-km'); if(kmEl){ kmEl.value=km; }
+      },
       msg  => { const el=document.getElementById('travel-lookup-status'); if(el) el.textContent=msg; }
     );
   }, 900);
@@ -13192,15 +13195,63 @@ async function lookupTravelTimeMgr(showId){
   const statusEl = document.getElementById(`travel-status-${showId}`);
   await lookupTravelTime(
     s.address,
-    (mins) => {
-      // Update the DOM input directly so we don't lose the status on re-render
+    (mins, km) => {
+      // Update the DOM inputs directly so we don't lose the status on re-render
       const travelInput = document.querySelector(`#travel-input-${showId}`);
       if(travelInput) travelInput.value = mins;
+      const kmInput = document.querySelector(`#km-input-${showId}`);
+      if(kmInput) kmInput.value = km;
       s.travelMinutes = mins;
+      s.travelKm = parseFloat(km);
       saveData();
     },
     msg => { if(statusEl) statusEl.textContent = msg; }
   );
+}
+async function backfillTravelKm(){
+  const btn = document.getElementById('backfill-km-btn');
+  const statusEl = document.getElementById('backfill-km-status');
+  if(btn) btn.disabled = true;
+
+  const targets = DATA.shows.filter(s => {
+    const year = parseInt((s.date||'').slice(0,4));
+    return (year === 2025 || year === 2026) && s.address && (s.travelKm == null);
+  });
+
+  if(!targets.length){
+    if(statusEl) statusEl.textContent = 'All 2025–2026 shows with addresses already have km stored.';
+    if(btn) btn.disabled = false;
+    return;
+  }
+
+  if(statusEl) statusEl.textContent = `Looking up ${targets.length} show(s)…`;
+  let done = 0, failed = 0;
+
+  for(const s of targets){
+    await new Promise(resolve => {
+      lookupTravelTime(
+        s.address,
+        (mins, km) => {
+          if(!s.travelMinutes) s.travelMinutes = mins;
+          s.travelKm = parseFloat(km);
+          done++;
+          if(statusEl) statusEl.textContent = `${done + failed} / ${targets.length} done — ${done} updated, ${failed} failed`;
+          resolve();
+        },
+        () => {
+          failed++;
+          if(statusEl) statusEl.textContent = `${done + failed} / ${targets.length} done — ${done} updated, ${failed} failed`;
+          resolve();
+        }
+      );
+    });
+    // Small delay to avoid hammering the routing API
+    await new Promise(r => setTimeout(r, 300));
+  }
+
+  saveData();
+  if(statusEl) statusEl.textContent = `Done! ${done} show(s) updated, ${failed} could not be looked up (no route found or address too vague).`;
+  if(btn) btn.disabled = false;
 }
 function toggleShowAddForm(){ SHOW_MGR_ADD_FORM = !SHOW_MGR_ADD_FORM; showTab('manager'); }
 let SHOW_MGR_VEHICLES_OPEN = false;
@@ -14428,6 +14479,8 @@ function addShowManager(){
   const occasion = showTypes.includes('Fairs/Festivals') ? 'Fairs/Festivals' : (occasionEl ? occasionEl.value : '');
   const vehicle = val('new-show-vehicle');
   const travelMinutes = Number(val('new-show-travel'))||0;
+  const travelKmVal = val('new-show-km');
+  const travelKm = travelKmVal && parseFloat(travelKmVal) ? parseFloat(travelKmVal) : null;
   const arrivalBufferMinutes = Number(val('new-show-buffer'))||SHOW_DEFAULT_ARRIVAL_BUFFER_MIN;
   const clientName = val('new-show-client');
   const clientPhone = val('new-show-phone');
@@ -14450,7 +14503,7 @@ function addShowManager(){
   const overnight = isFair ? !!(document.getElementById('new-show-overnight')&&document.getElementById('new-show-overnight').checked) : false;
   const overnightNote = overnight ? (val('new-show-overnightnote')||'') : '';
   // Always save — conflicts are visible as red cards in the manager view
-  DATA.shows.push({id:nextId(DATA.shows), title, date, endDate, overnight, overnightNote, startTime, endTime, staffNames, vehicle, travelMinutes, arrivalBufferMinutes, clientName, clientPhone, clientEmail, company, region, childApplicable, childName, address, language, showTypes, characters, occasion, notes, staffNotes:'', paymentNote:'', mileageCharge, presentationCount, discountPrice, paid, requiresVSC, status:'scheduled'});
+  DATA.shows.push({id:nextId(DATA.shows), title, date, endDate, overnight, overnightNote, startTime, endTime, staffNames, vehicle, travelMinutes, travelKm, arrivalBufferMinutes, clientName, clientPhone, clientEmail, company, region, childApplicable, childName, address, language, showTypes, characters, occasion, notes, staffNotes:'', paymentNote:'', mileageCharge, presentationCount, discountPrice, paid, requiresVSC, status:'scheduled'});
   saveData();
   SHOW_MGR_ADD_FORM = false;
   showTab('manager');
@@ -14479,6 +14532,10 @@ function renderShowForm(){
         <label>Travel time from centre (minutes)</label>
         <input type="number" id="new-show-travel" placeholder="Auto-filled from address" min="0" oninput="updateNewShowPlanPreview()">
         <div id="travel-lookup-status" style="font-size:12px;color:#1a6a1a;margin-top:4px;"></div>
+      </div>
+      <div class="field-block" style="flex:1; min-width:120px;">
+        <label>Distance (km one-way)</label>
+        <input type="number" step="0.1" id="new-show-km" placeholder="Auto-filled from address" min="0">
       </div>
       <div class="field-block" style="flex:1; min-width:200px;">
         <label>Arrival buffer (minutes before show)</label>
@@ -14794,6 +14851,10 @@ function renderShowManagerCard(s, viewDate, dayNum, totalDays){
           <input type="number" min="0" value="${travelVal}" id="travel-input-${s.id}" onchange="${travelHandler}">
           ${!isContinuation ? `<button class="btn-ghost" style="font-size:12px;margin-top:4px;padding:2px 8px;" onclick="lookupTravelTimeMgr(${s.id})">Look up from address</button><div id="travel-status-${s.id}" style="font-size:12px;color:var(--green-dark);margin-top:2px;"></div>` : ''}
         </div>
+        ${!isContinuation ? `<div class="field-block" style="flex:1; min-width:120px;">
+          <label>Distance (km one-way)</label>
+          <input type="number" step="0.1" min="0" value="${s.travelKm!=null?s.travelKm:''}" id="km-input-${s.id}" placeholder="Auto from lookup" onchange="saveShowField(${s.id},'travelKm',this.value===''?null:parseFloat(this.value))">
+        </div>` : ''}
         <div class="field-block" style="flex:1; min-width:200px;">
           <label>Arrival buffer (minutes before show)</label>
           <input type="number" min="0" value="${s.arrivalBufferMinutes}" onchange="saveShowField(${s.id},'arrivalBufferMinutes',Number(this.value)||0)">
@@ -19220,6 +19281,12 @@ function renderManager(){
         <h2>Export Backup</h2>
         <div class="sub">Download a full backup of all app data as a JSON file. Keep this somewhere safe — it can be used to restore everything if something goes wrong.</div>
         <button class="btn-small" onclick="exportBackup()">Download Backup</button>
+      </div>
+      <div class="card">
+        <h2>Backfill Travel Distance (km)</h2>
+        <div class="sub">Looks up the actual driving distance from Google Maps (via OSRM) for all 2025–2026 shows that have an address but no km stored yet. Run once — takes a minute or two depending on how many shows need updating.</div>
+        <button class="btn-small" onclick="backfillTravelKm()" id="backfill-km-btn">Run Backfill</button>
+        <div id="backfill-km-status" style="margin-top:10px;font-size:13px;color:var(--text-light);"></div>
       </div>
     `;
   }
