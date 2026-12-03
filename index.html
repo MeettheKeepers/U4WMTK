@@ -9940,13 +9940,24 @@ let CAL_DETAIL_ID = null;
 function calSetView(v){ CAL_VIEW=v; CAL_DETAIL_ID=null; showTab('showcalendar'); }
 function calSetMonth(y,m){
   if(m<0){m=11;y--;} if(m>11){m=0;y++;}
+  if(!isManagerLogin()){
+    const cutoff=new Date(); cutoff.setDate(cutoff.getDate()+15);
+    if(new Date(y,m,1)>cutoff) return;
+  }
   CAL_YEAR=y; CAL_MONTH=m; CAL_DETAIL_ID=null; showTab('showcalendar');
 }
 function calGoToday(){
   const n=new Date(); CAL_YEAR=n.getFullYear(); CAL_MONTH=n.getMonth();
   CAL_DAY=todayStr(); CAL_DETAIL_ID=null; showTab('showcalendar');
 }
-function calGoDay(d){ CAL_VIEW='day'; CAL_DAY=d; CAL_DETAIL_ID=null; showTab('showcalendar'); }
+function calGoDay(d){
+  if(!isManagerLogin()){
+    const cutoff=new Date(); cutoff.setDate(cutoff.getDate()+15);
+    const cutoffStr=`${cutoff.getFullYear()}-${String(cutoff.getMonth()+1).padStart(2,'0')}-${String(cutoff.getDate()).padStart(2,'0')}`;
+    if(d>cutoffStr) return;
+  }
+  CAL_VIEW='day'; CAL_DAY=d; CAL_DETAIL_ID=null; showTab('showcalendar');
+}
 function calToggleDetail(id){
   CAL_DETAIL_ID = (CAL_DETAIL_ID===id) ? null : id;
   const el=document.getElementById('cal-detail-panel');
@@ -10076,12 +10087,15 @@ function renderCalMonthView(){
     >${lbl}</div>`;
   }
 
+  const _staffCutoff=(()=>{ const c=new Date(); c.setDate(c.getDate()+15); return `${c.getFullYear()}-${String(c.getMonth()+1).padStart(2,'0')}-${String(c.getDate()).padStart(2,'0')}`; })();
+  const _staffLimited=!isManagerLogin();
   let cells='';
   for(let i=0;i<firstDow;i++) cells+=`<div style="border-right:1px solid var(--border);border-bottom:1px solid var(--border);min-height:90px;background:#fafafa;"></div>`;
   for(let d=1;d<=daysInMonth;d++){
     const ds=`${CAL_YEAR}-${String(CAL_MONTH+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
     const dow=(firstDow+d-1)%7;
     const isToday=ds===today;
+    if(_staffLimited && ds>_staffCutoff){ cells+=`<div style="min-height:90px;padding:4px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);background:#f5f5f5;overflow:hidden;"><div style="font-size:13px;color:#ccc;">${d}</div></div>`; continue; }
     const dayShows=sortedDayShows(ds);
     const staff=staffOnDate(ds);
     const evts=dayShows.slice(0,3).map(s=>eventPill(s,ds,dow)).join('');
@@ -10220,8 +10234,13 @@ function renderShowCalendar(){
   const [dy,dm,dd]=CAL_DAY.split('-').map(Number);
   const mkDateStr=dt=>`${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`;
   const prevD=mkDateStr(new Date(dy,dm-1,dd-1)), nextD=mkDateStr(new Date(dy,dm-1,dd+1));
+  const _calCutoff=(()=>{ const c=new Date(); c.setDate(c.getDate()+15); return c; })();
+  const _calCutoffStr=`${_calCutoff.getFullYear()}-${String(_calCutoff.getMonth()+1).padStart(2,'0')}-${String(_calCutoff.getDate()).padStart(2,'0')}`;
+  const _staffRestricted=!isManagerLogin();
+  const _navRDisabledMonth=_staffRestricted && new Date(CAL_YEAR,CAL_MONTH+1,1)>_calCutoff;
+  const _navRDisabledDay=_staffRestricted && nextD>_calCutoffStr;
   const navL=isMonth?`<button class="btn-small" onclick="calSetMonth(${CAL_YEAR},${CAL_MONTH-1})">◀</button>`:`<button class="btn-small" onclick="calGoDay('${prevD}')">◀</button>`;
-  const navR=isMonth?`<button class="btn-small" onclick="calSetMonth(${CAL_YEAR},${CAL_MONTH+1})">▶</button>`:`<button class="btn-small" onclick="calGoDay('${nextD}')">▶</button>`;
+  const navR=isMonth?`<button class="btn-small" onclick="calSetMonth(${CAL_YEAR},${CAL_MONTH+1})"${_navRDisabledMonth?' disabled style="opacity:0.4;cursor:not-allowed;"':''}>▶</button>`:`<button class="btn-small" onclick="calGoDay('${nextD}')"${_navRDisabledDay?' disabled style="opacity:0.4;cursor:not-allowed;"':''}>▶</button>`;
   const titleStr=isMonth?`${MONTH_NAMES[CAL_MONTH]} ${CAL_YEAR}`:new Date(dy,dm-1,dd).toLocaleDateString('en-CA',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
   return `<div style="padding:16px;max-width:1100px;background:#fff;border-radius:12px;">
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
