@@ -1305,6 +1305,12 @@ function normalizeData(d){
   if(!d.clientLanguages) d.clientLanguages={};
   if(!Array.isArray(d.prospects)) d.prospects=[];
   if(d.prospects.length===0 && typeof SEED_PROSPECTS!=='undefined') d.prospects=SEED_PROSPECTS.map(p=>({...p}));
+  // Append any SEED_PROSPECTS entries not yet in storage (handles new batches added after initial seed)
+  if(typeof SEED_PROSPECTS!=='undefined' && d.prospects.length>0){
+    const _existingIds=new Set(d.prospects.map(p=>p.id));
+    const _newEntries=SEED_PROSPECTS.filter(sp=>!_existingIds.has(sp.id));
+    if(_newEntries.length>0) _newEntries.forEach(sp=>d.prospects.push({...sp}));
+  }
   // Migrate wrong types from initial seed (organization→special_needs_program, other→correct type)
   if(d.prospects.length>0 && typeof SEED_PROSPECTS!=='undefined'){
     const _seedMap={};SEED_PROSPECTS.forEach(sp=>{_seedMap[sp.company]=sp;});
