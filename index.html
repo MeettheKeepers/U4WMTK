@@ -1328,6 +1328,11 @@ function normalizeData(d){
     d.prospects.forEach(p=>{if(p.id<=431&&(p.type==='retirement_home'||p.type==='special_needs_program')){p.status='contacted';p.lastContactDate='2026-11-30';p.statusUpdatedDate='2026-11-30';}});
     d._migRetirementSpecialContacted=true;
   }
+  // One-time: set contactStage='intro' for existing contacted prospects without a stage
+  if(!d._migContactStage){
+    d.prospects.forEach(p=>{if(p.status==='contacted'&&!p.contactStage) p.contactStage='intro';});
+    d._migContactStage=true;
+  }
   if(!d.emailCampaigns) d.emailCampaigns={};
   // Migrate wrong types from initial seed (organization→special_needs_program, other→correct type)
   if(d.prospects.length>0 && typeof SEED_PROSPECTS!=='undefined'){
@@ -10788,7 +10793,8 @@ function renderPersonalWeekView(allEvts, colorMap, today){
     const isToday = ds===today;
     const dNum = parseInt(ds.slice(8),10);
     const mon = MONTH_SHORT[parseInt(ds.slice(5,7),10)-1];
-    return `<div onclick="PERSONAL_VIEW='day';PERSONAL_NAV_DATE='${ds}';showTab('personal')" style="flex:1;cursor:pointer;text-align:center;padding:6px 2px;background:#f4f4f4;border-right:1px solid var(--border);font-size:12px;font-weight:700;color:${isToday?'var(--green-dark)':'#555'};">${lbl}<br><span style="font-weight:${isToday?700:400};font-size:11px;color:${isToday?'var(--green-dark)':'#888'};">${mon} ${dNum}</span></div>`;
+    const outreachP = outreachPillsForDate(ds);
+    return `<div onclick="PERSONAL_VIEW='day';PERSONAL_NAV_DATE='${ds}';showTab('personal')" style="flex:1;cursor:pointer;text-align:center;padding:6px 2px;background:#f4f4f4;border-right:1px solid var(--border);font-size:12px;font-weight:700;color:${isToday?'var(--green-dark)':'#555'};">${lbl}<br><span style="font-weight:${isToday?700:400};font-size:11px;color:${isToday?'var(--green-dark)':'#888'};">${mon} ${dNum}</span>${outreachP?`<div style="margin-top:3px;">${outreachP}</div>`:''}</div>`;
   }).join('');
 
   // Time label column
@@ -13060,6 +13066,7 @@ let PROSPECT_SEARCH = '';
 let PROSPECT_TYPE_FILTER = '';
 let PROSPECT_LANG_FILTER = '';
 let PROSPECT_STATUS_FILTER = '';
+let PROSPECT_BATCH_OFFSET = 0;
 let CASHFLOW_ORG  = 'mtk'; // 'mtk' | 'u4w'
 let FINANCIALS_SUB_TAB = 'income';
 let FINANCIALS_YEAR = new Date().getFullYear().toString();
@@ -13349,17 +13356,27 @@ function deleteProspect(id){
   // Re-apply filters after re-render (filter state is preserved in module-level vars)
   setTimeout(()=>filterProspectRows(),0);
 }
+function setProspectContactStage(id, stage){
+  const p=(DATA.prospects||[]).find(x=>x.id===id); if(!p) return;
+  p.contactStage=stage;
+  saveData();
+  const row=document.getElementById('prow-'+id); if(!row) return;
+  row.dataset.contactStage=stage;
+  const el=document.getElementById('pstage-'+id);
+  if(el) el.innerHTML=renderProspectStageBtns(id, stage);
+}
+function renderProspectStageBtns(id, stage){
+  const stages=[{k:'intro',l:'Intro'},{k:'fu1',l:'Follow Up 1'},{k:'fu2',l:'Follow Up 2'}];
+  return stages.map(s=>`<button onclick="setProspectContactStage(${id},'${s.k}')" style="padding:2px 7px;border-radius:4px;font-size:11px;font-weight:600;cursor:pointer;border:1px solid ${stage===s.k?'#1a5fa8':'#c8d8f0'};background:${stage===s.k?'#1a5fa8':'#f0f6ff'};color:${stage===s.k?'#fff':'#1a5fa8'};">${s.l}</button>`).join('');
+}
 function setProspectStatus(id, status){
   const p=(DATA.prospects||[]).find(x=>x.id===id); if(!p) return;
   p.status=status; p.statusUpdatedDate=todayStr();
+  if(status==='contacted'&&!p.contactStage) p.contactStage='intro';
   saveData();
-  // Update the row in-place without full re-render
-  const row=document.getElementById('prow-'+id); if(!row) return;
-  const s=PROSPECT_STATUSES[status]||PROSPECT_STATUSES.new;
-  const dot=row.querySelector('.prospect-dot');
-  if(dot) dot.style.background=s.dot;
-  row.dataset.status=status;
-  if(status==='booked'||status==='do_not_contact') showTab('manager'); // re-render to remove/grey
+  // Re-render manager tab so stage buttons appear correctly
+  showTab('manager');
+  setTimeout(()=>filterProspectRows(),0);
 }
 function setProspectContactDate(id, date){
   const p=(DATA.prospects||[]).find(x=>x.id===id); if(!p) return;
@@ -13409,17 +13426,17 @@ function bulkSetContactDate(){
 const OUTREACH_CAMPAIGNS = [
   { key:'sept',      month:9, startDay:8,  endDay:30,
     header:'Time to Follow Up with Schools',
-    title:'Wildlife Education',
+    title:'School Programming Intro Emails',
     theme:'Animal adaptations, habitats, biodiversity and curriculum-related learning.',
     prospectType:'school', viewLabel:'View School Prospects', copyLabel:'Copy School Emails' },
   { key:'jan',       month:1, startDay:8,  endDay:31,
     header:'Time to Follow Up with Schools',
-    title:'Bring the Adventure Indoors',
+    title:'Winter & Spring School Programming Follow up 1',
     theme:'Educational experiences without the transportation costs and complications of field trips.',
     prospectType:'school', viewLabel:'View School Prospects', copyLabel:'Copy School Emails' },
   { key:'apr',       month:4, startDay:8,  endDay:30,
     header:'Time to Follow Up with Schools',
-    title:'Conservation & Year-End Celebrations',
+    title:'End-of-Year School Activities Follow up 2',
     theme:'Earth Day, wildlife conservation, biodiversity and memorable end-of-year activities.',
     prospectType:'school', viewLabel:'View School Prospects', copyLabel:'Copy School Emails' },
   { key:'fairs-jan', month:1, startDay:8,  endDay:14,
@@ -13509,13 +13526,20 @@ function filterProspectRows(){
   const langFilter=document.getElementById('prospect-lang-filter')?.value||'';
   const statusFilter=document.getElementById('prospect-status-filter')?.value||'';
   PROSPECT_SEARCH=query; PROSPECT_TYPE_FILTER=typeFilter; PROSPECT_LANG_FILTER=langFilter; PROSPECT_STATUS_FILTER=statusFilter;
+  PROSPECT_BATCH_OFFSET=0; resetProspectBatch();
   const rows=document.querySelectorAll('.prospect-row');
   let visible=0;
   rows.forEach(row=>{
     const textMatch=!query||(row.dataset.search||'').includes(query);
     const typeMatch=!typeFilter||(row.dataset.ptype||'')===typeFilter;
     const langMatch=!langFilter||(row.dataset.lang||'')===langFilter;
-    const statusMatch=!statusFilter||(row.dataset.status||'')===statusFilter;
+    let statusMatch;
+    if(statusFilter.startsWith('contacted_')){
+      const stg=statusFilter.slice('contacted_'.length);
+      statusMatch=(row.dataset.status||'')==='contacted'&&(row.dataset.contactStage||'')=== stg;
+    } else {
+      statusMatch=!statusFilter||(row.dataset.status||'')===statusFilter;
+    }
     const match=textMatch&&typeMatch&&langMatch&&statusMatch;
     row.style.display=match?'':'none';
     if(match) visible++;
@@ -13523,22 +13547,49 @@ function filterProspectRows(){
   const el=document.getElementById('prospect-count');
   if(el){ const total=rows.length; el.textContent=(query||typeFilter||langFilter||statusFilter)?`${visible} of ${total}`:`${total} prospects`; }
 }
-function copyProspectEmails(){
+function _getVisibleProspectEmails(){
   const rows=document.querySelectorAll('.prospect-row');
   const emails=[]; const seen=new Set();
   rows.forEach(row=>{
     if(row.style.display==='none') return;
-    if((row.dataset.status||'')==='do_not_contact') return; // always exclude DNC
+    if((row.dataset.status||'')==='do_not_contact') return;
     const emailEl=row.querySelector('[data-email]');
     const email=emailEl?emailEl.dataset.email:'';
     if(email&&!seen.has(email)){seen.add(email);emails.push(email);}
   });
+  return emails;
+}
+function copyProspectEmails(){
+  const emails=_getVisibleProspectEmails();
   if(!emails.length){alert('No emails available in the current filtered view.');return;}
   const text=emails.join(', ');
   navigator.clipboard.writeText(text).then(()=>{
     const btn=event&&event.target;
     if(btn){const orig=btn.textContent;btn.textContent=`Copied ${emails.length}!`;setTimeout(()=>{btn.textContent=orig;},2000);}
   }).catch(()=>{prompt(`Copy ${emails.length} emails:`,text);});
+}
+function copyProspectEmailsBatch(size){
+  const emails=_getVisibleProspectEmails();
+  if(!emails.length){alert('No emails available in the current filtered view.');return;}
+  if(PROSPECT_BATCH_OFFSET>=emails.length){ PROSPECT_BATCH_OFFSET=0; }
+  const batch=emails.slice(PROSPECT_BATCH_OFFSET, PROSPECT_BATCH_OFFSET+size);
+  const start=PROSPECT_BATCH_OFFSET+1, end=PROSPECT_BATCH_OFFSET+batch.length;
+  PROSPECT_BATCH_OFFSET+=batch.length;
+  const text=batch.join(', ');
+  navigator.clipboard.writeText(text).then(()=>{
+    _updateBatchCopyUI(emails.length);
+    const btn=event&&event.target;
+    if(btn){const orig=btn.textContent;btn.textContent=`Copied ${start}–${end}!`;setTimeout(()=>{btn.textContent=orig;},2500);}
+  }).catch(()=>{prompt(`Copy ${batch.length} emails (${start}–${end}):`,text); _updateBatchCopyUI(emails.length);});
+}
+function resetProspectBatch(){
+  PROSPECT_BATCH_OFFSET=0;
+  const el=document.getElementById('prospect-batch-pos');
+  if(el) el.textContent='';
+}
+function _updateBatchCopyUI(total){
+  const el=document.getElementById('prospect-batch-pos');
+  if(el) el.textContent=PROSPECT_BATCH_OFFSET>=total?`All ${total} copied — click Reset to start over`:`Next batch starts at ${PROSPECT_BATCH_OFFSET+1} of ${total}`;
 }
 function checkProspectsOnShowSave(show){
   if(!Array.isArray(DATA.prospects)||!DATA.prospects.length) return;
@@ -16939,7 +16990,18 @@ function renderClientsTab(){
   const prospectRows = viewProspects.map(p=>{
     const s = PROSPECT_STATUSES[p.status]||PROSPECT_STATUSES.new;
     const searchData = [p.name||'',p.company||'',p.email||'',p.phone||''].join('|').toLowerCase();
-    return `<tr id="prow-${p.id}" class="prospect-row" data-search="${esc(searchData)}" data-ptype="${esc(p.type||'')}" data-lang="${esc(p.language||'')}" data-status="${esc(p.status||'new')}" style="border-bottom:1px solid var(--border);opacity:${p.status==='do_not_contact'?'.5':'1'};">
+    // Format last contact date with year: "Nov 30, 2026"
+    let lastContactFmt = '';
+    if(p.lastContactDate){
+      const [yr,mo,dy]=p.lastContactDate.split('-');
+      const moNames=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      lastContactFmt=`${moNames[parseInt(mo,10)-1]} ${parseInt(dy,10)}, ${yr}`;
+    }
+    // Stage buttons for contacted prospects
+    const stageBtns = p.status==='contacted'
+      ? `<div id="pstage-${p.id}" style="display:flex;gap:3px;margin-top:4px;">${renderProspectStageBtns(p.id, p.contactStage||'intro')}</div>`
+      : '';
+    return `<tr id="prow-${p.id}" class="prospect-row" data-search="${esc(searchData)}" data-ptype="${esc(p.type||'')}" data-lang="${esc(p.language||'')}" data-status="${esc(p.status||'new')}" data-contact-stage="${esc(p.contactStage||'')}" style="border-bottom:1px solid var(--border);opacity:${p.status==='do_not_contact'?'.5':'1'};">
       <td style="padding:10px 12px;width:28px;">
         <span class="prospect-dot" style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${s.dot};cursor:pointer;" title="${s.label}" onclick="openEditProspectModal(${p.id})"></span>
       </td>
@@ -16947,7 +17009,11 @@ function renderClientsTab(){
       <td style="padding:10px 12px;color:var(--text-light);">${p.company?`<span style="color:#1a5fa8;font-weight:600;">${esc(p.company)}</span>`:' <span style="color:#bbb;">—</span>'}</td>
       <td style="padding:10px 12px;color:var(--text-light);">${p.email?`<span data-email="${esc(p.email)}">${esc(p.email)}</span>`:'<span style="color:#bbb;">—</span>'}</td>
       <td style="padding:10px 12px;color:var(--text-light);white-space:nowrap;">${esc(p.phone||'—')}</td>
-      <td style="padding:10px 12px;"><span style="display:inline-block;font-size:11px;padding:2px 8px;border-radius:10px;background:${s.bg};color:${s.text};font-weight:700;">${s.label}</span></td>
+      <td style="padding:10px 12px;">
+        <span style="display:inline-block;font-size:11px;padding:2px 8px;border-radius:10px;background:${s.bg};color:${s.text};font-weight:700;">${s.label}</span>
+        ${stageBtns}
+        ${p.status==='contacted'&&lastContactFmt?`<div style="font-size:10px;color:#888;margin-top:3px;">${lastContactFmt}</div>`:''}
+      </td>
       <td style="padding:10px 12px;color:var(--text-light);font-size:12px;">${typeLabels[p.type]||esc(p.type||'—')}</td>
       <td style="padding:10px 12px;color:var(--text-light);font-size:12px;">${p.language?p.language.charAt(0).toUpperCase()+p.language.slice(1):'—'}</td>
       <td style="padding:10px 12px;white-space:nowrap;">
@@ -16970,7 +17036,11 @@ function renderClientsTab(){
         <div style="font-size:13px;color:var(--text-light);">${viewProspects.length} active prospect${viewProspects.length===1?'':'s'}${convertedCount?` · ${convertedCount} converted to client`+(convertedCount===1?'':'s'):''}</div>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button class="btn" onclick="copyProspectEmails()" style="font-size:13px;">Copy visible emails</button>
+        <button class="btn" onclick="copyProspectEmails()" style="font-size:13px;">Copy all visible</button>
+        <button class="btn" onclick="copyProspectEmailsBatch(25)" style="font-size:13px;">Copy 25</button>
+        <button class="btn" onclick="copyProspectEmailsBatch(50)" style="font-size:13px;">Copy 50</button>
+        <button onclick="resetProspectBatch()" style="padding:7px 10px;border-radius:8px;border:1px solid #ccc;background:#fff;color:#666;font-size:13px;cursor:pointer;">Reset batch</button>
+        <span id="prospect-batch-pos" style="font-size:12px;color:#888;"></span>
         <button class="btn" onclick="openAddProspectModal()" style="background:#1a5fa8;color:#fff;font-weight:600;">+ Add Prospect</button>
       </div>
     </div>
@@ -16985,7 +17055,15 @@ function renderClientsTab(){
       </select>
       <select id="prospect-status-filter" onchange="filterProspectRows()" style="padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;background:var(--bg);">
         <option value="">All statuses</option>
-        ${Object.entries(PROSPECT_STATUSES).filter(([k])=>k!=='booked').map(([k,v])=>`<option value="${k}"${k===PROSPECT_STATUS_FILTER?' selected':''}><span style="color:${v.dot};">●</span> ${v.label}</option>`).join('')}
+        ${Object.entries(PROSPECT_STATUSES).filter(([k])=>k!=='booked').map(([k,v])=>{
+          const opts=[`<option value="${k}"${k===PROSPECT_STATUS_FILTER?' selected':''}>${v.label}</option>`];
+          if(k==='contacted'){
+            opts.push(`<option value="contacted_intro"${'contacted_intro'===PROSPECT_STATUS_FILTER?' selected':''}>&nbsp;&nbsp;↳ Contacted — Intro</option>`);
+            opts.push(`<option value="contacted_fu1"${'contacted_fu1'===PROSPECT_STATUS_FILTER?' selected':''}>&nbsp;&nbsp;↳ Contacted — Follow Up 1</option>`);
+            opts.push(`<option value="contacted_fu2"${'contacted_fu2'===PROSPECT_STATUS_FILTER?' selected':''}>&nbsp;&nbsp;↳ Contacted — Follow Up 2</option>`);
+          }
+          return opts.join('');
+        }).join('')}
       </select>
       <button onclick="PROSPECT_SEARCH='';PROSPECT_TYPE_FILTER='';PROSPECT_LANG_FILTER='';PROSPECT_STATUS_FILTER='';document.getElementById('prospect-search').value='';document.getElementById('prospect-type-filter').value='';document.getElementById('prospect-lang-filter').value='';document.getElementById('prospect-status-filter').value='';filterProspectRows();" style="padding:7px 12px;border-radius:8px;border:1px solid #ccc;background:#fff;color:#666;font-size:13px;cursor:pointer;">Clear</button>
       <span id="prospect-count" style="color:var(--text-light);font-size:13px;">${viewProspects.length} prospects</span>
