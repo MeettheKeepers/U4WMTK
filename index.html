@@ -16658,22 +16658,8 @@ function renderCampaignEditor(key, prospectType, language, defaultSubject){
   const saved=(DATA.emailCampaigns||{})[key]||{};
   const subject=saved.subject||defaultSubject;
   const body=saved.body||'';
-  const count=(DATA.prospects||[]).filter(p=>{
-    if(p.type!==prospectType) return false;
-    if(p.status==='booked'||p.status==='do_not_contact') return false;
-    if(language && p.language!==language) return false;
-    return p.email;
-  }).length;
   return `
     <div style="max-width:760px;">
-      <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap;">
-        <div style="font-size:13px;color:var(--text-light);"><strong style="color:var(--text);">${count}</strong> prospect${count===1?'':'s'} with email (excluding Booked &amp; Do Not Contact)</div>
-        <button onclick="copyCampaignEmails('${prospectType}','${language||''}')"
-          style="padding:6px 14px;border-radius:7px;border:1px solid #c8a800;background:#fffae8;color:#6a5000;font-size:13px;font-weight:600;cursor:pointer;">
-          Copy Emails
-        </button>
-        <span id="camp-copied-${key}" style="font-size:12px;color:#1a7a3a;font-weight:600;"></span>
-      </div>
       <div style="margin-bottom:10px;">
         <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text-light);margin-bottom:5px;">Subject Line</div>
         <input id="camp-subj-${key}" type="text" value="${esc(subject)}"
@@ -16872,16 +16858,6 @@ function renderClientsTab(){
       const subject = saved.subject||emailConfig.subject;
       const body = saved.body||'';
 
-      // Count for copy button
-      let copyCount = 0;
-      if(CAMPAIGN_AUDIENCE==='prospects'){
-        const statusFilter = CAMPAIGN_EMAIL_TYPE==='intro' ? ['new'] : ['contacted'];
-        copyCount=(DATA.prospects||[]).filter(p=>p.type==='school'&&p.language===lang&&statusFilter.includes(p.status)&&p.email).length;
-      } else {
-        const schoolClients=new Set((DATA.shows||[]).filter(s=>(s.occasion||'').toLowerCase().includes('school')&&s.clientEmail).map(s=>s.clientEmail));
-        copyCount=schoolClients.size;
-      }
-
       const audiencePills = `<div style="display:flex;gap:6px;margin-bottom:14px;">
         ${_campPill('Prospects', CAMPAIGN_AUDIENCE==='prospects', "CAMPAIGN_AUDIENCE='prospects';showTab('manager')")}
         ${_campPill('Recurring Clients', CAMPAIGN_AUDIENCE==='clients', "CAMPAIGN_AUDIENCE='clients';showTab('manager')")}
@@ -16893,19 +16869,10 @@ function renderClientsTab(){
         ${_campPill('Follow Up 2', CAMPAIGN_EMAIL_TYPE==='fu2', "CAMPAIGN_EMAIL_TYPE='fu2';showTab('manager')")}
       </div>`;
 
-      const copyAction = CAMPAIGN_AUDIENCE==='prospects'
-        ? `copyOutreachSchoolEmails('${lang}','${CAMPAIGN_EMAIL_TYPE}','camp-copied-${dataKey}')`
-        : `copySchoolClientEmails('camp-copied-${dataKey}')`;
-
       const editorHtml = `
         <div style="background:#f8fafc;border:1px solid #dde8f4;border-radius:10px;padding:14px 16px;margin-bottom:16px;">
           <div style="font-size:12px;font-weight:600;color:#1a5fa8;margin-bottom:2px;">${emailConfig.timing}</div>
           <div style="font-size:12px;color:var(--text-light);">${emailConfig.audience}</div>
-        </div>
-        <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;flex-wrap:wrap;">
-          <div style="font-size:13px;color:var(--text-light);"><strong style="color:var(--text);">${copyCount}</strong> email${copyCount===1?'':'s'} to send</div>
-          <button onclick="${copyAction}" style="padding:6px 14px;border-radius:7px;border:1px solid #c8a800;background:#fffae8;color:#6a5000;font-size:13px;font-weight:600;cursor:pointer;">Copy Emails</button>
-          <span id="camp-copied-${dataKey}" style="font-size:12px;color:#1a7a3a;font-weight:600;"></span>
         </div>
         <div style="margin-bottom:10px;">
           <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text-light);margin-bottom:5px;">Subject Line</div>
