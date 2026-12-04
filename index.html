@@ -1305,10 +1305,12 @@ function normalizeData(d){
   if(!d.clientLanguages) d.clientLanguages={};
   if(!Array.isArray(d.prospects)) d.prospects=[];
   if(d.prospects.length===0 && typeof SEED_PROSPECTS!=='undefined') d.prospects=SEED_PROSPECTS.map(p=>({...p}));
+  if(!Array.isArray(d.deletedProspectIds)) d.deletedProspectIds=[];
   // Append any SEED_PROSPECTS entries not yet in storage (handles new batches added after initial seed)
   if(typeof SEED_PROSPECTS!=='undefined' && d.prospects.length>0){
     const _existingIds=new Set(d.prospects.map(p=>p.id));
-    const _newEntries=SEED_PROSPECTS.filter(sp=>!_existingIds.has(sp.id));
+    const _deletedSet=new Set(d.deletedProspectIds);
+    const _newEntries=SEED_PROSPECTS.filter(sp=>!_existingIds.has(sp.id)&&!_deletedSet.has(sp.id));
     if(_newEntries.length>0) _newEntries.forEach(sp=>d.prospects.push({...sp}));
   }
   // One-time: mark English schools from first batch (id<=431) as contacted on 2026-11-30
@@ -13054,6 +13056,10 @@ let CLIENTS_SUB_TAB = 'current'; // 'current' | 'prospects' | 'campaigns'
 let CAMPAIGN_TAB = 'school_english';
 let CAMPAIGN_AUDIENCE = 'prospects'; // 'prospects' | 'clients'
 let CAMPAIGN_EMAIL_TYPE = 'intro';   // 'intro' | 'fu1' | 'fu2'
+let PROSPECT_SEARCH = '';
+let PROSPECT_TYPE_FILTER = '';
+let PROSPECT_LANG_FILTER = '';
+let PROSPECT_STATUS_FILTER = '';
 let CASHFLOW_ORG  = 'mtk'; // 'mtk' | 'u4w'
 let FINANCIALS_SUB_TAB = 'income';
 let FINANCIALS_YEAR = new Date().getFullYear().toString();
@@ -13335,9 +13341,13 @@ function saveProspectFromModal(editId){
 function deleteProspect(id){
   if(!confirm('Delete this prospect? This cannot be undone.')) return;
   DATA.prospects=(DATA.prospects||[]).filter(x=>x.id!==id);
+  if(!Array.isArray(DATA.deletedProspectIds)) DATA.deletedProspectIds=[];
+  if(!DATA.deletedProspectIds.includes(id)) DATA.deletedProspectIds.push(id);
   saveData();
   document.getElementById('prospect-modal')?.remove();
   showTab('manager');
+  // Re-apply filters after re-render (filter state is preserved in module-level vars)
+  setTimeout(()=>filterProspectRows(),0);
 }
 function setProspectStatus(id, status){
   const p=(DATA.prospects||[]).find(x=>x.id===id); if(!p) return;
@@ -13498,6 +13508,7 @@ function filterProspectRows(){
   const typeFilter=document.getElementById('prospect-type-filter')?.value||'';
   const langFilter=document.getElementById('prospect-lang-filter')?.value||'';
   const statusFilter=document.getElementById('prospect-status-filter')?.value||'';
+  PROSPECT_SEARCH=query; PROSPECT_TYPE_FILTER=typeFilter; PROSPECT_LANG_FILTER=langFilter; PROSPECT_STATUS_FILTER=statusFilter;
   const rows=document.querySelectorAll('.prospect-row');
   let visible=0;
   rows.forEach(row=>{
@@ -16964,19 +16975,19 @@ function renderClientsTab(){
       </div>
     </div>
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-      <input type="text" id="prospect-search" placeholder="Search name, company, email, phone…" oninput="filterProspectRows()" style="flex:1;min-width:180px;max-width:280px;padding:8px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:14px;">
+      <input type="text" id="prospect-search" placeholder="Search name, company, email, phone…" oninput="filterProspectRows()" value="${PROSPECT_SEARCH}" style="flex:1;min-width:180px;max-width:280px;padding:8px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:14px;">
       <select id="prospect-type-filter" onchange="filterProspectRows()" style="padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;background:var(--bg);">
         <option value="">All types</option>
-        ${Object.entries(typeLabels).map(([k,v])=>`<option value="${k}">${v}</option>`).join('')}
+        ${Object.entries(typeLabels).map(([k,v])=>`<option value="${k}"${k===PROSPECT_TYPE_FILTER?' selected':''}>${v}</option>`).join('')}
       </select>
       <select id="prospect-lang-filter" onchange="filterProspectRows()" style="padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;background:var(--bg);">
-        <option value="">All languages</option><option value="english">English</option><option value="french">French</option><option value="bilingual">Bilingual</option>
+        <option value="">All languages</option><option value="english"${PROSPECT_LANG_FILTER==='english'?' selected':''}>English</option><option value="french"${PROSPECT_LANG_FILTER==='french'?' selected':''}>French</option><option value="bilingual"${PROSPECT_LANG_FILTER==='bilingual'?' selected':''}>Bilingual</option>
       </select>
       <select id="prospect-status-filter" onchange="filterProspectRows()" style="padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;background:var(--bg);">
         <option value="">All statuses</option>
-        ${Object.entries(PROSPECT_STATUSES).filter(([k])=>k!=='booked').map(([k,v])=>`<option value="${k}"><span style="color:${v.dot};">●</span> ${v.label}</option>`).join('')}
+        ${Object.entries(PROSPECT_STATUSES).filter(([k])=>k!=='booked').map(([k,v])=>`<option value="${k}"${k===PROSPECT_STATUS_FILTER?' selected':''}><span style="color:${v.dot};">●</span> ${v.label}</option>`).join('')}
       </select>
-      <button onclick="document.getElementById('prospect-search').value='';document.getElementById('prospect-type-filter').value='';document.getElementById('prospect-lang-filter').value='';document.getElementById('prospect-status-filter').value='';filterProspectRows();" style="padding:7px 12px;border-radius:8px;border:1px solid #ccc;background:#fff;color:#666;font-size:13px;cursor:pointer;">Clear</button>
+      <button onclick="PROSPECT_SEARCH='';PROSPECT_TYPE_FILTER='';PROSPECT_LANG_FILTER='';PROSPECT_STATUS_FILTER='';document.getElementById('prospect-search').value='';document.getElementById('prospect-type-filter').value='';document.getElementById('prospect-lang-filter').value='';document.getElementById('prospect-status-filter').value='';filterProspectRows();" style="padding:7px 12px;border-radius:8px;border:1px solid #ccc;background:#fff;color:#666;font-size:13px;cursor:pointer;">Clear</button>
       <span id="prospect-count" style="color:var(--text-light);font-size:13px;">${viewProspects.length} prospects</span>
     </div>
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;padding:10px 14px;background:#f0f7ff;border-radius:8px;border:1px solid #c8dff8;">
