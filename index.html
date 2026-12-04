@@ -3097,7 +3097,7 @@ function renderAdmin(){
             <button class="btn" style="background:var(--green-dark,#2f4a2f);color:#fff;display:inline-flex;align-items:center;gap:8px;font-size:14px;" onclick="openInterviewTool()"> Video Interview</button>
             <button class="btn" style="background:var(--green-dark,#2f4a2f);color:#fff;display:inline-flex;align-items:center;gap:8px;font-size:14px;" onclick="openInPersonInterviewTool()"> In Person Interview</button>
             <button class="btn" style="background:var(--green-dark,#2f4a2f);color:#fff;display:inline-flex;align-items:center;gap:8px;font-size:14px;" onclick="goToReferenceEmailTab()"> Reference Email</button>
-            <button class="btn" style="background:var(--green-dark,#2f4a2f);color:#fff;display:inline-flex;align-items:center;gap:8px;font-size:14px;" onclick="openWorkingInterviewTool()"> Working Interview</button>
+            <button class="btn" style="background:var(--green-dark,#2f4a2f);color:#fff;display:inline-flex;align-items:center;gap:8px;font-size:14px;" onclick="openWorkingInterviewTool()"> Observational Interview</button>
             <button class="btn" style="background:var(--green-dark,#2f4a2f);color:#fff;display:inline-flex;align-items:center;gap:8px;font-size:14px;" onclick="openProsConsTool()"> Pros &amp; Cons</button>
             <button class="btn" style="background:var(--green-dark,#2f4a2f);color:#fff;display:inline-flex;align-items:center;gap:8px;font-size:14px;" onclick="openFounderInterviewTool()"> Final Interview</button>
           </div>
@@ -20114,7 +20114,7 @@ function buildInterviewHTML(){
   const q19 = card(19, 'What is your general availability? Any dates you are unavailable?',
     ta('iv-q19', 4, 'Days of the week, times, known conflicts, school schedule, vacation, etc.'));
 
-  const q20 = card(20, 'Are you available for an in-person meeting or working interview?',
+  const q20 = card(20, 'Are you available for an in-person meeting or observational interview?',
     radioGroup('iv-q20', [{v:'yes',l:'Yes'},{v:'no',l:'No'},{v:'maybe',l:'Maybe'}], "ivToggle('iv-q20-followup', this.value==='yes'||this.value==='maybe')") +
     followup('iv-q20-followup', sub('When are you available?') + ta('iv-q20-when', 2, 'Preferred dates and times')));
 
@@ -20367,7 +20367,7 @@ function buildInPersonInterviewHTML(){
 
   const q1 = card(1,'What is your view on zoos?', ta('ip-q1',3,'Their response…'));
   const q2 = card(2,'Are you available to work the following dates?',
-    `<div style="font-size:14px;font-weight:600;margin-bottom:6px;">Working Interview – <em>Date TBD</em></div>`+
+    `<div style="font-size:14px;font-weight:600;margin-bottom:6px;">Observational Interview – <em>Date TBD</em></div>`+
     sub('Other days they are NOT available')+ta('ip-q2-other',2,'List any unavailable dates…'));
   const q3 = card(3,'How would you describe yourself as a learner? Are you comfortable asking questions for clarification?', ta('ip-q3',3,'Their response…'));
   const q4 = card(4,'In a team setting, how do you typically contribute? Do you prefer to lead or take direction?',
@@ -20449,7 +20449,7 @@ function buildInPersonInterviewHTML(){
       <!-- Outro script -->
       <div class="iv-card" style="background:#f0fff4;border-color:#2fa84f;margin-bottom:20px;">
         <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#1a6b35;margin-bottom:8px;"> Outro — Read Aloud to Candidate</div>
-        <div style="font-size:15px;line-height:1.8;color:#0f3320;">"Thank you for coming into the interview today, we will be in touch with you to confirm next steps. Next steps will be the 1 day working interview and beginning of the training process."</div>
+        <div style="font-size:15px;line-height:1.8;color:#0f3320;">"Thank you for coming into the interview today, we will be in touch with you to confirm next steps. Next steps will be the 1 day observational interview and beginning of the training process."</div>
       </div>
 
       <!-- Interviewer assessment -->
@@ -20511,7 +20511,7 @@ function generateInPersonInterviewDoc(){
   const rows = [
     ['Arrival / Punctuality', arrivalLabel],
     ['Q1 — View on Zoos', gv('ip-q1')],
-    ['Q2 — Working Interview Availability', 'Unavailable dates: '+(gv('ip-q2-other')||'None listed')],
+    ['Q2 — Observational Interview Availability', 'Unavailable dates: '+(gv('ip-q2-other')||'None listed')],
     ['Q3 — Learner Style', gv('ip-q3')],
     ['Q4 — Seat Choice (storm scenario)', q4seat],
     ['Q4 — Team / Leadership Notes', gv('ip-q4-notes')],
@@ -20576,7 +20576,7 @@ function generateInPersonInterviewDoc(){
   setTimeout(()=>{ document.body.removeChild(a); URL.revokeObjectURL(url); }, 200);
 }
 
-// ── Working Interview Tool ────────────────────────────────────────────────────
+// ── Observational Interview Tool ────────────────────────────────────────────────────
 function openWorkingInterviewTool(){
   const overlay = document.getElementById('wi-overlay');
   overlay.innerHTML = buildWorkingInterviewHTML();
@@ -20584,7 +20584,7 @@ function openWorkingInterviewTool(){
   document.body.style.overflow = 'hidden';
 }
 function closeWorkingInterviewTool(){
-  if(!confirm('Close working interview? All answers will be lost.')) return;
+  if(!confirm('Close observational interview? All answers will be lost.')) return;
   document.getElementById('wi-overlay').style.display = 'none';
   document.body.style.overflow = '';
 }
@@ -20678,7 +20678,7 @@ function buildWorkingInterviewHTML(){
       <div style="display:flex;align-items:center;gap:16px;max-width:900px;margin:0 auto;width:100%;padding:0 16px;">
         <div style="flex:1;">
           <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;opacity:.75;margin-bottom:2px;">Meet the Keepers</div>
-          <div style="font-size:20px;font-weight:700;"> Working Interview</div>
+          <div style="font-size:20px;font-weight:700;"> Observational Interview</div>
         </div>
         <button onclick="closeWorkingInterviewTool()" style="background:rgba(255,255,255,0.18);border:none;color:#fff;border-radius:8px;padding:7px 16px;cursor:pointer;font-size:14px;"> Close</button>
       </div>
@@ -20711,12 +20711,12 @@ function buildWorkingInterviewHTML(){
 
       <!-- Observer Instructions -->
       <div class="iv-card" style="background:#f8f4ff;border-color:#7c5cbf;margin-bottom:20px;">
-        <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#5b3fa0;margin-bottom:12px;"> Working Interview Instructions — Observer</div>
-        <p style="font-size:14px;line-height:1.7;margin:0 0 12px;">The purpose of this working interview is to evaluate how the candidate performs in a real Meet the Keepers environment. While knowledge is important, we are primarily assessing <strong>attitude, communication, confidence, adaptability, initiative,</strong> and how they interact with the public.</p>
+        <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#5b3fa0;margin-bottom:12px;"> Observational Interview Instructions — Observer</div>
+        <p style="font-size:14px;line-height:1.7;margin:0 0 12px;">The purpose of this observational interview is to evaluate how the candidate performs in a real Meet the Keepers environment. While knowledge is important, we are primarily assessing <strong>attitude, communication, confidence, adaptability, initiative,</strong> and how they interact with the public.</p>
         <p style="font-size:14px;line-height:1.7;margin:0 0 16px;">Your role is to <strong>observe, guide, and evaluate</strong> — not to train them through the day. Give the candidate opportunities to think independently and demonstrate their natural abilities.</p>
 
         <div style="font-size:13px;font-weight:700;color:#5b3fa0;margin-bottom:6px;">Presentation Expectations</div>
-        <p style="font-size:13.5px;line-height:1.6;margin:0 0 8px;">Whenever possible, schedule the working interview during an event with at least two presentations.</p>
+        <p style="font-size:13.5px;line-height:1.6;margin:0 0 8px;">Whenever possible, schedule the observational interview during an event with at least two presentations.</p>
         <ul style="font-size:13.5px;line-height:1.8;margin:0 0 16px;padding-left:20px;">
           <li><strong>Presentation #1:</strong> The interviewer completes the entire presentation while the candidate observes, assists, and watches how the show flows.</li>
           <li><strong>Presentation #2:</strong> The candidate will present one animal of their choice. Inform them of which animal they will present only after they arrive at the wildlife center so they have a reasonable amount of time to prepare and practice.</li>
@@ -20780,7 +20780,7 @@ function buildWorkingInterviewHTML(){
         ${sub('Additional notes / overall impression')}${ta('wi-hire-notes',4,'Your overall assessment of the candidate…')}
       </div>
 
-      <button class="iv-generate-btn" onclick="generateWorkingInterviewDoc()"> Generate &amp; Download Working Interview Document</button>
+      <button class="iv-generate-btn" onclick="generateWorkingInterviewDoc()"> Generate &amp; Download Observational Interview Document</button>
     </div>
   `;
 }
@@ -20852,7 +20852,7 @@ function generateWorkingInterviewDoc(){
   }).join('');
 
   const docHtml = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
-<head><meta charset="UTF-8"><title>Working Interview — ${candidateName}</title>
+<head><meta charset="UTF-8"><title>Observational Interview — ${candidateName}</title>
 <style>
   body{font-family:Calibri,Arial,sans-serif;font-size:13px;color:#1a1a1a;margin:36px 48px;}
   h1{font-size:22px;color:#2f4a2f;margin:0 0 4px;}
@@ -20864,7 +20864,7 @@ function generateWorkingInterviewDoc(){
 </style>
 </head>
 <body>
-<h1>Meet the Keepers — Working Interview Checklist</h1>
+<h1>Meet the Keepers — Observational Interview Checklist</h1>
 <div class="meta">
   <strong>Candidate:</strong> ${candidateName} &nbsp;&nbsp;
   <strong>Date:</strong> ${date} &nbsp;&nbsp;
@@ -21077,7 +21077,7 @@ function buildFounderInterviewHTML(){
   }
 
   const questions = [
-    card(1,'What surprised you the most during your working interview?',
+    card(1,'What surprised you the most during your observational interview?',
       'This tells you what stood out to them.',
       sub('Their response')+ta('fi-q1',3,'What did they say?')),
     card(2,'After seeing what the job is actually like, do you still want it?',
@@ -21089,7 +21089,7 @@ function buildFounderInterviewHTML(){
     card(4,'What part of this job worries you the most?',
       'Everyone has weaknesses. The people you want usually know what they are.',
       sub('Their response')+ta('fi-q4',3,'What did they say?')),
-    card(5,'Tell me about a mistake you made during your working interview. Then follow with: "If you had to do it again, what would you change?"',
+    card(5,'Tell me about a mistake you made during your observational interview. Then follow with: "If you had to do it again, what would you change?"',
       'This measures self-awareness.',
       sub('The mistake they identified')+ta('fi-q5a',2,'What mistake did they name?')+
       sub('What they would change')+ta('fi-q5b',2,'What would they do differently?')),
@@ -21148,7 +21148,7 @@ function buildFounderInterviewHTML(){
       <!-- Introduction -->
       <div class="iv-card" style="background:#fff8e8;border-color:#e6a817;margin-bottom:20px;">
         <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#a07010;margin-bottom:8px;"> Introduction — Read Aloud to Candidate</div>
-        <div style="font-size:15px;line-height:1.8;color:#3a2800;">"Congratulations on making it this far. At this point you've already completed the interviews and working interview, so this isn't about trying to catch you off guard. I simply want to get to know you a little better and make sure we're the right fit for each other. Feel free to be honest — there aren't necessarily right or wrong answers."</div>
+        <div style="font-size:15px;line-height:1.8;color:#3a2800;">"Congratulations on making it this far. At this point you've already completed the interviews and observational interview, so this isn't about trying to catch you off guard. I simply want to get to know you a little better and make sure we're the right fit for each other. Feel free to be honest — there aren't necessarily right or wrong answers."</div>
       </div>
 
       ${questions}
@@ -21203,11 +21203,11 @@ function generateFounderInterviewDoc(){
   const hireBadge = hireRaw==='yes' ? ' YES — Hire' : hireRaw==='no' ? ' NO — Pass' : '— Not specified';
 
   const rows = [
-    ['Q1 — Biggest surprise from working interview?', gv('fi-q1')],
+    ['Q1 — Biggest surprise from observational interview?', gv('fi-q1')],
     ['Q2 — Still want the job after seeing it?', gv('fi-q2')],
     ['Q3 — What they\'ll excel at?', gv('fi-q3')],
     ['Q4 — What worries them most?', gv('fi-q4')],
-    ['Q5 — Mistake from working interview', gv('fi-q5a')],
+    ['Q5 — Mistake from observational interview', gv('fi-q5a')],
     ['Q5 — What they would change', gv('fi-q5b')],
     ['Q6 — Animal question they don\'t know (scenario)', gv('fi-q6')],
     ['Q7 — Animal escape (first priority)', gv('fi-q7')],
