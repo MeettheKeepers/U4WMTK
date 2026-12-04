@@ -20137,6 +20137,9 @@ function buildInterviewHTML(){
   const q21 = card(23, "Do you have any questions for us?",
     ta('iv-q21', 4, "Record the candidate's questions and any notes from your responses."));
 
+  const q22 = card(24, 'Why should Meet the Keepers hire you?',
+    ta('iv-q22', 3, 'Their response…'));
+
   const assess = `<div class="iv-card">
     <div class="iv-q-num">Interviewer Assessment</div>
     <div class="iv-q-text">Would you recommend hiring this candidate?</div>
@@ -20182,35 +20185,7 @@ function buildInterviewHTML(){
       <div class="iv-section-hdr">Role Suitability</div>
       ${qrec}${qcrit}${q11}${q12}${q13}${q14}${q15}${q16}${q17}${q18}${q19}${q20}
       <div class="iv-section-hdr">Candidate Questions</div>
-      ${q21}
-      <div class="iv-card" style="background:#f0fff4;border-color:#2fa84f;margin-top:4px;">
-        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:#1a6b35;margin-bottom:8px;"> Job Description — Read Aloud to Candidate</div>
-        <div style="font-size:14px;line-height:1.8;color:#0f3320;">
-          <p style="margin:0 0 10px;font-size:16px;font-weight:700;">Wildlife Educator</p>
-          <p style="margin:0 0 10px;">First and foremost, you are a wildlife educator to help spread the word about the importance of wildlife conservation and responsible pet ownership. This role includes outreach presentations, festivals, and fairs.</p>
-          <p style="margin:0 0 14px;font-weight:700;">Animal care and comfort is our number 1 priority.</p>
-          <p style="margin:0 0 8px;font-weight:700;">Job Description</p>
-          <ul style="margin:0 0 10px;padding-left:20px;line-height:2;">
-            <li>You will give educational presentations.</li>
-            <li>You are educating the public about animal facts, wildlife conservation and responsible pet ownership.</li>
-            <li>You are performing as different mascots throughout the day.</li>
-            <li>If you are not in the mascot, you are walking as a helper and a guide for the person in the mascot.</li>
-            <li>Animal care is required. This includes but is not limited to:
-              <ul style="margin:4px 0 4px;padding-left:20px;line-height:1.9;">
-                <li>Cleaning the habitats</li>
-                <li>Shoveling snow (as needed in winter)</li>
-                <li>Lifting food bags</li>
-                <li>Lifting bags of shavings</li>
-                <li>Changing water</li>
-                <li>Food preparation</li>
-                <li>Building habitats</li>
-                <li>Creating enrichment opportunities for the animals</li>
-              </ul>
-            </li>
-          </ul>
-          <p style="margin:12px 0 0;">"Do you have any questions about the role or anything we've covered today?"</p>
-        </div>
-      </div>
+      ${q21}${q22}
       <div class="iv-section-hdr">Assessment</div>
       ${assess}
       <button class="iv-generate-btn" onclick="generateInterviewDoc()"> Generate &amp; Download Interview Document</button>
@@ -20274,6 +20249,7 @@ function generateInterviewDoc(){
     ['Availability / Unavailable Dates', gv('iv-q19')],
     ['In-Person Interview?', radio('iv-q20')==='yes' ? 'Yes — '+(gv('iv-q20-when')||'(timing TBD)') : radio('iv-q20')==='maybe' ? 'Maybe — '+(gv('iv-q20-when')||'') : radio('iv-q20')||'—'],
     ["Candidate's Questions", gv('iv-q21')],
+    ['Why Should MTK Hire You?', gv('iv-q22')],
   ];
 
   const tableRows = rows.map(([label, answer])=>`
