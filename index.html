@@ -16693,8 +16693,9 @@ function renderClientsTab(){
 
   // ── Prospects sub-tab ──
   const allProspects = (DATA.prospects||[]);
-  // Exclude booked from main view (they converted)
-  const viewProspects = allProspects.filter(p=>p.status!=='booked');
+  // Exclude booked from main view (they converted), sort alphabetically by type then company
+  const viewProspects = allProspects.filter(p=>p.status!=='booked')
+    .sort((a,b)=>{const t=(a.type||'').localeCompare(b.type||'');return t!==0?t:(a.company||'').localeCompare(b.company||'');});
   const convertedCount = allProspects.filter(p=>p.status==='booked').length;
   const typeLabels = {school:'School',daycare:'Daycare',retirement_home:'Retirement Home','special_needs_program':'Special Needs Program','summer_camp/youth_group':'Summer Camp/Youth Group','fairs/festivals':'Fairs/Festivals','event/party':'Event/Party',birthday:'Birthday','keepers_family_fun_fest':'Keepers Family Fun Fest'};
   const allTypes = [...new Set(viewProspects.map(p=>p.type).filter(Boolean))].sort();
