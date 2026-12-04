@@ -1311,6 +1311,11 @@ function normalizeData(d){
     const _newEntries=SEED_PROSPECTS.filter(sp=>!_existingIds.has(sp.id));
     if(_newEntries.length>0) _newEntries.forEach(sp=>d.prospects.push({...sp}));
   }
+  // One-time: mark English schools from first batch (id<=431) as contacted on 2026-11-30
+  if(!d._migEngSchoolsContacted){
+    d.prospects.forEach(p=>{if(p.id<=431&&p.type==='school'&&p.language==='english'){p.status='contacted';p.lastContactDate='2026-11-30';p.statusUpdatedDate='2026-11-30';}});
+    d._migEngSchoolsContacted=true;
+  }
   // Migrate wrong types from initial seed (organization→special_needs_program, other→correct type)
   if(d.prospects.length>0 && typeof SEED_PROSPECTS!=='undefined'){
     const _seedMap={};SEED_PROSPECTS.forEach(sp=>{_seedMap[sp.company]=sp;});
