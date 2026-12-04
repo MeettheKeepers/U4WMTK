@@ -1326,6 +1326,7 @@ function normalizeData(d){
     d.prospects.forEach(p=>{if(p.id<=431&&(p.type==='retirement_home'||p.type==='special_needs_program')){p.status='contacted';p.lastContactDate='2026-11-30';p.statusUpdatedDate='2026-11-30';}});
     d._migRetirementSpecialContacted=true;
   }
+  if(!d.emailCampaigns) d.emailCampaigns={};
   // Migrate wrong types from initial seed (organization→special_needs_program, other→correct type)
   if(d.prospects.length>0 && typeof SEED_PROSPECTS!=='undefined'){
     const _seedMap={};SEED_PROSPECTS.forEach(sp=>{_seedMap[sp.company]=sp;});
@@ -13049,7 +13050,8 @@ let MANAGER_TAB = 'overview';
 let MANAGER_WELCOME_SUBTAB = 'content';
 let MANAGER_U4W_SUBTAB = 'nonprofit';
 let ANALYTICS_TAB = 'shows';
-let CLIENTS_SUB_TAB = 'current'; // 'current' | 'prospects'
+let CLIENTS_SUB_TAB = 'current'; // 'current' | 'prospects' | 'campaigns'
+let CAMPAIGN_TAB = 'school_english';
 let CASHFLOW_ORG  = 'mtk'; // 'mtk' | 'u4w'
 let FINANCIALS_SUB_TAB = 'income';
 let FINANCIALS_YEAR = new Date().getFullYear().toString();
@@ -16603,10 +16605,78 @@ function renderManagerQuizBody(){
       <div class="sub" style="margin-top:8px;">Reset Quiz clears their pass status and removes any fail cooldown so they can retake immediately. Attempt history is preserved.</div>
     </div>`;
 }
+function saveCampaignTemplate(key){
+  if(!DATA.emailCampaigns) DATA.emailCampaigns={};
+  const subj=document.getElementById('camp-subj-'+key)?.value||'';
+  const body=document.getElementById('camp-body-'+key)?.value||'';
+  if(!DATA.emailCampaigns[key]) DATA.emailCampaigns[key]={};
+  DATA.emailCampaigns[key].subject=subj;
+  DATA.emailCampaigns[key].body=body;
+  saveData();
+  const el=document.getElementById('camp-saved-'+key);
+  if(el){el.textContent='Saved';setTimeout(()=>{el.textContent='';},2000);}
+}
+function copyCampaignEmails(prospectType, language){
+  const emails=(DATA.prospects||[])
+    .filter(p=>{
+      if(p.type!==prospectType) return false;
+      if(p.status==='booked'||p.status==='do_not_contact') return false;
+      if(language && p.language!==language) return false;
+      return p.email;
+    })
+    .map(p=>p.email).filter(Boolean);
+  const unique=[...new Set(emails)];
+  navigator.clipboard.writeText(unique.join(', ')).then(()=>{
+    const key=prospectType+(language?'_'+language:'');
+    const el=document.getElementById('camp-copied-'+key);
+    if(el){el.textContent=`Copied ${unique.length} email${unique.length===1?'':'s'}`;setTimeout(()=>{el.textContent='';},3000);}
+  });
+}
+function renderCampaignEditor(key, prospectType, language, defaultSubject){
+  const saved=(DATA.emailCampaigns||{})[key]||{};
+  const subject=saved.subject||defaultSubject;
+  const body=saved.body||'';
+  const count=(DATA.prospects||[]).filter(p=>{
+    if(p.type!==prospectType) return false;
+    if(p.status==='booked'||p.status==='do_not_contact') return false;
+    if(language && p.language!==language) return false;
+    return p.email;
+  }).length;
+  return `
+    <div style="max-width:760px;">
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap;">
+        <div style="font-size:13px;color:var(--text-light);"><strong style="color:var(--text);">${count}</strong> prospect${count===1?'':'s'} with email (excluding Booked &amp; Do Not Contact)</div>
+        <button onclick="copyCampaignEmails('${prospectType}','${language||''}')"
+          style="padding:6px 14px;border-radius:7px;border:1px solid #c8a800;background:#fffae8;color:#6a5000;font-size:13px;font-weight:600;cursor:pointer;">
+          Copy Emails
+        </button>
+        <span id="camp-copied-${key}" style="font-size:12px;color:#1a7a3a;font-weight:600;"></span>
+      </div>
+      <div style="margin-bottom:10px;">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text-light);margin-bottom:5px;">Subject Line</div>
+        <input id="camp-subj-${key}" type="text" value="${esc(subject)}"
+          style="width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px;background:var(--bg);color:var(--text);">
+      </div>
+      <div style="margin-bottom:10px;">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text-light);margin-bottom:5px;">Email Body</div>
+        <textarea id="camp-body-${key}" rows="14"
+          style="width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px;background:var(--bg);color:var(--text);resize:vertical;font-family:inherit;line-height:1.5;">${esc(body)}</textarea>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <button onclick="saveCampaignTemplate('${key}')"
+          style="padding:8px 20px;border-radius:8px;border:none;background:#1a5fa8;color:#fff;font-size:13px;font-weight:600;cursor:pointer;">
+          Save Template
+        </button>
+        <span id="camp-saved-${key}" style="font-size:12px;color:#1a7a3a;font-weight:600;"></span>
+      </div>
+    </div>`;
+}
+
 function renderClientsTab(){
   const subTabsHtml = `<div class="detail-tabs" style="margin-bottom:16px;">
     <button class="detail-tab-btn ${CLIENTS_SUB_TAB==='current'?'active':''}" onclick="CLIENTS_SUB_TAB='current';showTab('manager')">Current &amp; Past Clients</button>
     <button class="detail-tab-btn ${CLIENTS_SUB_TAB==='prospects'?'active':''}" onclick="CLIENTS_SUB_TAB='prospects';showTab('manager')">Prospects</button>
+    <button class="detail-tab-btn ${CLIENTS_SUB_TAB==='campaigns'?'active':''}" onclick="CLIENTS_SUB_TAB='campaigns';showTab('manager')">Email Campaigns</button>
   </div>`;
 
   if(CLIENTS_SUB_TAB === 'current'){
@@ -16697,6 +16767,39 @@ function renderClientsTab(){
         </tr></thead>
         <tbody>${clientRows}</tbody>
       </table></div>`:'<div class="empty">No clients yet. Add client names when creating shows.</div>'}
+    </div>`;
+  }
+
+  // ── Email Campaigns sub-tab ──
+  if(CLIENTS_SUB_TAB === 'campaigns'){
+    const campaignTabs = [
+      {key:'school_english', label:'Schools (English)', type:'school', lang:'english',
+       subject:'Wildlife Education at Your School — Bring the Outdoors In!'},
+      {key:'school_french',  label:'Schools (French)',  type:'school', lang:'french',
+       subject:'L\'éducation sur la faune à votre école — Amenez la nature en classe!'},
+      {key:'daycare',        label:'Daycares',          type:'daycare', lang:'',
+       subject:'Fun, Educational Wildlife Visits for Your Daycare'},
+      {key:'retirement_home',label:'Retirement Homes',  type:'retirement_home', lang:'',
+       subject:'Wildlife Encounters for Seniors — Bring Nature to Your Residents'},
+      {key:'special_needs',  label:'Special Needs',     type:'special_needs_program', lang:'',
+       subject:'Sensory-Friendly Wildlife Experiences for Your Program'},
+      {key:'fairs_festivals',label:'Fairs & Festivals', type:'fairs/festivals', lang:'',
+       subject:'Wildlife Exhibits for Your Summer Fair or Festival'},
+      {key:'summer_camps',   label:'Summer Camps',      type:'summer_camp/youth_group', lang:'',
+       subject:'Wild Animals at Your Summer Camp — Book Now for the Season!'},
+    ];
+    const campTabsHtml = `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:20px;">
+      ${campaignTabs.map(t=>`<button onclick="CAMPAIGN_TAB='${t.key}';showTab('manager')"
+        style="padding:7px 14px;border-radius:20px;border:1.5px solid ${CAMPAIGN_TAB===t.key?'#1a5fa8':'var(--border)'};
+        background:${CAMPAIGN_TAB===t.key?'#1a5fa8':'var(--bg)'};color:${CAMPAIGN_TAB===t.key?'#fff':'var(--text)'};
+        font-size:13px;font-weight:${CAMPAIGN_TAB===t.key?'600':'400'};cursor:pointer;">${t.label}</button>`).join('')}
+    </div>`;
+    const active = campaignTabs.find(t=>t.key===CAMPAIGN_TAB)||campaignTabs[0];
+    return `${subTabsHtml}<div class="card">
+      <h2 style="margin-bottom:4px;">Email Campaigns</h2>
+      <div style="font-size:13px;color:var(--text-light);margin-bottom:16px;">Write and save email templates for each prospect category.</div>
+      ${campTabsHtml}
+      ${renderCampaignEditor(active.key, active.type, active.lang, active.subject)}
     </div>`;
   }
 
