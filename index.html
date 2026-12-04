@@ -1109,6 +1109,7 @@ function normalizeData(d){
   if(!d.admin.customTabs) d.admin.customTabs = [];
   if(!d.admin.hiring) d.admin.hiring = { interviews: [], notes: '' };
   if(!d.admin.hiring.notes) d.admin.hiring.notes = '';
+  if(!Array.isArray(d.candidates)) d.candidates = [];
   if(!d.admin.training) d.admin.training = { notes: '', _savedAt: 0 };
   if(!d.admin.training.notes) d.admin.training.notes = '';
   if(!d.admin.training.roles) d.admin.training.roles = {};
@@ -3091,8 +3092,8 @@ function renderAdmin(){
         <h2>Hiring</h2>
         ${notes ? `<div class="welcome-content">${notes}</div>` : '<div class="empty">No hiring information on file yet.</div>'}
         <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border);">
-          <div style="font-weight:700;font-size:15px;margin-bottom:6px;">Interview Tool</div>
-          <div class="sub" style="margin-bottom:12px;">Fill out an interview form and generate a Word document to email — nothing is saved to the app.</div>
+          <div style="font-weight:700;font-size:15px;margin-bottom:6px;">Interview Tools</div>
+          <div class="sub" style="margin-bottom:12px;">Video interviews can be saved directly to the candidate file below. All other interview docs can still be downloaded.</div>
           <div style="display:flex;gap:10px;flex-wrap:wrap;">
             <button class="btn" style="background:var(--green-dark,#2f4a2f);color:#fff;display:inline-flex;align-items:center;gap:8px;font-size:14px;" onclick="openInterviewTool()"> Video Interview</button>
             <button class="btn" style="background:var(--green-dark,#2f4a2f);color:#fff;display:inline-flex;align-items:center;gap:8px;font-size:14px;" onclick="openInPersonInterviewTool()"> In Person Interview</button>
@@ -3101,6 +3102,19 @@ function renderAdmin(){
             <button class="btn" style="background:var(--green-dark,#2f4a2f);color:#fff;display:inline-flex;align-items:center;gap:8px;font-size:14px;" onclick="openProsConsTool()"> Pros &amp; Cons</button>
             <button class="btn" style="background:var(--green-dark,#2f4a2f);color:#fff;display:inline-flex;align-items:center;gap:8px;font-size:14px;" onclick="openFounderInterviewTool()"> Final Interview</button>
           </div>
+        </div>
+        <div style="margin-top:24px;padding-top:18px;border-top:1px solid var(--border);">
+          <div onclick="toggleCandidatesSection()" style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;">
+            <div>
+              <div style="font-weight:700;font-size:15px;">Candidates <span style="font-size:12px;color:#888;font-weight:400;">(${(DATA.candidates||[]).length} saved)</span></div>
+              ${!CANDIDATES_SECTION_OPEN ? '<div class="sub" style="margin:2px 0 0;">Click to view saved candidates</div>' : ''}
+            </div>
+            <span style="font-size:14px;color:#888;">${CANDIDATES_SECTION_OPEN ? '▲' : '▼'}</span>
+          </div>
+          ${CANDIDATES_SECTION_OPEN ? `<div style="margin-top:10px;">
+            <div class="sub" style="margin-bottom:10px;">Click a candidate to view their answers, change their status, or add notes.</div>
+            ${renderCandidateList()}
+          </div>` : ''}
         </div>
       </div>`;
   } else {
@@ -20188,9 +20202,92 @@ function buildInterviewHTML(){
       ${q21}${q22}
       <div class="iv-section-hdr">Assessment</div>
       ${assess}
-      <button class="iv-generate-btn" onclick="generateInterviewDoc()"> Generate &amp; Download Interview Document</button>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;">
+        <button class="iv-generate-btn" style="flex:2;min-width:200px;" onclick="generateInterviewDoc()"> Generate &amp; Download Document</button>
+        <button class="iv-generate-btn" style="flex:1;min-width:160px;background:#1a4a7a;" onclick="saveVideoInterviewToApp()"> Save to Candidates</button>
+      </div>
+      <div id="iv-save-status" style="text-align:center;font-size:13px;color:#1a6b35;margin-top:8px;"></div>
     </div>
   `;
+}
+
+function saveVideoInterviewToApp(){
+  function gv(id){ const el=document.getElementById(id); return el ? el.value.trim() : ''; }
+  function radio(name){ const el=document.querySelector(`input[name="${name}"]:checked`); return el ? el.value : ''; }
+  function checklist(name){ return [...document.querySelectorAll(`input[name="${name}"]:checked`)].map(e=>e.parentElement.textContent.trim()).join(', ')||'—'; }
+
+  const name = gv('iv-name');
+  if(!name){ alert('Please enter the candidate\'s name before saving.'); return; }
+  const date = gv('iv-date')||new Date().toLocaleDateString('en-CA');
+  const position = gv('iv-position')||'';
+  const interviewer = gv('iv-interviewer')||'';
+  const phone = gv('iv-phone')||'';
+
+  const bilingualAns = radio('iv-q3');
+  const bilingualText = bilingualAns==='yes'
+    ? `Yes — Accent: ${gv('iv-q3-accent')}/5 — Languages: ${checklist('iv-q3-langs')}${gv('iv-q3-notes')?' ('+gv('iv-q3-notes')+')':''}`
+    : 'No';
+  const frenchRating = bilingualAns==='yes' ? (gv('iv-q4-french-rating')||'—')+'/5'+(gv('iv-q4-french-notes')?' — '+gv('iv-q4-french-notes'):'') : '—';
+  const posTypeMap = {ft:'Full-time',pt:'Part-time',both:'Both / Open','':"—"};
+  const workStyleMap = {team:'Team player',solo:'Independent',both:'Both'};
+  const liftMap = {yes:'Yes',no:'No',sometimes:'Situationally'};
+  const licenseMap = {full:'Yes — Full G',g2:'G2 / Learner',no:'No'};
+  const q12checked = checklist('iv-q12');
+  const q12text = [q12checked, gv('iv-q12-other')].filter(s=>s&&s!=='—').join('; ')||'—';
+  const arrivalLabel = {early:'Early',ontime:'On Time',late:'Late'}[radio('iv-arrival')]||'—';
+  const hireRaw = radio('iv-hire');
+  const stars = parseInt(gv('iv-stars-val'))||0;
+
+  const answers = [
+    {l:'Arrival',v:arrivalLabel},
+    {l:'Q1 — Animal Experience',v:gv('iv-q1')},
+    {l:'Q2 — Performance Experience',v:gv('iv-q2')},
+    {l:'Q3 — Bilingual',v:bilingualText},
+    {l:'Q4 — French Proficiency',v:frenchRating},
+    {l:'Q4 — Salary Expectations',v:gv('iv-q4')},
+    {l:'Q5 — Availability Type',v:posTypeMap[radio('iv-q5')]||'—'},
+    {l:'Q6 — Currently in School',v:radio('iv-q6')==='yes'?'Yes — '+(gv('iv-q6-school')||'(no details)'):'No'},
+    {l:'Q7 — Currently Employed',v:radio('iv-q7')==='yes'?'Yes — '+(gv('iv-q7-job')||'(no details)'):'No'},
+    {l:'Q8 — Ideal Start Date',v:gv('iv-q8')},
+    {l:'Q9 — Knowledge of MTK',v:gv('iv-q9')},
+    {l:'Q10 — Animal Fears',v:gv('iv-q10')},
+    {l:'Q11 — Recognition / Contribution',v:gv('iv-qrec')},
+    {l:'Q12 — Supervisor Criticism',v:gv('iv-qcrit')},
+    {l:'Q13 — Work Style',v:(workStyleMap[radio('iv-q11')]||'—')+(gv('iv-q11-notes')?' — '+gv('iv-q11-notes'):'')},
+    {l:'Q14 — Unwilling to Do',v:q12text},
+    {l:'Q15 — Heavy Lifting',v:liftMap[radio('iv-q13')]||'—'},
+    {l:"Q16 — Kids / Adults",v:checklist('iv-q14')+(gv('iv-q14-notes')?' — '+gv('iv-q14-notes'):'')},
+    {l:'Q17 — Age Group Preference',v:radio('iv-q15')==='yes'?'Yes — '+(gv('iv-q15-explain')||'(no details)'):'No — comfortable with all'},
+    {l:'Q18 — Special Needs Experience',v:radio('iv-q16')==='yes'?'Yes — '+(gv('iv-q16-desc')||'(no details)'):'No'},
+    {l:"Q19 — Driver's License",v:licenseMap[radio('iv-q17')]||'—'},
+    {l:'Q20 — Vulnerable Sector Check',v:radio('iv-q18')==='no'?'No issues':radio('iv-q18')==='yes'?'Yes — '+(gv('iv-q18-explain')||'(no details)'):'—'},
+    {l:'Q21 — Availability',v:gv('iv-q19')},
+    {l:'Q22 — In-Person Available',v:radio('iv-q20')==='yes'?'Yes — '+(gv('iv-q20-when')||'TBD'):radio('iv-q20')==='maybe'?'Maybe — '+(gv('iv-q20-when')||''):radio('iv-q20')||'—'},
+    {l:"Q23 — Candidate's Questions",v:gv('iv-q21')},
+    {l:'Q24 — Why Hire You',v:gv('iv-q22')},
+    {l:'Hire Recommendation',v:hireRaw==='yes'?' Yes — Hire':hireRaw==='maybe'?' Maybe — Hold':hireRaw==='no'?' No — Pass':'—'},
+    {l:'Star Rating',v:stars?stars+'/5':'—'},
+    {l:'Interviewer Notes',v:gv('iv-assess-notes')},
+  ];
+
+  if(!Array.isArray(DATA.candidates)) DATA.candidates = [];
+  const existing = DATA.candidates.find(c=>c.name.toLowerCase()===name.toLowerCase());
+  if(existing){
+    if(!confirm(`A candidate named "${existing.name}" already exists. Update their video interview record?`)) return;
+    existing.videoDate = date;
+    existing.videoInterviewer = interviewer;
+    existing.phone = phone||existing.phone;
+    existing.position = position||existing.position;
+    existing.videoAnswers = answers;
+    existing.videoHire = hireRaw;
+    existing.videoStars = stars;
+  } else {
+    const id = DATA.candidates.length ? Math.max(...DATA.candidates.map(c=>c.id||0))+1 : 1;
+    DATA.candidates.push({ id, name, phone, position, videoDate:date, videoInterviewer:interviewer, status:'active', statusNotes:'', videoAnswers:answers, videoHire:hireRaw, videoStars:stars });
+  }
+  saveData();
+  const statusEl = document.getElementById('iv-save-status');
+  if(statusEl) statusEl.textContent = `Saved! "${name}" added to Candidates.`;
 }
 
 function generateInterviewDoc(){
@@ -20303,6 +20400,128 @@ function generateInterviewDoc(){
   document.body.appendChild(a);
   a.click();
   setTimeout(()=>{ document.body.removeChild(a); URL.revokeObjectURL(url); }, 200);
+}
+
+// ── Candidate Management ──────────────────────────────────────────────────────
+let CANDIDATE_EXPANDED = null;
+let CANDIDATES_SECTION_OPEN = false;
+function toggleCandidatesSection(){ CANDIDATES_SECTION_OPEN = !CANDIDATES_SECTION_OPEN; renderAdminTab(); }
+
+function setCandidateStatus(id, status){
+  const c = (DATA.candidates||[]).find(x=>x.id===id);
+  if(!c) return;
+  c.status = status;
+  saveData();
+  renderAdminTab();
+}
+function saveCandidateNote(id){
+  const c = (DATA.candidates||[]).find(x=>x.id===id);
+  if(!c) return;
+  const el = document.getElementById('cand-note-'+id);
+  if(el) c.statusNotes = el.value;
+  saveData();
+  const fb = document.getElementById('cand-note-saved-'+id);
+  if(fb){ fb.textContent='Saved!'; setTimeout(()=>{ fb.textContent=''; },2000); }
+}
+function deleteCandidate(id){
+  if(!confirm('Delete this candidate record? This cannot be undone.')) return;
+  DATA.candidates = (DATA.candidates||[]).filter(x=>x.id!==id);
+  if(CANDIDATE_EXPANDED===id) CANDIDATE_EXPANDED=null;
+  saveData();
+  renderAdminTab();
+}
+function toggleCandidateExpand(id){
+  CANDIDATE_EXPANDED = CANDIDATE_EXPANDED===id ? null : id;
+  renderAdminTab();
+}
+function renderCandidateList(){
+  const all = DATA.candidates||[];
+  if(!all.length) return '<div class="empty" style="margin-top:12px;">No candidates saved yet. Use the Video Interview tool and click "Save to Candidates".</div>';
+  const active = all.filter(c=>c.status==='active');
+  const declined = all.filter(c=>c.status==='declined');
+  const hired = all.filter(c=>c.status==='hired');
+  function renderGroup(label, color, list){
+    if(!list.length) return '';
+    return `<div style="margin-top:16px;">
+      <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:${color};margin-bottom:6px;">${label} (${list.length})</div>
+      ${list.map(c=>{
+        const exp = CANDIDATE_EXPANDED===c.id;
+        const starStr = c.videoStars ? '⭐'.repeat(c.videoStars) : '';
+        const hireLabel = {yes:'Recommend Hire',maybe:'Hold',no:'Pass','':''}[c.videoHire||'']||'';
+        return `<div style="border:1px solid var(--border);border-radius:8px;margin-bottom:8px;overflow:hidden;">
+          <div onclick="toggleCandidateExpand(${c.id})" style="display:flex;align-items:center;gap:10px;padding:10px 14px;cursor:pointer;background:#fafafa;">
+            <div style="flex:1;">
+              <div style="font-weight:700;font-size:14px;">${esc(c.name)}</div>
+              <div style="font-size:12px;color:#666;">${esc(c.position||'—')} · ${esc(c.videoDate||'—')} · ${esc(c.phone||'—')}</div>
+            </div>
+            ${hireLabel?`<span style="font-size:11px;padding:2px 8px;border-radius:10px;background:${c.videoHire==='yes'?'#d4edda':c.videoHire==='no'?'#fce8e8':'#fff3cd'};color:${c.videoHire==='yes'?'#1a6b35':c.videoHire==='no'?'#c0453a':'#7a5000'};">${hireLabel}</span>`:''}
+            ${starStr?`<span style="font-size:12px;">${starStr}</span>`:''}
+            <span style="font-size:12px;color:#888;">${exp?'▲':'▼'}</span>
+          </div>
+          ${exp ? `<div style="padding:14px;border-top:1px solid var(--border);">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+              <button class="btn-small" style="background:${c.status==='active'?'#1a4a7a':'#eee'};color:${c.status==='active'?'#fff':'#333'};" onclick="setCandidateStatus(${c.id},'active')">Moving Forward</button>
+              <button class="btn-small" style="background:${c.status==='hired'?'#1a6b35':'#eee'};color:${c.status==='hired'?'#fff':'#333'};" onclick="setCandidateStatus(${c.id},'hired')">Hired</button>
+              <button class="btn-small" style="background:${c.status==='declined'?'#c0453a':'#eee'};color:${c.status==='declined'?'#fff':'#333'};" onclick="setCandidateStatus(${c.id},'declined')">Not Proceeding</button>
+              <button class="btn-small" style="background:#c0453a;color:#fff;margin-left:auto;" onclick="deleteCandidate(${c.id})">Delete</button>
+            </div>
+            <div style="margin-bottom:12px;">
+              <div style="font-size:11px;font-weight:700;color:#666;text-transform:uppercase;margin-bottom:4px;">Notes</div>
+              <textarea id="cand-note-${c.id}" rows="2" style="width:100%;box-sizing:border-box;font-size:13px;padding:7px 10px;border:1px solid #ddd;border-radius:6px;" placeholder="Add notes about this candidate…">${esc(c.statusNotes||'')}</textarea>
+              <div style="display:flex;align-items:center;gap:8px;margin-top:4px;">
+                <button class="btn-small" onclick="saveCandidateNote(${c.id})">Save Note</button>
+                <span id="cand-note-saved-${c.id}" style="font-size:12px;color:#1a6b35;"></span>
+              </div>
+            </div>
+            ${(c.videoAnswers||[]).length ? `<div style="font-size:11px;font-weight:700;color:#666;text-transform:uppercase;margin-bottom:6px;">Video Interview Answers</div>
+            <div style="border:1px solid #e0e0e0;border-radius:6px;overflow:hidden;">
+              ${c.videoAnswers.map((a,i)=>`<div style="display:flex;gap:0;border-bottom:${i<c.videoAnswers.length-1?'1px solid #e0e0e0':'none'};">
+                <div style="width:200px;min-width:160px;padding:6px 10px;background:#f4f4f4;font-size:12px;font-weight:700;color:#444;border-right:1px solid #e0e0e0;">${esc(a.l)}</div>
+                <div style="flex:1;padding:6px 10px;font-size:12.5px;color:#222;">${esc(a.v||'—')}</div>
+              </div>`).join('')}
+            </div>` : ''}
+          </div>` : ''}
+        </div>`;
+      }).join('')}
+    </div>`;
+  }
+  return renderGroup('Moving Forward', '#1a4a7a', active) +
+         renderGroup('Hired', '#1a6b35', hired) +
+         renderGroup('Not Proceeding', '#c0453a', declined);
+}
+
+function ipLoadCandidatePanel(){
+  const sel = document.getElementById('ip-cand-lookup');
+  if(!sel || !sel.value) return;
+  const id = parseInt(sel.value);
+  const c = (DATA.candidates||[]).find(x=>x.id===id);
+  if(!c) return;
+  // Pre-fill candidate name
+  const nameEl = document.getElementById('ip-name');
+  if(nameEl && !nameEl.value) nameEl.value = c.name;
+  const panel = document.getElementById('ip-cand-panel');
+  if(!panel) return;
+  if(panel.dataset.loaded===String(id)){
+    // Toggle collapse
+    panel.innerHTML=''; panel.dataset.loaded=''; return;
+  }
+  panel.dataset.loaded = String(id);
+  const hireLabel = {yes:' Recommend Hire',maybe:' Hold',no:' Pass','':''}[c.videoHire||'']||'';
+  const hireColor = {yes:'#1a6b35',maybe:'#7a5000',no:'#c0453a','':'#555'}[c.videoHire||'']||'#555';
+  const hireBg = {yes:'#d4edda',maybe:'#fff3cd',no:'#fce8e8','':'#eee'}[c.videoHire||'']||'#eee';
+  panel.innerHTML = `<div style="margin-top:12px;border-top:1px solid #c5d0e8;padding-top:12px;">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap;">
+      <div style="font-size:13px;font-weight:700;color:#1a3a6e;">Video Interview — ${esc(c.videoDate||'—')} · ${esc(c.videoInterviewer||'—')}</div>
+      ${hireLabel?`<span style="font-size:12px;padding:2px 10px;border-radius:10px;background:${hireBg};color:${hireColor};font-weight:700;">${hireLabel}</span>`:''}
+      ${c.videoStars?`<span style="font-size:13px;">${'⭐'.repeat(c.videoStars)}</span>`:''}
+    </div>
+    <div style="border:1px solid #c5d0e8;border-radius:6px;overflow:hidden;max-height:400px;overflow-y:auto;">
+      ${(c.videoAnswers||[]).map((a,i)=>`<div style="display:flex;border-bottom:${i<(c.videoAnswers.length-1)?'1px solid #dde5f5':'none'};">
+        <div style="width:200px;min-width:140px;padding:5px 10px;background:#eef2fb;font-size:11.5px;font-weight:700;color:#1a3a6e;border-right:1px solid #c5d0e8;">${esc(a.l)}</div>
+        <div style="flex:1;padding:5px 10px;font-size:12.5px;color:#222;">${esc(a.v||'—')}</div>
+      </div>`).join('')}
+    </div>
+  </div>`;
 }
 
 // ── In Person Interview Tool ──────────────────────────────────────────────────
@@ -20434,6 +20653,23 @@ function buildInPersonInterviewHTML(){
       </div>
     </div>
     <div style="max-width:860px;margin:0 auto;padding:24px 16px 40px;">
+
+      <!-- Candidate lookup from video interview -->
+      ${(()=>{
+        const saved = (DATA.candidates||[]).filter(c=>c.videoAnswers && c.videoAnswers.length);
+        if(!saved.length) return '';
+        const opts = saved.map(c=>`<option value="${c.id}">${esc(c.name)}${c.position?' — '+esc(c.position):''}${c.videoDate?' ('+c.videoDate+')':''}</option>`).join('');
+        return `<div class="iv-card" style="background:#f0f4ff;border-color:#1a3a6e;margin-bottom:12px;">
+          <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#1a3a6e;margin-bottom:8px;">Load Video Interview Answers</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <select id="ip-cand-lookup" style="flex:1;min-width:200px;font-size:13px;padding:7px 10px;border:1px solid #c5d0e8;border-radius:6px;">
+              <option value="">— Select a candidate —</option>${opts}
+            </select>
+            <button class="btn-small" onclick="ipLoadCandidatePanel()">Load</button>
+          </div>
+          <div id="ip-cand-panel" style="margin-top:0;"></div>
+        </div>`;
+      })()}
 
       <!-- Header info -->
       <div class="iv-card">
