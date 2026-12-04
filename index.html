@@ -10445,10 +10445,6 @@ function renderPersonalCalBlocks(ds){
     pills.push(`<div style="background:#fde8f5;color:#8a1a5a;border-radius:3px;padding:1px 5px;font-size:11px;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Birthday: ${esc(b.name)}${age>0?' (turns '+age+')':''}</div>`);
   });
 
-  // 4. Outreach campaign reminders
-  const outreachPills = outreachPillsForDate(ds);
-  if(outreachPills) pills.push(outreachPills);
-
   return pills.join('');
 }
 
@@ -10486,10 +10482,6 @@ function renderPersonalDayBlocks(ds){
       });
     }
   });
-
-  // Outreach campaign reminders
-  const outreachRows = outreachDayRowsForDate(ds);
-  if(outreachRows) rows.push(outreachRows);
 
   if(!rows.length) return '';
   return `<div style="background:#f0f8ff;border:1px solid #aad4f5;border-radius:10px;padding:10px 14px;margin-bottom:14px;">
