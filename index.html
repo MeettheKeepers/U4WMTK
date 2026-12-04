@@ -20473,10 +20473,24 @@ function renderCandidateList(){
                 <span id="cand-note-saved-${c.id}" style="font-size:12px;color:#1a6b35;"></span>
               </div>
             </div>
-            ${(c.videoAnswers||[]).length ? `<div style="font-size:11px;font-weight:700;color:#666;text-transform:uppercase;margin-bottom:6px;">Video Interview Answers</div>
-            <div style="border:1px solid #e0e0e0;border-radius:6px;overflow:hidden;">
-              ${c.videoAnswers.map((a,i)=>`<div style="display:flex;gap:0;border-bottom:${i<c.videoAnswers.length-1?'1px solid #e0e0e0':'none'};">
-                <div style="width:200px;min-width:160px;padding:6px 10px;background:#f4f4f4;font-size:12px;font-weight:700;color:#444;border-right:1px solid #e0e0e0;">${esc(a.l)}</div>
+            ${(c.videoAnswers||[]).length ? `<div style="font-size:11px;font-weight:700;color:#1a3a6e;text-transform:uppercase;margin-bottom:6px;margin-top:4px;">Video Interview${c.videoDate?' — '+c.videoDate:''}${c.videoStars?' · '+'⭐'.repeat(c.videoStars):''}</div>
+            <div style="border:1px solid #c5d0e8;border-radius:6px;overflow:hidden;margin-bottom:12px;">
+              ${c.videoAnswers.map((a,i)=>`<div style="display:flex;border-bottom:${i<c.videoAnswers.length-1?'1px solid #dde5f5':'none'};">
+                <div style="width:200px;min-width:160px;padding:6px 10px;background:#eef2fb;font-size:12px;font-weight:700;color:#1a3a6e;border-right:1px solid #c5d0e8;">${esc(a.l)}</div>
+                <div style="flex:1;padding:6px 10px;font-size:12.5px;color:#222;">${esc(a.v||'—')}</div>
+              </div>`).join('')}
+            </div>` : ''}
+            ${(c.inPersonAnswers||[]).length ? `<div style="font-size:11px;font-weight:700;color:#1a3a6e;text-transform:uppercase;margin-bottom:6px;">In-Person Interview${c.inPersonDate?' — '+c.inPersonDate:''}${c.inPersonStars?' · '+'⭐'.repeat(c.inPersonStars):''}</div>
+            <div style="border:1px solid #c5d0e8;border-radius:6px;overflow:hidden;margin-bottom:12px;">
+              ${c.inPersonAnswers.map((a,i)=>`<div style="display:flex;border-bottom:${i<c.inPersonAnswers.length-1?'1px solid #dde5f5':'none'};">
+                <div style="width:200px;min-width:160px;padding:6px 10px;background:#eef2fb;font-size:12px;font-weight:700;color:#1a3a6e;border-right:1px solid #c5d0e8;">${esc(a.l)}</div>
+                <div style="flex:1;padding:6px 10px;font-size:12.5px;color:#222;">${esc(a.v||'—')}</div>
+              </div>`).join('')}
+            </div>` : ''}
+            ${(c.observationalAnswers||[]).length ? `<div style="font-size:11px;font-weight:700;color:#2f4a2f;text-transform:uppercase;margin-bottom:6px;">Observational Interview${c.observationalDate?' — '+c.observationalDate:''}</div>
+            <div style="border:1px solid #a8c8a8;border-radius:6px;overflow:hidden;margin-bottom:12px;">
+              ${c.observationalAnswers.map((a,i)=>`<div style="display:flex;border-bottom:${i<c.observationalAnswers.length-1?'1px solid #c8e0c8':'none'};">
+                <div style="width:240px;min-width:160px;padding:6px 10px;background:#f0f8f0;font-size:12px;font-weight:700;color:#2f4a2f;border-right:1px solid #a8c8a8;">${esc(a.l)}</div>
                 <div style="flex:1;padding:6px 10px;font-size:12.5px;color:#222;">${esc(a.v||'—')}</div>
               </div>`).join('')}
             </div>` : ''}
@@ -20716,7 +20730,11 @@ function buildInPersonInterviewHTML(){
         </div>
       </div>
 
-      <button class="iv-generate-btn" onclick="generateInPersonInterviewDoc()"> Generate &amp; Download Interview Document</button>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;">
+        <button class="iv-generate-btn" style="flex:2;min-width:200px;" onclick="generateInPersonInterviewDoc()"> Generate &amp; Download Interview Document</button>
+        <button class="iv-generate-btn" style="flex:1;min-width:160px;background:#1a4a7a;" onclick="saveInPersonInterviewToApp()"> Save to Candidates</button>
+      </div>
+      <div id="ip-save-status" style="text-align:center;font-size:13px;color:#1a6b35;margin-top:8px;"></div>
     </div>
   `;
 }
@@ -20821,6 +20839,75 @@ function generateInPersonInterviewDoc(){
   document.body.appendChild(a);
   a.click();
   setTimeout(()=>{ document.body.removeChild(a); URL.revokeObjectURL(url); }, 200);
+}
+
+function saveInPersonInterviewToApp(){
+  function gv(id){ const el=document.getElementById(id); return el ? el.value.trim() : ''; }
+  function radio(name){ const el=document.querySelector(`input[name="${name}"]:checked`); return el ? el.value : ''; }
+  function checklist(name){ return [...document.querySelectorAll(`input[name="${name}"]:checked`)].map(e=>e.parentElement.textContent.trim()).join(', ')||'—'; }
+
+  const name = gv('ip-name');
+  if(!name){ alert('Please enter the candidate\'s name before saving.'); return; }
+  const date = gv('ip-date')||new Date().toLocaleDateString('en-CA');
+  const interviewer = gv('ip-interviewer')||'';
+
+  const arrivalLabel = {early:'Early',ontime:'On Time',late:'Late'}[radio('ip-arrival')]||'—';
+  const q7label = {yes:'Yes',maybe:'Maybe',no:'No'}[radio('ip-q7')]||'—';
+  const memoryMap = {verybad:'Very Bad',bad:'Bad',okay:'Okay',verygood:'Very Good',perfect:'Perfect'};
+  const q9memory = memoryMap[radio('ip-q9-memory')]||'—';
+  const q9energy = memoryMap[radio('ip-q9-energy')]||'—';
+  const q4seat = {driver:'Driver Seat',passenger:'Passenger Seat',back:'Back Seat'}[radio('ip-q4-seat')]||'—';
+  const q10unwilling = checklist('ip-q10-unwilling');
+  const q10nofit = checklist('ip-q10-nofit');
+  const q10text = 'Not willing: '+(q10unwilling||'None')+' | Won\'t fit: '+(q10nofit||'None');
+  const hireRaw = radio('ip-hire');
+  const stars = parseInt(gv('ip-stars-val'))||0;
+  const assessNotes = hireRaw==='yes' ? gv('ip-assess-yes-notes') : gv('ip-assess-no-notes');
+
+  const answers = [
+    {l:'Arrival / Punctuality',v:arrivalLabel},
+    {l:'Q1 — View on Zoos',v:gv('ip-q1')},
+    {l:'Q2 — Observational Interview Availability',v:'Unavailable dates: '+(gv('ip-q2-other')||'None listed')},
+    {l:'Q3 — MTK Brand vs Personal Brand',v:gv('ip-qbrand')},
+    {l:'Q4 — Learner Style',v:gv('ip-q3')},
+    {l:'Q5 — Seat Choice (storm scenario)',v:q4seat},
+    {l:'Q5 — Team / Leadership Notes',v:gv('ip-q4-notes')},
+    {l:'Q6 — Strengths',v:gv('ip-q5-strengths')},
+    {l:'Q6 — Weakness',v:gv('ip-q5-weakness')},
+    {l:'Q7 — Summer Goals',v:gv('ip-q6')},
+    {l:'Q8 — 5 Year Professional Goal',v:gv('ip-qfive')},
+    {l:'Q9 — Big Show vs Birthday Party',v:gv('ip-qstage')},
+    {l:'Q10 — Toronto Event (test)',v:q7label+(gv('ip-q7-notes')?' — Reaction: '+gv('ip-q7-notes'):'')},
+    {l:'Q11 — Animal Handling',v:gv('ip-q8-notes')},
+    {l:'Q12 — Introduction Test (Memory)',v:q9memory},
+    {l:'Q12 — Introduction Test (Energy)',v:q9energy+(gv('ip-q9-notes')?' — '+gv('ip-q9-notes'):'')},
+    {l:'Q13 — Mascot Costume',v:q10text},
+    {l:'Q14 — Reference 1',v:[gv('ip-ref1-name'),gv('ip-ref1-co'),gv('ip-ref1-phone')].filter(Boolean).join(' | ')||'—'},
+    {l:'Q14 — Reference 2',v:[gv('ip-ref2-name'),gv('ip-ref2-co'),gv('ip-ref2-phone')].filter(Boolean).join(' | ')||'—'},
+    {l:'Q15 — Candidate Questions',v:gv('ip-q12')},
+    {l:'Q16 — Why Hire You?',v:gv('ip-q13')},
+    {l:'Q17 — Stronger Performer Hired',v:gv('ip-qperf')},
+    {l:'Hire Recommendation',v:hireRaw==='yes'?' Yes — Hire':hireRaw==='no'?' No — Pass':'—'},
+    {l:'Star Rating',v:stars?stars+'/5':'—'},
+    {l:'Interviewer Notes',v:assessNotes+(gv('ip-assess-elaboration')?' | '+gv('ip-assess-elaboration'):'')},
+  ];
+
+  if(!Array.isArray(DATA.candidates)) DATA.candidates = [];
+  const existing = DATA.candidates.find(c=>c.name.toLowerCase()===name.toLowerCase());
+  if(existing){
+    if(!confirm(`Update "${existing.name}"'s in-person interview record?`)) return;
+    existing.inPersonDate = date;
+    existing.inPersonInterviewer = interviewer;
+    existing.inPersonAnswers = answers;
+    existing.inPersonHire = hireRaw;
+    existing.inPersonStars = stars;
+  } else {
+    const id = DATA.candidates.length ? Math.max(...DATA.candidates.map(c=>c.id||0))+1 : 1;
+    DATA.candidates.push({ id, name, phone:'', position:'', inPersonDate:date, inPersonInterviewer:interviewer, status:'active', statusNotes:'', inPersonAnswers:answers, inPersonHire:hireRaw, inPersonStars:stars });
+  }
+  saveData();
+  const statusEl = document.getElementById('ip-save-status');
+  if(statusEl) statusEl.textContent = `Saved! "${name}" in-person answers recorded.`;
 }
 
 // ── Observational Interview Tool ────────────────────────────────────────────────────
@@ -20932,6 +21019,23 @@ function buildWorkingInterviewHTML(){
     </div>
     <div style="max-width:900px;margin:0 auto;padding:24px 16px 40px;">
 
+      <!-- Candidate lookup from previous interviews -->
+      ${(()=>{
+        const saved = (DATA.candidates||[]).filter(c=>(c.videoAnswers&&c.videoAnswers.length)||(c.inPersonAnswers&&c.inPersonAnswers.length));
+        if(!saved.length) return '';
+        const opts = saved.map(c=>`<option value="${c.id}">${esc(c.name)}${c.position?' — '+esc(c.position):''}${c.videoDate?' (video: '+c.videoDate+')':''}</option>`).join('');
+        return `<div class="iv-card" style="background:#f0fff4;border-color:#2f4a2f;margin-bottom:12px;">
+          <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#2f4a2f;margin-bottom:8px;">Load Previous Interview Answers</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <select id="wi-cand-lookup" style="flex:1;min-width:200px;font-size:13px;padding:7px 10px;border:1px solid #a8c8a8;border-radius:6px;">
+              <option value="">— Select a candidate —</option>${opts}
+            </select>
+            <button class="btn-small" onclick="wiLoadCandidatePanel()">Load</button>
+          </div>
+          <div id="wi-cand-panel" style="margin-top:0;"></div>
+        </div>`;
+      })()}
+
       <!-- Header info -->
       <div class="iv-card">
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
@@ -21027,7 +21131,11 @@ function buildWorkingInterviewHTML(){
         ${sub('Additional notes / overall impression')}${ta('wi-hire-notes',4,'Your overall assessment of the candidate…')}
       </div>
 
-      <button class="iv-generate-btn" onclick="generateWorkingInterviewDoc()"> Generate &amp; Download Observational Interview Document</button>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;">
+        <button class="iv-generate-btn" style="flex:2;min-width:200px;" onclick="generateWorkingInterviewDoc()"> Generate &amp; Download Observational Interview Document</button>
+        <button class="iv-generate-btn" style="flex:1;min-width:160px;background:#2f4a2f;" onclick="saveWorkingInterviewToApp()"> Save to Candidates</button>
+      </div>
+      <div id="wi-save-status" style="text-align:center;font-size:13px;color:#1a6b35;margin-top:8px;"></div>
     </div>
   `;
 }
@@ -21134,6 +21242,132 @@ function generateWorkingInterviewDoc(){
   document.body.appendChild(a);
   a.click();
   setTimeout(()=>{ document.body.removeChild(a); URL.revokeObjectURL(url); }, 200);
+}
+
+function saveWorkingInterviewToApp(){
+  function gv(id){ const el=document.getElementById(id); return el ? el.value.trim() : ''; }
+  function radio(name){ const el=document.querySelector(`input[name="${name}"]:checked`); return el ? el.value : ''; }
+  function checklist(name){ return [...document.querySelectorAll(`input[name="${name}"]:checked`)].map(e=>e.parentElement.textContent.trim()).join(', ')||'—'; }
+  function yn(name){ return {yes:'Yes',no:'No'}[radio(name)]||'—'; }
+
+  const name = gv('wi-name');
+  if(!name){ alert('Please enter the candidate\'s name before saving.'); return; }
+  const date = gv('wi-date')||new Date().toLocaleDateString('en-CA');
+  const employee = gv('wi-employee')||'';
+
+  const events = checklist('wi-events')+(gv('wi-events-other')?' ('+gv('wi-events-other')+')':'');
+  const ynMap = {yes:'Yes',no:'No',somewhat:'Somewhat',positive:'Positive',negative:'Negative',helpful:'Helpful — Jumped Right In',asked:'Helpful When Asked',not:'Not Helpful',stage:'Stage / Front and Center',backdrop:'Behind the Backdrop',side:'Off to the Side',crowd:'Behind the Crowd',possibly:'Possibly'};
+  const r = n => ynMap[radio(n)]||'—';
+  const notes = (id,prefix) => gv(id) ? (prefix||' — ')+gv(id) : '';
+
+  const q4no = radio('wi-q4')==='no';
+  const q14bad = radio('wi-q14')==='somewhat'||radio('wi-q14')==='no';
+  const q16some = radio('wi-q16')==='somewhat';
+  const q17bad = radio('wi-q17')==='yes'||radio('wi-q17')==='somewhat';
+  const q18yes = radio('wi-q18')==='yes';
+  const q18no = radio('wi-q18')==='somewhat'||radio('wi-q18')==='no';
+  const q19bad = radio('wi-q19')==='no'||radio('wi-q19')==='somewhat';
+
+  const hireRaw = radio('wi-hire');
+
+  const answers = [
+    {l:'Event(s)',v:events},
+    {l:'Q1 — On Time?',v:yn('wi-q1')},
+    {l:'Q2 — Ready to Work?',v:yn('wi-q2')+notes('wi-q2-notes',' — Notes: ')},
+    {l:'Q3 — Clocked In on App?',v:yn('wi-q3')},
+    {l:'Q4 — Uniform Compliant?',v:yn('wi-q4')+(q4no&&gv('wi-q4-notes')?' — Issue: '+gv('wi-q4-notes'):'')},
+    {l:'Q5 — Energetic?',v:yn('wi-q5-yn')+' | Rating: '+( radio('wi-q5')||'—')+'/5'+notes('wi-q5-notes',' — Notes: ')},
+    {l:'Q6 — Motivated?',v:yn('wi-q6-yn')+' | Rating: '+(radio('wi-q6')||'—')+'/5'+notes('wi-q6-notes',' — Notes: ')},
+    {l:'Q7 — Confident?',v:yn('wi-q7-yn')+' | Rating: '+(radio('wi-q7')||'—')+'/5'+notes('wi-q7-notes',' — Notes: ')},
+    {l:'Q8 — Response when asked how they are?',v:r('wi-q8')+notes('wi-q8-notes',' — Notes: ')},
+    {l:'Q9 — Actively asking questions?',v:yn('wi-q9')+notes('wi-q9-notes',' — Notes: ')},
+    {l:'Q10 — On phone for personal reasons?',v:yn('wi-q10')+notes('wi-q10-notes',' — Notes: ')},
+    {l:'Q11 — Loading / Unloading help?',v:r('wi-q11')+notes('wi-q11-notes',' — Notes: ')},
+    {l:'Q12 — Position during presentations?',v:r('wi-q12')+notes('wi-q12-notes',' — Notes: ')},
+    {l:'Q13 — On phone during presentations?',v:r('wi-q13')+notes('wi-q13-notes',' — Notes: ')},
+    {l:'Q14 — Capable of performing in front of crowd?',v:r('wi-q14')+(q14bad&&gv('wi-q14-notes')?' — '+gv('wi-q14-notes'):'')+notes('wi-q14-extra',' — Notes: ')},
+    {l:'Q15 — Receptive to constructive criticism?',v:r('wi-q15')+notes('wi-q15-notes',' — Notes: ')},
+    {l:'Q16 — Adapted when animal was switched?',v:r('wi-q16')+(q16some&&gv('wi-q16-notes')?' — '+gv('wi-q16-notes'):'')+notes('wi-q16-extra',' — Notes: ')},
+    {l:'Q17 — Got defensive with criticism?',v:r('wi-q17')+(q17bad&&gv('wi-q17-notes')?' — '+gv('wi-q17-notes'):'')+notes('wi-q17-extra',' — Notes: ')},
+    {l:'Q18 — Humble about weaknesses?',v:r('wi-q18')+(q18yes&&gv('wi-q18-weakness')?' — Weaknesses: '+gv('wi-q18-weakness'):q18no&&gv('wi-q18-issue')?' — Issue: '+gv('wi-q18-issue'):'')+notes('wi-q18-extra',' — Notes: ')},
+    {l:'Q19 — Self-aware about performance?',v:r('wi-q19')+(q19bad&&gv('wi-q19-notes')?' — '+gv('wi-q19-notes'):'')+notes('wi-q19-extra',' — Notes: ')},
+    {l:'Hire Recommendation',v:hireRaw==='yes'?' Yes — Hire':hireRaw==='no'?' No — Pass':'—'},
+    {l:'Observer Notes',v:gv('wi-hire-notes')},
+  ];
+
+  if(!Array.isArray(DATA.candidates)) DATA.candidates = [];
+  const existing = DATA.candidates.find(c=>c.name.toLowerCase()===name.toLowerCase());
+  if(existing){
+    if(!confirm(`Update "${existing.name}"'s observational interview record?`)) return;
+    existing.observationalDate = date;
+    existing.observationalEmployee = employee;
+    existing.observationalAnswers = answers;
+    existing.observationalHire = hireRaw;
+  } else {
+    const id = DATA.candidates.length ? Math.max(...DATA.candidates.map(c=>c.id||0))+1 : 1;
+    DATA.candidates.push({ id, name, phone:'', position:'', observationalDate:date, observationalEmployee:employee, status:'active', statusNotes:'', observationalAnswers:answers, observationalHire:hireRaw });
+  }
+  saveData();
+  const statusEl = document.getElementById('wi-save-status');
+  if(statusEl) statusEl.textContent = `Saved! "${name}" observational answers recorded.`;
+}
+
+function wiLoadCandidatePanel(){
+  const sel = document.getElementById('wi-cand-lookup');
+  if(!sel || !sel.value) return;
+  const id = parseInt(sel.value);
+  const c = (DATA.candidates||[]).find(x=>x.id===id);
+  if(!c) return;
+  const nameEl = document.getElementById('wi-name');
+  if(nameEl && !nameEl.value) nameEl.value = c.name;
+  const panel = document.getElementById('wi-cand-panel');
+  if(!panel) return;
+  if(panel.dataset.loaded===String(id)){
+    panel.innerHTML=''; panel.dataset.loaded=''; return;
+  }
+  panel.dataset.loaded = String(id);
+  let html = `<div style="margin-top:12px;border-top:1px solid #a8c8a8;padding-top:12px;">`;
+
+  if((c.videoAnswers||[]).length){
+    const hireLabel = {yes:' Recommend Hire',maybe:' Hold',no:' Pass','':''}[c.videoHire||'']||'';
+    const hireColor = {yes:'#1a6b35',maybe:'#7a5000',no:'#c0453a','':'#555'}[c.videoHire||'']||'#555';
+    const hireBg = {yes:'#d4edda',maybe:'#fff3cd',no:'#fce8e8','':'#eee'}[c.videoHire||'']||'#eee';
+    html += `<div style="margin-bottom:12px;">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap;">
+        <div style="font-size:13px;font-weight:700;color:#1a3a6e;">Video Interview — ${esc(c.videoDate||'—')} · ${esc(c.videoInterviewer||'—')}</div>
+        ${hireLabel?`<span style="font-size:12px;padding:2px 10px;border-radius:10px;background:${hireBg};color:${hireColor};font-weight:700;">${hireLabel}</span>`:''}
+        ${c.videoStars?`<span style="font-size:13px;">${'⭐'.repeat(c.videoStars)}</span>`:''}
+      </div>
+      <div style="border:1px solid #c5d0e8;border-radius:6px;overflow:hidden;max-height:300px;overflow-y:auto;">
+        ${c.videoAnswers.map((a,i)=>`<div style="display:flex;border-bottom:${i<c.videoAnswers.length-1?'1px solid #dde5f5':'none'};">
+          <div style="width:200px;min-width:140px;padding:5px 10px;background:#eef2fb;font-size:11.5px;font-weight:700;color:#1a3a6e;border-right:1px solid #c5d0e8;">${esc(a.l)}</div>
+          <div style="flex:1;padding:5px 10px;font-size:12.5px;color:#222;">${esc(a.v||'—')}</div>
+        </div>`).join('')}
+      </div>
+    </div>`;
+  }
+
+  if((c.inPersonAnswers||[]).length){
+    const hireLabel = {yes:' Recommend Hire',no:' Pass','':''}[c.inPersonHire||'']||'';
+    const hireColor = {yes:'#1a6b35',no:'#c0453a','':'#555'}[c.inPersonHire||'']||'#555';
+    const hireBg = {yes:'#d4edda',no:'#fce8e8','':'#eee'}[c.inPersonHire||'']||'#eee';
+    html += `<div style="margin-bottom:12px;">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;flex-wrap:wrap;">
+        <div style="font-size:13px;font-weight:700;color:#1a3a6e;">In-Person Interview — ${esc(c.inPersonDate||'—')} · ${esc(c.inPersonInterviewer||'—')}</div>
+        ${hireLabel?`<span style="font-size:12px;padding:2px 10px;border-radius:10px;background:${hireBg};color:${hireColor};font-weight:700;">${hireLabel}</span>`:''}
+        ${c.inPersonStars?`<span style="font-size:13px;">${'⭐'.repeat(c.inPersonStars)}</span>`:''}
+      </div>
+      <div style="border:1px solid #c5d0e8;border-radius:6px;overflow:hidden;max-height:300px;overflow-y:auto;">
+        ${c.inPersonAnswers.map((a,i)=>`<div style="display:flex;border-bottom:${i<c.inPersonAnswers.length-1?'1px solid #dde5f5':'none'};">
+          <div style="width:200px;min-width:140px;padding:5px 10px;background:#eef2fb;font-size:11.5px;font-weight:700;color:#1a3a6e;border-right:1px solid #c5d0e8;">${esc(a.l)}</div>
+          <div style="flex:1;padding:5px 10px;font-size:12.5px;color:#222;">${esc(a.v||'—')}</div>
+        </div>`).join('')}
+      </div>
+    </div>`;
+  }
+
+  html += `</div>`;
+  panel.innerHTML = html;
 }
 
 // ── Pros & Cons Tool ─────────────────────────────────────────────────────────
