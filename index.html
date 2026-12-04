@@ -20035,14 +20035,14 @@ function buildInterviewHTML(){
 
   const today = new Date().toLocaleDateString('en-CA');
 
-  const q1 = card(1, 'Tell me about your performance or entertainment experience.',
-    ta('iv-q1', 4, 'Shows, performances, public speaking, entertaining, etc.'));
+  const q1 = card(1, 'Do you have any experience working with animals? If yes, tell me about it.',
+    ta('iv-q1', 4, 'Handling, care, volunteering, ownership, etc.'));
 
-  const q2 = card(2, 'Do you have any experience working with animals? If yes, tell me about it.',
-    ta('iv-q2', 4, 'Handling, care, volunteering, ownership, etc.'));
+  const q2 = card(2, 'Do you have any experience in performing or entertainment? Tell me about it.',
+    ta('iv-q2', 4, 'Shows, performances, public speaking, entertaining, etc.'));
 
   const q3 = card(3, 'Are you bilingual?',
-    radioGroup('iv-q3', [{v:'yes',l:'Yes'},{v:'no',l:'No'}], "ivToggle('iv-q3-followup', this.value==='yes')") +
+    radioGroup('iv-q3', [{v:'yes',l:'Yes'},{v:'no',l:'No'}], "ivToggle('iv-q3-followup', this.value==='yes'); ivToggle('iv-q4-french', this.value==='yes')") +
     followup('iv-q3-followup',
       sub('Accent — 1 (very strong) to 5 (no noticeable accent)') +
       `<div class="iv-range-row"><span style="font-size:12px;color:var(--text-light);">1 — Strong</span><input type="range" min="1" max="5" value="3" id="iv-q3-accent" oninput="ivRangeUpdate('iv-q3-accent',this.value)"><span style="font-size:12px;color:var(--text-light);">5 — None</span><span class="iv-range-val" id="iv-q3-accent-val">3</span></div>` +
@@ -20054,6 +20054,14 @@ function buildInterviewHTML(){
   );
 
   const q4 = card(4, 'What are your salary / pay expectations?',
+    followup('iv-q4-french',
+      `<div style="background:#fff3cd;border-left:4px solid #e6a817;padding:10px 14px;border-radius:4px;margin-bottom:12px;font-size:13px;font-weight:600;color:#5a4000;">Ask the candidate to answer this question in French.</div>` +
+      sub('French Proficiency — Rate 1–5') +
+      `<div class="iv-range-row"><span style="font-size:12px;color:var(--text-light);">1</span><input type="range" min="1" max="5" value="3" id="iv-q4-french-rating" oninput="ivRangeUpdate('iv-q4-french-rating',this.value)"><span style="font-size:12px;color:var(--text-light);">5</span><span class="iv-range-val" id="iv-q4-french-rating-val">3</span></div>` +
+      `<div style="font-size:11.5px;color:var(--text-light);margin-top:4px;line-height:1.8;">1 = Bad &nbsp;·&nbsp; 2 = Broken English &nbsp;·&nbsp; 3 = French Immersion &nbsp;·&nbsp; 4 = Great with a hint of an English accent &nbsp;·&nbsp; 5 = Perfectly Bilingual</div>` +
+      sub('Notes on French proficiency') +
+      ta('iv-q4-french-notes', 2, 'Observations…')
+    ) +
     ta('iv-q4', 2, 'e.g. $18/hr, open to negotiation…'));
 
   const q5 = card(5, 'Are you looking for full-time, part-time, or are you open to both?',
@@ -20076,11 +20084,19 @@ function buildInterviewHTML(){
   const q10 = card(10, 'Do you have any fears or concerns around animals?',
     ta('iv-q10', 3, 'Specific animals, reactions, past incidents…'));
 
-  const q11 = card(11, 'How would you describe your work style?',
+  const qrec = card(11, 'Tell me about a time someone received recognition for something you contributed to.',
+    `<div style="font-size:12px;color:var(--text-light);margin-bottom:8px;font-style:italic;">We are looking for someone who is happy for others and not bitter about someone else\'s success.</div>` +
+    ta('iv-qrec', 4, 'Their response…'));
+
+  const qcrit = card(12, 'Tell me about a time a supervisor criticized your performance.',
+    `<div style="font-size:12px;color:var(--text-light);margin-bottom:8px;font-style:italic;">We are looking for them to explain what they learned and how they improved — not someone who blames the supervisor or dismisses the criticism.</div>` +
+    ta('iv-qcrit', 4, 'Their response…'));
+
+  const q11 = card(13, 'How would you describe your work style?',
     radioGroup('iv-q11', [{v:'team',l:'Team player'},{v:'solo',l:'Independent'},{v:'both',l:'Both'}]) +
     sub('Additional notes') + ta('iv-q11-notes', 2, ''));
 
-  const q12 = card(12, 'Are there any aspects of the role you would be unwilling to do?',
+  const q12 = card(14, 'Are there any aspects of the role you would be unwilling to do?',
     checkGroup('iv-q12', [
       {v:'animalcare',l:'Animal Care'},
       {v:'wildlife',l:'Wildlife Presentations'},
@@ -20089,36 +20105,36 @@ function buildInterviewHTML(){
     ]) +
     sub('Other') + ta('iv-q12-other', 2, 'Anything else?'));
 
-  const q13 = card(13, 'Are you comfortable with heavy lifting (40+ lbs)?',
+  const q13 = card(15, 'Are you comfortable with heavy lifting (40+ lbs)?',
     radioGroup('iv-q13', [{v:'yes',l:'Yes'},{v:'no',l:'No'},{v:'sometimes',l:'Situationally'}]));
 
-  const q14 = card(14, 'Have you worked with kids and/or adults?',
+  const q14 = card(16, 'Have you worked with kids and/or adults?',
     checkGroup('iv-q14', [{v:'kids',l:'Kids'},{v:'adults',l:'Adults'}]) +
     sub('Notes') + ta('iv-q14-notes', 2, ''));
 
-  const q15 = card(15, 'Are there any age groups you would rather not work with?',
+  const q15 = card(17, 'Are there any age groups you would rather not work with?',
     radioGroup('iv-q15', [{v:'no',l:'No — comfortable with all'},{v:'yes',l:'Yes'}], "ivToggle('iv-q15-followup', this.value==='yes')") +
     followup('iv-q15-followup', sub('Please explain') + ta('iv-q15-explain', 2, '')));
 
-  const q16 = card(16, 'Do you have experience working with individuals with special needs?',
+  const q16 = card(18, 'Do you have experience working with individuals with special needs?',
     radioGroup('iv-q16', [{v:'yes',l:'Yes'},{v:'no',l:'No'}], "ivToggle('iv-q16-followup', this.value==='yes')") +
     followup('iv-q16-followup', sub('Describe your experience') + ta('iv-q16-desc', 3, 'Type of needs, capacity, setting…')));
 
-  const q17 = card(17, "Do you have a valid driver's license?",
+  const q17 = card(19, "Do you have a valid driver's license?",
     radioGroup('iv-q17', [{v:'full',l:"Yes — Full G"},{v:'g2',l:'G2 / Learner'},{v:'no',l:'No'}]));
 
-  const q18 = card(18, 'Many of our clients require our team to have a Vulnerable Sector Check. Is there any reason you would not be capable of getting one?',
+  const q18 = card(20, 'Many of our clients require our team to have a Vulnerable Sector Check. Is there any reason you would not be capable of getting one?',
     radioGroup('iv-q18', [{v:'no',l:'No — no issues'},{v:'yes',l:'Yes — there is a reason'}], "ivToggle('iv-q18-followup', this.value==='yes')") +
     followup('iv-q18-followup', sub('Please explain') + ta('iv-q18-explain', 2, 'Context / details')));
 
-  const q19 = card(19, 'What is your general availability? Any dates you are unavailable?',
+  const q19 = card(21, 'What is your general availability? Any dates you are unavailable?',
     ta('iv-q19', 4, 'Days of the week, times, known conflicts, school schedule, vacation, etc.'));
 
-  const q20 = card(20, 'Are you available for an in-person meeting or observational interview?',
+  const q20 = card(22, 'Are you available for an in-person meeting or observational interview?',
     radioGroup('iv-q20', [{v:'yes',l:'Yes'},{v:'no',l:'No'},{v:'maybe',l:'Maybe'}], "ivToggle('iv-q20-followup', this.value==='yes'||this.value==='maybe')") +
     followup('iv-q20-followup', sub('When are you available?') + ta('iv-q20-when', 2, 'Preferred dates and times')));
 
-  const q21 = card(21, "Do you have any questions for us?",
+  const q21 = card(23, "Do you have any questions for us?",
     ta('iv-q21', 4, "Record the candidate's questions and any notes from your responses."));
 
   const assess = `<div class="iv-card">
@@ -20164,7 +20180,7 @@ function buildInterviewHTML(){
       <div class="iv-section-hdr">Background &amp; Experience</div>
       ${q1}${q2}${q3}${q4}${q5}${q6}${q7}${q8}${q9}${q10}
       <div class="iv-section-hdr">Role Suitability</div>
-      ${q11}${q12}${q13}${q14}${q15}${q16}${q17}${q18}${q19}${q20}
+      ${qrec}${qcrit}${q11}${q12}${q13}${q14}${q15}${q16}${q17}${q18}${q19}${q20}
       <div class="iv-section-hdr">Candidate Questions</div>
       ${q21}
       <div class="iv-card" style="background:#f0fff4;border-color:#2fa84f;margin-top:4px;">
@@ -20230,11 +20246,14 @@ function generateInterviewDoc(){
   const q12other = gv('iv-q12-other');
   const q12text = [q12checked, q12other].filter(s=>s&&s!=='—').join('; ')||'—';
 
+  const frenchRating = bilingualAns==='yes' ? (gv('iv-q4-french-rating')||'—')+'/5'+(gv('iv-q4-french-notes')?' — '+gv('iv-q4-french-notes'):'') : '—';
+
   const rows = [
     ['Arrival / Punctuality', arrivalLabel],
-    ['Performance Experience', gv('iv-q1')],
-    ['Animal Experience', gv('iv-q2')],
+    ['Animal Experience', gv('iv-q1')],
+    ['Performance Experience', gv('iv-q2')],
     ['Bilingual', bilingualText],
+    ['French Proficiency (if bilingual)', frenchRating],
     ['Salary / Pay Expectations', gv('iv-q4')],
     ['Availability Type', posTypeMap[radio('iv-q5')]||'—'],
     ['Currently in School?', radio('iv-q6')==='yes' ? 'Yes — '+(gv('iv-q6-school')||'(no details)') : 'No'],
@@ -20242,6 +20261,8 @@ function generateInterviewDoc(){
     ['Ideal Start Date', gv('iv-q8')],
     ['Knowledge of MTK', gv('iv-q9')],
     ['Animal Fears / Concerns', gv('iv-q10')],
+    ['Recognition / Contribution', gv('iv-qrec')],
+    ['Supervisor Criticism', gv('iv-qcrit')],
     ['Work Style', (workStyleMap[radio('iv-q11')]||'—') + (gv('iv-q11-notes') ? ' — '+gv('iv-q11-notes') : '')],
     ['Unwilling to Do', q12text],
     ['Heavy Lifting (40+ lbs)?', liftMap[radio('iv-q13')]||'—'],
@@ -20369,27 +20390,34 @@ function buildInPersonInterviewHTML(){
   const q2 = card(2,'Are you available to work the following dates?',
     `<div style="font-size:14px;font-weight:600;margin-bottom:6px;">Observational Interview – <em>Date TBD</em></div>`+
     sub('Other days they are NOT available')+ta('ip-q2-other',2,'List any unavailable dates…'));
-  const q3 = card(3,'How would you describe yourself as a learner? Are you comfortable asking questions for clarification?', ta('ip-q3',3,'Their response…'));
-  const q4 = card(4,'In a team setting, how do you typically contribute? Do you prefer to lead or take direction?',
+  const qbrand = card(3,'How would you feel about becoming a recognizable entertainer under the Meet the Keepers brand rather than your own personal brand?',
+    `<div style="font-size:12px;color:var(--text-light);margin-bottom:8px;font-style:italic;">We want someone who is excited to contribute to something bigger than themselves. We do not want someone who immediately focuses on how the opportunity could benefit their personal following.</div>`+
+    ta('ip-qbrand',3,'Their response…'));
+  const q3 = card(4,'How would you describe yourself as a learner? Are you comfortable asking questions for clarification?', ta('ip-q3',3,'Their response…'));
+  const q4 = card(5,'In a team setting, how do you typically contribute? Do you prefer to lead or take direction?',
     `<div style="background:#f8f4ff;border:1px solid #c5b8e8;border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:14px;line-height:1.6;color:#3a2060;"><strong>Scenario:</strong> If you are in a car in a storm and the car loses control, if you had to choose — which seat would you choose to be in?</div>`+
     sub('Their choice')+radioGroup('ip-q4-seat',[{v:'driver',l:'Driver Seat'},{v:'passenger',l:'Passenger Seat'},{v:'back',l:'Back Seat'}])+
     sub('Explain their answer / follow-up notes')+ta('ip-q4-notes',3,'Their explanation…'));
-  const q5 = card(5,'What are your strengths and weaknesses? <span style="font-size:13px;color:#c0392b;font-weight:700;">Do not move on to the next question until you get a proper, genuine weakness — not "I\'m too organized" or "I work too hard."</span>',
+  const q5 = card(6,'What are your strengths and weaknesses? <span style="font-size:13px;color:#c0392b;font-weight:700;">Do not move on to the next question until you get a proper, genuine weakness — not "I\'m too organized" or "I work too hard."</span>',
     `<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">`+
     `<div>${sub('Strengths')}${ta('ip-q5-strengths',4,'Their strengths…')}</div>`+
     `<div>${sub('Weakness (must be genuine)')}${ta('ip-q5-weakness',4,'Their actual weakness…')}</div>`+
     `</div>`);
-  const q6 = card(6,'What are your goals for this summer? Any specific skills or experience you\'re hoping to gain?', ta('ip-q6',2,'Their response…'));
-  const q7 = card(7,'We have an event in Toronto Friday–Sunday. Can you make it? <span style="font-size:12px;color:#888;">(After they answer, tell them there is no event — note their reaction)</span>',
+  const q6 = card(7,'What are your goals for this summer? Any specific skills or experience you\'re hoping to gain?', ta('ip-q6',2,'Their response…'));
+  const qfive = card(8,'Where do you see yourself in 5 years professionally?', ta('ip-qfive',3,'Their response…'));
+  const qstage = card(9,'If you were selected for our biggest stage show of the year but were then assigned to a birthday party instead, how would you handle that?',
+    `<div style="font-size:12px;color:var(--text-light);margin-bottom:8px;font-style:italic;">We want to see that they are okay — maybe even a little disappointed — but would still deliver an exceptional birthday party experience. We do not want someone who only wants to do big shows or expects to always be on the biggest stage.</div>`+
+    ta('ip-qstage',3,'Their response…'));
+  const q7 = card(10,'We have an event in Toronto Friday–Sunday. Can you make it? <span style="font-size:12px;color:#888;">(After they answer, tell them there is no event — note their reaction)</span>',
     radioGroup('ip-q7',[{v:'yes',l:'Yes'},{v:'maybe',l:'Maybe'},{v:'no',l:'No'}])+
     sub('Notes / Reaction')+ta('ip-q7-notes',2,'How did they react when told it was a test?'));
-  const q8 = card(8,'Animal Handling — take out snake and/or spider. Do they ask how to handle, or just jump in? <span style="font-size:12px;color:#888;">(If no critter, bring empty bin and see if they ask for clarification.)</span>',
+  const q8 = card(11,'Animal Handling — take out snake and/or spider. Do they ask how to handle, or just jump in? <span style="font-size:12px;color:#888;">(If no critter, bring empty bin and see if they ask for clarification.)</span>',
     sub('Notes on handling comfort and behaviour')+ta('ip-q8-notes',3,'Observations…'));
-  const q9 = card(9,'Introduction Test — teach them the intro, have them repeat it matching your energy.<br><div style="background:#f0fff4;border:1px solid #b2dfdb;border-radius:8px;padding:10px 14px;margin:8px 0;font-size:13.5px;font-style:italic;color:#1b5e20;">"Hi everyone, my name is YOUR NAME the Keeper. I hope everyone is having an excellent day and I am here to teach you about animals. Let\'s get started!"</div>',
+  const q9 = card(12,'Introduction Test — teach them the intro, have them repeat it matching your energy.<br><div style="background:#f0fff4;border:1px solid #b2dfdb;border-radius:8px;padding:10px 14px;margin:8px 0;font-size:13.5px;font-style:italic;color:#1b5e20;">"Hi everyone, my name is YOUR NAME the Keeper. I hope everyone is having an excellent day and I am here to teach you about animals. Let\'s get started!"</div>',
     ratingRow('Memory', 'ip-q9-memory')+ratingRow('Energy', 'ip-q9-energy')+
     sub('Notes')+ta('ip-q9-notes',2,'Additional observations…'));
   const costumeList = [{v:'bee',l:'Bee'},{v:'dino',l:'Dino'},{v:'gorilla',l:'Gorilla'},{v:'mario',l:'Mario'},{v:'rescuepup',l:'Rescue Pup'},{v:'spiderman',l:'Spider-Man'},{v:'spidergwen',l:'Spider-Gwen'},{v:'ironman',l:'Iron Man'}];
-  const q10 = card(10,'Would you be capable of wearing a mascot costume for 30 minutes per day, 3 times a day? (Put them in a costume — confirm fit and comfort. If no mascot available, show pictures.)',
+  const q10 = card(13,'Would you be capable of wearing a mascot costume for 30 minutes per day, 3 times a day? (Put them in a costume — confirm fit and comfort. If no mascot available, show pictures.)',
     `<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:4px;">`+
     `<div style="background:#fef9f0;border:1px solid #e6a817;border-radius:8px;padding:12px 14px;">`+
     `<div style="font-size:12px;font-weight:700;color:#a07010;text-transform:uppercase;letter-spacing:.4px;margin-bottom:8px;"> Candidate — Not Willing To Do</div>`+
@@ -20402,7 +20430,7 @@ function buildInPersonInterviewHTML(){
     checkGroup('ip-q10-nofit', costumeList)+
     `</div>`+
     `</div>`);
-  const q11 = card(11,'Can you provide 2 references from someone in a supervisory position?',
+  const q11 = card(14,'Can you provide 2 references from someone in a supervisory position?',
     `<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:8px;">
       <div>${sub('Reference 1 — Name')}<input type="text" id="ip-ref1-name" placeholder="Full name" style="width:100%;box-sizing:border-box;"></div>
       <div>${sub('Company / Position')}<input type="text" id="ip-ref1-co" placeholder="Company / Role" style="width:100%;box-sizing:border-box;"></div>
@@ -20413,8 +20441,11 @@ function buildInPersonInterviewHTML(){
       <div>${sub('Company / Position')}<input type="text" id="ip-ref2-co" placeholder="Company / Role" style="width:100%;box-sizing:border-box;"></div>
       <div>${sub('Phone Number')}<input type="text" id="ip-ref2-phone" placeholder="Phone" style="width:100%;box-sizing:border-box;"></div>
     </div>`);
-  const q12 = card(12,'Do you have any questions about the position or company?', ta('ip-q12',3,'Their questions…'));
-  const q13 = card(13,'One final question — why should Meet the Keepers hire you?', ta('ip-q13',3,'Their response…'));
+  const q12 = card(15,'Do you have any questions about the position or company?', ta('ip-q12',3,'Their questions…'));
+  const q13 = card(16,'Why should Meet the Keepers hire you?', ta('ip-q13',3,'Their response…'));
+  const qperf = card(17,'How would you feel if we hired someone who was a stronger performer than you?',
+    `<div style="font-size:12px;color:var(--text-light);margin-bottom:8px;font-style:italic;">We want them to see it as an opportunity to learn and improve. We do not want someone who becomes defensive or immediately tries to establish their superiority.</div>`+
+    ta('ip-qperf',3,'Their response…'));
 
   return `
     <div class="iv-header">
@@ -20444,7 +20475,7 @@ function buildInPersonInterviewHTML(){
         <div style="font-size:15px;line-height:1.8;color:#3a2800;">"Hello and welcome to the interview and congratulations on making it to the next steps. Now that we have some basic information, we are going to dive into some more detailed questions and tasks. Some of these are a little unorthodox but just do the best you can. Let's get started."</div>
       </div>
 
-      ${q1}${q2}${q3}${q4}${q5}${q6}${q7}${q8}${q9}${q10}${q11}${q12}${q13}
+      ${q1}${q2}${qbrand}${q3}${q4}${q5}${q6}${qfive}${qstage}${q7}${q8}${q9}${q10}${q11}${q12}${q13}${qperf}
 
       <!-- Outro script -->
       <div class="iv-card" style="background:#f0fff4;border-color:#2fa84f;margin-bottom:20px;">
@@ -20512,21 +20543,25 @@ function generateInPersonInterviewDoc(){
     ['Arrival / Punctuality', arrivalLabel],
     ['Q1 — View on Zoos', gv('ip-q1')],
     ['Q2 — Observational Interview Availability', 'Unavailable dates: '+(gv('ip-q2-other')||'None listed')],
-    ['Q3 — Learner Style', gv('ip-q3')],
-    ['Q4 — Seat Choice (storm scenario)', q4seat],
-    ['Q4 — Team / Leadership Notes', gv('ip-q4-notes')],
-    ['Q5 — Strengths', gv('ip-q5-strengths')],
-    ['Q5 — Weakness', gv('ip-q5-weakness')],
-    ['Q6 — Summer Goals', gv('ip-q6')],
-    ['Q7 — Toronto Event (test)', q7label+(gv('ip-q7-notes')?' — Reaction: '+gv('ip-q7-notes'):'')],
-    ['Q8 — Animal Handling', gv('ip-q8-notes')],
-    ['Q9 — Introduction Test (Memory)', q9memory],
-    ['Q9 — Introduction Test (Energy)', q9energy+(gv('ip-q9-notes')?' — '+gv('ip-q9-notes'):'')],
-    ['Q10 — Mascot Costume', q10text],
-    ['Q11 — Reference 1', [gv('ip-ref1-name'),gv('ip-ref1-co'),gv('ip-ref1-phone')].filter(Boolean).join(' | ')||'—'],
-    ['Q11 — Reference 2', [gv('ip-ref2-name'),gv('ip-ref2-co'),gv('ip-ref2-phone')].filter(Boolean).join(' | ')||'—'],
-    ['Q12 — Candidate Questions', gv('ip-q12')],
-    ['Q13 — Why Hire You?', gv('ip-q13')],
+    ['Q3 — MTK Brand vs Personal Brand', gv('ip-qbrand')],
+    ['Q4 — Learner Style', gv('ip-q3')],
+    ['Q5 — Seat Choice (storm scenario)', q4seat],
+    ['Q5 — Team / Leadership Notes', gv('ip-q4-notes')],
+    ['Q6 — Strengths', gv('ip-q5-strengths')],
+    ['Q6 — Weakness', gv('ip-q5-weakness')],
+    ['Q7 — Summer Goals', gv('ip-q6')],
+    ['Q8 — 5 Year Professional Goal', gv('ip-qfive')],
+    ['Q9 — Big Show vs Birthday Party', gv('ip-qstage')],
+    ['Q10 — Toronto Event (test)', q7label+(gv('ip-q7-notes')?' — Reaction: '+gv('ip-q7-notes'):'')],
+    ['Q11 — Animal Handling', gv('ip-q8-notes')],
+    ['Q12 — Introduction Test (Memory)', q9memory],
+    ['Q12 — Introduction Test (Energy)', q9energy+(gv('ip-q9-notes')?' — '+gv('ip-q9-notes'):'')],
+    ['Q13 — Mascot Costume', q10text],
+    ['Q14 — Reference 1', [gv('ip-ref1-name'),gv('ip-ref1-co'),gv('ip-ref1-phone')].filter(Boolean).join(' | ')||'—'],
+    ['Q14 — Reference 2', [gv('ip-ref2-name'),gv('ip-ref2-co'),gv('ip-ref2-phone')].filter(Boolean).join(' | ')||'—'],
+    ['Q15 — Candidate Questions', gv('ip-q12')],
+    ['Q16 — Why Hire You?', gv('ip-q13')],
+    ['Q17 — Stronger Performer Hired', gv('ip-qperf')],
   ];
 
   const tableRows = rows.map(([label, answer])=>`
