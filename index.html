@@ -13238,7 +13238,8 @@ function openEditProspectModal(id){
       <div><div style="font-size:11px;font-weight:700;color:#666;text-transform:uppercase;margin-bottom:4px;">Phone</div><input id="pm-phone" type="tel" value="${esc(p.phone||'')}" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #ddd;border-radius:7px;font-size:14px;"></div>
       <div><div style="font-size:11px;font-weight:700;color:#666;text-transform:uppercase;margin-bottom:4px;">Type</div><select id="pm-type" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #ddd;border-radius:7px;font-size:14px;"><option value="">— Select type —</option>${types.map(t=>`<option value="${t.toLowerCase().replace(/ /g,'_')}" ${p.type===t.toLowerCase().replace(/ /g,'_')?'selected':''}>${t}</option>`).join('')}</select></div>
       <div><div style="font-size:11px;font-weight:700;color:#666;text-transform:uppercase;margin-bottom:4px;">Language</div><select id="pm-lang" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #ddd;border-radius:7px;font-size:14px;"><option value="">—</option><option value="english" ${p.language==='english'?'selected':''}>English</option><option value="french" ${p.language==='french'?'selected':''}>French</option><option value="bilingual" ${p.language==='bilingual'?'selected':''}>Bilingual</option></select></div>
-      <div style="grid-column:1/-1;"><div style="font-size:11px;font-weight:700;color:#666;text-transform:uppercase;margin-bottom:4px;">Status</div><select id="pm-status" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #ddd;border-radius:7px;font-size:14px;">${statusOpts}</select></div>
+      <div><div style="font-size:11px;font-weight:700;color:#666;text-transform:uppercase;margin-bottom:4px;">Last Contact Date</div><input id="pm-lastcontact" type="date" value="${esc(p.lastContactDate||'')}" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #ddd;border-radius:7px;font-size:14px;"></div>
+      <div><div style="font-size:11px;font-weight:700;color:#666;text-transform:uppercase;margin-bottom:4px;">Status</div><select id="pm-status" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #ddd;border-radius:7px;font-size:14px;">${statusOpts}</select></div>
     </div>
     <div style="margin-bottom:12px;"><div style="font-size:11px;font-weight:700;color:#666;text-transform:uppercase;margin-bottom:4px;">Notes</div><textarea id="pm-notes" rows="3" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #ddd;border-radius:7px;font-size:14px;resize:vertical;">${esc(p.notes||'')}</textarea></div>
     <div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;">
@@ -13260,15 +13261,18 @@ function saveProspectFromModal(editId){
   const type = document.getElementById('pm-type')?.value||'';
   const language = document.getElementById('pm-lang')?.value||'';
   const notes = (document.getElementById('pm-notes')?.value||'').trim();
+  const lastContactDate = document.getElementById('pm-lastcontact')?.value||'';
   const status = document.getElementById('pm-status')?.value||'new';
   if(!name && !company){ alert('Please enter a name or organization.'); return; }
   if(!Array.isArray(DATA.prospects)) DATA.prospects=[];
   if(editId){
     const p = DATA.prospects.find(x=>x.id===editId); if(!p) return;
-    Object.assign(p,{name,company,email,phone,type,language,notes,status,statusUpdatedDate:todayStr()});
+    // Auto-advance to contacted if date added and was new
+    const newStatus = (lastContactDate && !p.lastContactDate && status==='new') ? 'contacted' : status;
+    Object.assign(p,{name,company,email,phone,type,language,notes,lastContactDate,status:newStatus,statusUpdatedDate:todayStr()});
   } else {
     const id = DATA.prospects.length ? Math.max(...DATA.prospects.map(x=>x.id||0))+1 : 1;
-    DATA.prospects.push({id,name,company,email,phone,type,language,notes,status:'new',addedDate:todayStr(),statusUpdatedDate:todayStr()});
+    DATA.prospects.push({id,name,company,email,phone,type,language,notes,lastContactDate,status:'new',addedDate:todayStr(),statusUpdatedDate:todayStr()});
   }
   saveData();
   document.getElementById('prospect-modal')?.remove();
@@ -13293,6 +13297,46 @@ function setProspectStatus(id, status){
   if(dot) dot.style.background=s.dot;
   row.dataset.status=status;
   if(status==='booked'||status==='do_not_contact') showTab('manager'); // re-render to remove/grey
+}
+function setProspectContactDate(id, date){
+  const p=(DATA.prospects||[]).find(x=>x.id===id); if(!p) return;
+  p.lastContactDate=date||'';
+  // Auto-advance status: if still 'new' and a date was set, mark as contacted
+  if(date && p.status==='new'){
+    p.status='contacted'; p.statusUpdatedDate=todayStr();
+    const row=document.getElementById('prow-'+id);
+    if(row){
+      const s=PROSPECT_STATUSES.contacted;
+      const dot=row.querySelector('.prospect-dot');
+      if(dot){ dot.style.background=s.dot; dot.title=s.label; }
+      const badge=row.querySelector('[data-status-badge]');
+      if(badge){ badge.style.background=s.bg; badge.style.color=s.text; badge.textContent=s.label; }
+      row.dataset.status='contacted';
+    }
+  }
+  saveData();
+}
+function bulkSetContactDate(){
+  const date=document.getElementById('bulk-contact-date')?.value||'';
+  if(!date){ alert('Please pick a date first.'); return; }
+  const rows=document.querySelectorAll('.prospect-row');
+  let count=0;
+  rows.forEach(row=>{
+    if(row.style.display==='none') return;
+    const id=parseInt((row.id||'').replace('prow-',''));
+    if(!id) return;
+    const p=(DATA.prospects||[]).find(x=>x.id===id); if(!p) return;
+    p.lastContactDate=date;
+    if(p.status==='new'){ p.status='contacted'; p.statusUpdatedDate=todayStr(); }
+    // Update date input in row
+    const dateInput=row.querySelector('input[type="date"]');
+    if(dateInput) dateInput.value=date;
+    count++;
+  });
+  saveData();
+  showTab('manager'); // re-render to update status dots/badges
+  const el=document.getElementById('bulk-contact-result');
+  if(el) el.textContent=`Updated ${count} prospect${count===1?'':'s'}`;
 }
 function filterProspectRows(){
   const query=(document.getElementById('prospect-search')?.value||'').trim().toLowerCase();
@@ -16527,7 +16571,10 @@ function renderClientsTab(){
       <td style="padding:10px 12px;"><span style="display:inline-block;font-size:11px;padding:2px 8px;border-radius:10px;background:${s.bg};color:${s.text};font-weight:700;">${s.label}</span></td>
       <td style="padding:10px 12px;color:var(--text-light);font-size:12px;">${typeLabels[p.type]||esc(p.type||'—')}</td>
       <td style="padding:10px 12px;color:var(--text-light);font-size:12px;">${p.language?p.language.charAt(0).toUpperCase()+p.language.slice(1):'—'}</td>
-      <td style="padding:10px 12px;max-width:200px;font-size:12px;color:var(--text-light);">${p.notes?`<span title="${esc(p.notes)}" style="cursor:help;">${esc(p.notes.length>40?p.notes.slice(0,40)+'…':p.notes)}</span>`:''}</td>
+      <td style="padding:10px 12px;white-space:nowrap;">
+        <input type="date" value="${esc(p.lastContactDate||'')}" onchange="setProspectContactDate(${p.id},this.value)" style="font-size:12px;padding:3px 7px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:${p.lastContactDate?'var(--text)':'var(--text-light)'};">
+      </td>
+      <td style="padding:10px 12px;max-width:180px;font-size:12px;color:var(--text-light);">${p.notes?`<span title="${esc(p.notes)}" style="cursor:help;">${esc(p.notes.length>35?p.notes.slice(0,35)+'…':p.notes)}</span>`:''}</td>
       <td style="padding:10px 12px;white-space:nowrap;">
         <button class="btn-ghost" style="font-size:12px;padding:3px 10px;" onclick="openEditProspectModal(${p.id})">Edit</button>
         <select onchange="setProspectStatus(${p.id},this.value);this.blur();" style="font-size:12px;padding:3px 8px;border:1px solid var(--border);border-radius:6px;background:var(--bg);margin-left:4px;">
@@ -16548,7 +16595,7 @@ function renderClientsTab(){
         <button class="btn" onclick="openAddProspectModal()" style="background:#1a5fa8;">+ Add Prospect</button>
       </div>
     </div>
-    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
       <input type="text" id="prospect-search" placeholder="Search name, company, email, phone…" oninput="filterProspectRows()" style="flex:1;min-width:180px;max-width:280px;padding:8px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:14px;">
       <select id="prospect-type-filter" onchange="filterProspectRows()" style="padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;background:var(--bg);">
         <option value="">All types</option>
@@ -16564,6 +16611,12 @@ function renderClientsTab(){
       <button onclick="document.getElementById('prospect-search').value='';document.getElementById('prospect-type-filter').value='';document.getElementById('prospect-lang-filter').value='';document.getElementById('prospect-status-filter').value='';filterProspectRows();" style="padding:7px 12px;border-radius:8px;border:1px solid #ccc;background:#fff;color:#666;font-size:13px;cursor:pointer;">Clear</button>
       <span id="prospect-count" style="color:var(--text-light);font-size:13px;">${viewProspects.length} prospects</span>
     </div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;padding:10px 14px;background:#f0f7ff;border-radius:8px;border:1px solid #c8dff8;">
+      <span style="font-size:13px;font-weight:600;color:#1a4a7a;">Set last contact date for all visible:</span>
+      <input type="date" id="bulk-contact-date" style="padding:6px 10px;border:1.5px solid #c8dff8;border-radius:7px;font-size:13px;">
+      <button onclick="bulkSetContactDate()" style="padding:7px 16px;border-radius:8px;border:none;background:#1a5fa8;color:#fff;font-size:13px;font-weight:600;cursor:pointer;">Apply to visible</button>
+      <span id="bulk-contact-result" style="font-size:12px;color:#1a7a3a;font-weight:600;"></span>
+    </div>
     <div style="margin-bottom:14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
       ${Object.entries(PROSPECT_STATUSES).filter(([k])=>k!=='booked').map(([k,v])=>`<span style="display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:3px 10px;border-radius:10px;background:${v.bg};color:${v.text};font-weight:600;"><span style="width:9px;height:9px;border-radius:50%;background:${v.dot};display:inline-block;"></span>${v.label}</span>`).join('')}
     </div>
@@ -16577,6 +16630,7 @@ function renderClientsTab(){
         <th style="padding:8px 12px;font-size:12px;color:var(--text-light);">Status</th>
         <th style="padding:8px 12px;font-size:12px;color:var(--text-light);">Type</th>
         <th style="padding:8px 12px;font-size:12px;color:var(--text-light);">Language</th>
+        <th style="padding:8px 12px;font-size:12px;color:var(--text-light);">Last Contact</th>
         <th style="padding:8px 12px;font-size:12px;color:var(--text-light);">Notes</th>
         <th style="padding:8px 12px;font-size:12px;color:var(--text-light);"></th>
       </tr></thead>
