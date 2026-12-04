@@ -13419,6 +13419,27 @@ function bulkSetContactDate(){
   const el=document.getElementById('bulk-contact-result');
   if(el) el.textContent=`Updated ${count} prospect${count===1?'':'s'}`;
 }
+function bulkSetContactStage(){
+  const stage=document.getElementById('bulk-stage-select')?.value||'';
+  if(!stage){ alert('Please choose a stage first.'); return; }
+  const rows=document.querySelectorAll('.prospect-row');
+  let count=0;
+  rows.forEach(row=>{
+    if(row.style.display==='none') return;
+    const id=parseInt((row.id||'').replace('prow-',''));
+    if(!id) return;
+    const p=(DATA.prospects||[]).find(x=>x.id===id); if(!p) return;
+    if(p.status!=='contacted') return; // only applies to contacted prospects
+    p.contactStage=stage;
+    count++;
+  });
+  if(!count){ alert('No contacted prospects are visible — stage only applies to contacted prospects.'); return; }
+  saveData();
+  showTab('manager');
+  setTimeout(()=>filterProspectRows(),0);
+  const el=document.getElementById('bulk-stage-result');
+  if(el){ el.textContent=`Updated ${count} prospect${count===1?'':'s'}`; setTimeout(()=>{if(el) el.textContent='';},3000); }
+}
 // ── School Outreach Reminders ──────────────────────────────────────────────
 // ── Outreach campaign definitions ─────────────────────────────────────────
 // Add new entries here to create additional reminders. Keys must be unique.
@@ -17111,11 +17132,22 @@ function renderClientsTab(){
       <button onclick="PROSPECT_SEARCH='';PROSPECT_TYPE_FILTER='';PROSPECT_LANG_FILTER='';PROSPECT_STATUS_FILTER='';document.getElementById('prospect-search').value='';document.getElementById('prospect-type-filter').value='';document.getElementById('prospect-lang-filter').value='';document.getElementById('prospect-status-filter').value='';filterProspectRows();" style="padding:7px 12px;border-radius:8px;border:1px solid #ccc;background:#fff;color:#666;font-size:13px;cursor:pointer;">Clear</button>
       <span id="prospect-count" style="color:var(--text-light);font-size:13px;">${viewProspects.length} prospects</span>
     </div>
-    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;padding:10px 14px;background:#f0f7ff;border-radius:8px;border:1px solid #c8dff8;">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;padding:10px 14px;background:#f0f7ff;border-radius:8px;border:1px solid #c8dff8;">
       <span style="font-size:13px;font-weight:600;color:#1a4a7a;">Set last contact date for all visible:</span>
       <input type="date" id="bulk-contact-date" style="padding:6px 10px;border:1.5px solid #c8dff8;border-radius:7px;font-size:13px;">
       <button onclick="bulkSetContactDate()" style="padding:7px 16px;border-radius:8px;border:none;background:#1a5fa8;color:#fff;font-size:13px;font-weight:600;cursor:pointer;">Apply to visible</button>
       <span id="bulk-contact-result" style="font-size:12px;color:#1a7a3a;font-weight:600;"></span>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;padding:10px 14px;background:#f0f7ff;border-radius:8px;border:1px solid #c8dff8;">
+      <span style="font-size:13px;font-weight:600;color:#1a4a7a;">Set contact stage for all visible:</span>
+      <select id="bulk-stage-select" style="padding:6px 10px;border:1.5px solid #c8dff8;border-radius:7px;font-size:13px;background:#fff;">
+        <option value="">— Choose stage —</option>
+        <option value="intro">Intro</option>
+        <option value="fu1">Follow Up 1</option>
+        <option value="fu2">Follow Up 2</option>
+      </select>
+      <button onclick="bulkSetContactStage()" style="padding:7px 16px;border-radius:8px;border:none;background:#1a5fa8;color:#fff;font-size:13px;font-weight:600;cursor:pointer;">Apply to visible</button>
+      <span id="bulk-stage-result" style="font-size:12px;color:#1a7a3a;font-weight:600;"></span>
     </div>
     <div style="margin-bottom:14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
       ${Object.entries(PROSPECT_STATUSES).filter(([k])=>k!=='booked').map(([k,v])=>`<span style="display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:3px 10px;border-radius:10px;background:${v.bg};color:${v.text};font-weight:600;"><span style="width:9px;height:9px;border-radius:50%;background:${v.dot};display:inline-block;"></span>${v.label}</span>`).join('')}
