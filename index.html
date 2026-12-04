@@ -1316,6 +1316,16 @@ function normalizeData(d){
     d.prospects.forEach(p=>{if(p.id<=431&&p.type==='school'&&p.language==='english'){p.status='contacted';p.lastContactDate='2026-11-30';p.statusUpdatedDate='2026-11-30';}});
     d._migEngSchoolsContacted=true;
   }
+  // One-time: mark daycares from first batch (id<=431) as contacted on 2026-11-30
+  if(!d._migDaycaresContacted){
+    d.prospects.forEach(p=>{if(p.id<=431&&p.type==='daycare'){p.status='contacted';p.lastContactDate='2026-11-30';p.statusUpdatedDate='2026-11-30';}});
+    d._migDaycaresContacted=true;
+  }
+  // One-time: mark retirement homes & special needs programs from first batch (id<=431) as contacted on 2026-11-30
+  if(!d._migRetirementSpecialContacted){
+    d.prospects.forEach(p=>{if(p.id<=431&&(p.type==='retirement_home'||p.type==='special_needs_program')){p.status='contacted';p.lastContactDate='2026-11-30';p.statusUpdatedDate='2026-11-30';}});
+    d._migRetirementSpecialContacted=true;
+  }
   // Migrate wrong types from initial seed (organization→special_needs_program, other→correct type)
   if(d.prospects.length>0 && typeof SEED_PROSPECTS!=='undefined'){
     const _seedMap={};SEED_PROSPECTS.forEach(sp=>{_seedMap[sp.company]=sp;});
