@@ -13052,6 +13052,8 @@ let MANAGER_U4W_SUBTAB = 'nonprofit';
 let ANALYTICS_TAB = 'shows';
 let CLIENTS_SUB_TAB = 'current'; // 'current' | 'prospects' | 'campaigns'
 let CAMPAIGN_TAB = 'school_english';
+let CAMPAIGN_AUDIENCE = 'prospects'; // 'prospects' | 'clients'
+let CAMPAIGN_EMAIL_TYPE = 'intro';   // 'intro' | 'fu1' | 'fu2'
 let CASHFLOW_ORG  = 'mtk'; // 'mtk' | 'u4w'
 let FINANCIALS_SUB_TAB = 'income';
 let FINANCIALS_YEAR = new Date().getFullYear().toString();
@@ -16605,6 +16607,26 @@ function renderManagerQuizBody(){
       <div class="sub" style="margin-top:8px;">Reset Quiz clears their pass status and removes any fail cooldown so they can retake immediately. Attempt history is preserved.</div>
     </div>`;
 }
+function copyOutreachSchoolEmails(lang, emailType, resultId){
+  const statusFilter = emailType==='intro' ? ['new'] : ['contacted'];
+  const emails=(DATA.prospects||[])
+    .filter(p=>p.type==='school'&&p.language===lang&&statusFilter.includes(p.status)&&p.email)
+    .map(p=>p.email).filter(Boolean);
+  const unique=[...new Set(emails)];
+  navigator.clipboard.writeText(unique.join(', ')).then(()=>{
+    const el=document.getElementById(resultId);
+    if(el){el.textContent=`Copied ${unique.length} email${unique.length===1?'':'s'}`;setTimeout(()=>{el.textContent='';},3000);}
+  });
+}
+function copySchoolClientEmails(resultId){
+  const emails=[...new Set((DATA.shows||[])
+    .filter(s=>(s.occasion||'').toLowerCase().includes('school')&&s.clientEmail)
+    .map(s=>s.clientEmail))];
+  navigator.clipboard.writeText(emails.join(', ')).then(()=>{
+    const el=document.getElementById(resultId);
+    if(el){el.textContent=`Copied ${emails.length} email${emails.length===1?'':'s'}`;setTimeout(()=>{el.textContent='';},3000);}
+  });
+}
 function saveCampaignTemplate(key){
   if(!DATA.emailCampaigns) DATA.emailCampaigns={};
   const subj=document.getElementById('camp-subj-'+key)?.value||'';
@@ -16772,34 +16794,158 @@ function renderClientsTab(){
 
   // ── Email Campaigns sub-tab ──
   if(CLIENTS_SUB_TAB === 'campaigns'){
-    const campaignTabs = [
-      {key:'school_english', label:'Schools (English)', type:'school', lang:'english',
-       subject:'Wildlife Education at Your School — Bring the Outdoors In!'},
-      {key:'school_french',  label:'Schools (French)',  type:'school', lang:'french',
-       subject:'L\'éducation sur la faune à votre école — Amenez la nature en classe!'},
-      {key:'daycare',        label:'Daycares',          type:'daycare', lang:'',
-       subject:'Fun, Educational Wildlife Visits for Your Daycare'},
-      {key:'retirement_home',label:'Retirement Homes',  type:'retirement_home', lang:'',
-       subject:'Wildlife Encounters for Seniors — Bring Nature to Your Residents'},
-      {key:'special_needs',  label:'Special Needs',     type:'special_needs_program', lang:'',
-       subject:'Sensory-Friendly Wildlife Experiences for Your Program'},
-      {key:'fairs_festivals',label:'Fairs & Festivals', type:'fairs/festivals', lang:'',
-       subject:'Wildlife Exhibits for Your Summer Fair or Festival'},
-      {key:'summer_camps',   label:'Summer Camps',      type:'summer_camp/youth_group', lang:'',
-       subject:'Wild Animals at Your Summer Camp — Book Now for the Season!'},
-    ];
-    const campTabsHtml = `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:20px;">
-      ${campaignTabs.map(t=>`<button onclick="CAMPAIGN_TAB='${t.key}';showTab('manager')"
-        style="padding:7px 14px;border-radius:20px;border:1.5px solid ${CAMPAIGN_TAB===t.key?'#1a5fa8':'var(--border)'};
-        background:${CAMPAIGN_TAB===t.key?'#1a5fa8':'var(--bg)'};color:${CAMPAIGN_TAB===t.key?'#fff':'var(--text)'};
-        font-size:13px;font-weight:${CAMPAIGN_TAB===t.key?'600':'400'};cursor:pointer;">${t.label}</button>`).join('')}
+    const isSchool = CAMPAIGN_TAB==='school_english'||CAMPAIGN_TAB==='school_french';
+    const isFrench = CAMPAIGN_TAB==='school_french';
+
+    // ── School campaign config ──
+    const SCHOOL_EMAILS = {
+      english: {
+        prospects: {
+          intro: { subject:'Wildlife Education at Your School — Bring the Outdoors In!',
+            timing:'Suggested: Mid-September (send anytime you have new school contacts)',
+            audience:'Sends to new prospects who have not yet been contacted.' },
+          fu1:  { subject:'Bring the Adventure Indoors — Educational Wildlife Without the Field Trip',
+            timing:'Suggested: Mid-January',
+            audience:'Sends to prospects already marked as Contacted.' },
+          fu2:  { subject:'Conservation & Earth Day at Your School — End the Year with Wildlife',
+            timing:'Suggested: Mid-April',
+            audience:'Sends to prospects already marked as Contacted.' },
+        },
+        clients: {
+          intro: { subject:'We\'d Love to Visit Again — Wildlife Education for the New School Year',
+            timing:'Suggested: Mid-September',
+            audience:'Sends to past school clients from your show history.' },
+          fu1:  { subject:'Happy New Year — Book Your Wildlife Visit for the Winter Term',
+            timing:'Suggested: Mid-January',
+            audience:'Sends to past school clients from your show history.' },
+          fu2:  { subject:'Celebrate Earth Month with Wildlife at Your School',
+            timing:'Suggested: Mid-April',
+            audience:'Sends to past school clients from your show history.' },
+        },
+      },
+      french: {
+        prospects: {
+          intro: { subject:'Découvrez Nos Présentations Animalières — Une Expérience Éducative Unique pour Vos Élèves',
+            timing:'Suggestion: Mi-septembre (envoyez dès que vous avez de nouveaux contacts)',
+            audience:'Envoyé aux nouvelles perspectives qui n\'ont pas encore été contactées.' },
+          fu1:  { subject:'Ramenez la Nature en Classe — Des Expériences Éducatives Sans les Tracas des Sorties',
+            timing:'Suggestion: Mi-janvier',
+            audience:'Envoyé aux perspectives déjà marquées comme Contactées.' },
+          fu2:  { subject:'Conservation et Fin d\'Année — Célébrez la Journée de la Terre avec la Faune',
+            timing:'Suggestion: Mi-avril',
+            audience:'Envoyé aux perspectives déjà marquées comme Contactées.' },
+        },
+        clients: {
+          intro: { subject:'Nous Aimerions Vous Rendre Visite — Éducation sur la Faune pour la Nouvelle Année Scolaire',
+            timing:'Suggestion: Mi-septembre',
+            audience:'Envoyé aux anciens clients scolaires de votre historique de spectacles.' },
+          fu1:  { subject:'Bonne Année — Réservez Votre Visite Animalière pour le Trimestre d\'Hiver',
+            timing:'Suggestion: Mi-janvier',
+            audience:'Envoyé aux anciens clients scolaires de votre historique de spectacles.' },
+          fu2:  { subject:'Célébrez le Mois de la Terre avec la Faune dans Votre École',
+            timing:'Suggestion: Mi-avril',
+            audience:'Envoyé aux anciens clients scolaires de votre historique de spectacles.' },
+        },
+      },
+    };
+
+    function _campPill(label, active, onclick){
+      return `<button onclick="${onclick}" style="padding:6px 14px;border-radius:20px;border:1.5px solid ${active?'#1a5fa8':'var(--border)'};background:${active?'#1a5fa8':'var(--bg)'};color:${active?'#fff':'var(--text)'};font-size:13px;font-weight:${active?'600':'400'};cursor:pointer;white-space:nowrap;">${label}</button>`;
+    }
+
+    // Category pills
+    const categoryPills = `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px;padding-bottom:16px;border-bottom:1px solid var(--border);">
+      ${_campPill('Schools (English)', CAMPAIGN_TAB==='school_english', "CAMPAIGN_TAB='school_english';showTab('manager')")}
+      ${_campPill('Schools (French)', CAMPAIGN_TAB==='school_french', "CAMPAIGN_TAB='school_french';showTab('manager')")}
+      ${_campPill('Daycares', CAMPAIGN_TAB==='daycare', "CAMPAIGN_TAB='daycare';showTab('manager')")}
+      ${_campPill('Retirement Homes', CAMPAIGN_TAB==='retirement_home', "CAMPAIGN_TAB='retirement_home';showTab('manager')")}
+      ${_campPill('Special Needs', CAMPAIGN_TAB==='special_needs', "CAMPAIGN_TAB='special_needs';showTab('manager')")}
+      ${_campPill('Fairs &amp; Festivals', CAMPAIGN_TAB==='fairs_festivals', "CAMPAIGN_TAB='fairs_festivals';showTab('manager')")}
+      ${_campPill('Summer Camps', CAMPAIGN_TAB==='summer_camps', "CAMPAIGN_TAB='summer_camps';showTab('manager')")}
     </div>`;
-    const active = campaignTabs.find(t=>t.key===CAMPAIGN_TAB)||campaignTabs[0];
+
+    if(isSchool){
+      const lang = isFrench?'french':'english';
+      const emailConfig = SCHOOL_EMAILS[lang][CAMPAIGN_AUDIENCE][CAMPAIGN_EMAIL_TYPE];
+      const dataKey = `school_${lang}_${CAMPAIGN_AUDIENCE}_${CAMPAIGN_EMAIL_TYPE}`;
+      const saved = (DATA.emailCampaigns||{})[dataKey]||{};
+      const subject = saved.subject||emailConfig.subject;
+      const body = saved.body||'';
+
+      // Count for copy button
+      let copyCount = 0;
+      if(CAMPAIGN_AUDIENCE==='prospects'){
+        const statusFilter = CAMPAIGN_EMAIL_TYPE==='intro' ? ['new'] : ['contacted'];
+        copyCount=(DATA.prospects||[]).filter(p=>p.type==='school'&&p.language===lang&&statusFilter.includes(p.status)&&p.email).length;
+      } else {
+        const schoolClients=new Set((DATA.shows||[]).filter(s=>(s.occasion||'').toLowerCase().includes('school')&&s.clientEmail).map(s=>s.clientEmail));
+        copyCount=schoolClients.size;
+      }
+
+      const audiencePills = `<div style="display:flex;gap:6px;margin-bottom:14px;">
+        ${_campPill('Prospects', CAMPAIGN_AUDIENCE==='prospects', "CAMPAIGN_AUDIENCE='prospects';showTab('manager')")}
+        ${_campPill('Recurring Clients', CAMPAIGN_AUDIENCE==='clients', "CAMPAIGN_AUDIENCE='clients';showTab('manager')")}
+      </div>`;
+
+      const typePills = `<div style="display:flex;gap:6px;margin-bottom:18px;">
+        ${_campPill('Introduction', CAMPAIGN_EMAIL_TYPE==='intro', "CAMPAIGN_EMAIL_TYPE='intro';showTab('manager')")}
+        ${_campPill('Follow Up 1', CAMPAIGN_EMAIL_TYPE==='fu1', "CAMPAIGN_EMAIL_TYPE='fu1';showTab('manager')")}
+        ${_campPill('Follow Up 2', CAMPAIGN_EMAIL_TYPE==='fu2', "CAMPAIGN_EMAIL_TYPE='fu2';showTab('manager')")}
+      </div>`;
+
+      const copyAction = CAMPAIGN_AUDIENCE==='prospects'
+        ? `copyOutreachSchoolEmails('${lang}','${CAMPAIGN_EMAIL_TYPE}','camp-copied-${dataKey}')`
+        : `copySchoolClientEmails('camp-copied-${dataKey}')`;
+
+      const editorHtml = `
+        <div style="background:#f8fafc;border:1px solid #dde8f4;border-radius:10px;padding:14px 16px;margin-bottom:16px;">
+          <div style="font-size:12px;font-weight:600;color:#1a5fa8;margin-bottom:2px;">${emailConfig.timing}</div>
+          <div style="font-size:12px;color:var(--text-light);">${emailConfig.audience}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px;flex-wrap:wrap;">
+          <div style="font-size:13px;color:var(--text-light);"><strong style="color:var(--text);">${copyCount}</strong> email${copyCount===1?'':'s'} to send</div>
+          <button onclick="${copyAction}" style="padding:6px 14px;border-radius:7px;border:1px solid #c8a800;background:#fffae8;color:#6a5000;font-size:13px;font-weight:600;cursor:pointer;">Copy Emails</button>
+          <span id="camp-copied-${dataKey}" style="font-size:12px;color:#1a7a3a;font-weight:600;"></span>
+        </div>
+        <div style="margin-bottom:10px;">
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text-light);margin-bottom:5px;">Subject Line</div>
+          <input id="camp-subj-${dataKey}" type="text" value="${esc(subject)}" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px;background:var(--bg);color:var(--text);">
+        </div>
+        <div style="margin-bottom:14px;">
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text-light);margin-bottom:5px;">Email Body</div>
+          <textarea id="camp-body-${dataKey}" rows="14" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px;background:var(--bg);color:var(--text);resize:vertical;font-family:inherit;line-height:1.5;">${esc(body)}</textarea>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <button onclick="saveCampaignTemplate('${dataKey}')" style="padding:8px 20px;border-radius:8px;border:none;background:#1a5fa8;color:#fff;font-size:13px;font-weight:600;cursor:pointer;">Save Template</button>
+          <span id="camp-saved-${dataKey}" style="font-size:12px;color:#1a7a3a;font-weight:600;"></span>
+        </div>`;
+
+      return `${subTabsHtml}<div class="card">
+        <h2 style="margin-bottom:4px;">Email Campaigns</h2>
+        <div style="font-size:13px;color:var(--text-light);margin-bottom:18px;">Compose and save email templates. Timing suggestions are a guide — send introductions any time you add new contacts.</div>
+        ${categoryPills}
+        <h3 style="margin:0 0 14px;font-size:16px;">Schools — ${isFrench?'French':'English'}</h3>
+        ${audiencePills}
+        ${typePills}
+        <div style="max-width:760px;">${editorHtml}</div>
+      </div>`;
+    }
+
+    // ── Other categories (simple single editor) ──
+    const simpleCats = {
+      daycare:        {type:'daycare',                 lang:'', label:'Daycares',         subject:'Fun, Educational Wildlife Visits for Your Daycare'},
+      retirement_home:{type:'retirement_home',         lang:'', label:'Retirement Homes', subject:'Wildlife Encounters for Seniors — Bring Nature to Your Residents'},
+      special_needs:  {type:'special_needs_program',   lang:'', label:'Special Needs',    subject:'Sensory-Friendly Wildlife Experiences for Your Program'},
+      fairs_festivals:{type:'fairs/festivals',         lang:'', label:'Fairs &amp; Festivals', subject:'Wildlife Exhibits for Your Summer Fair or Festival'},
+      summer_camps:   {type:'summer_camp/youth_group', lang:'', label:'Summer Camps',     subject:'Wild Animals at Your Summer Camp — Book Now for the Season!'},
+    };
+    const sc = simpleCats[CAMPAIGN_TAB]||simpleCats.daycare;
     return `${subTabsHtml}<div class="card">
       <h2 style="margin-bottom:4px;">Email Campaigns</h2>
-      <div style="font-size:13px;color:var(--text-light);margin-bottom:16px;">Write and save email templates for each prospect category.</div>
-      ${campTabsHtml}
-      ${renderCampaignEditor(active.key, active.type, active.lang, active.subject)}
+      <div style="font-size:13px;color:var(--text-light);margin-bottom:18px;">Compose and save email templates for each prospect category.</div>
+      ${categoryPills}
+      <h3 style="margin:0 0 16px;font-size:16px;">${sc.label}</h3>
+      <div style="max-width:760px;">${renderCampaignEditor(CAMPAIGN_TAB, sc.type, sc.lang, sc.subject)}</div>
     </div>`;
   }
 
