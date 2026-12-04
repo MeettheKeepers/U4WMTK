@@ -10857,9 +10857,10 @@ function renderPersonalMonthView(allEvts, colorMap, today){
     const evts = _personalEventsOnDate(ds, allEvts);
     const pills = evts.slice(0,3).map(ev=>_personalCellPill(ev,colorMap)).join('');
     const more = evts.length>3?`<div style="font-size:10px;color:#888;">+${evts.length-3} more</div>`:'';
+    const outreachP = outreachPillsForDate(ds);
     cells+=`<div onclick="PERSONAL_VIEW='day';PERSONAL_NAV_DATE='${ds}';showTab('personal')" style="cursor:pointer;min-height:80px;padding:4px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);overflow:hidden;">
       <div style="width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:${isToday?700:400};background:${isToday?'#e67e22':'transparent'};color:${isToday?'#fff':'inherit'};margin-bottom:3px;">${day}</div>
-      ${pills}${more}
+      ${pills}${more}${outreachP}
     </div>`;
   }
   const filled = (firstDow+daysInMonth)%7;
@@ -10893,6 +10894,7 @@ function renderPersonalDayView(allEvts, colorMap, today){
   const title = `${DAYS[d.getDay()]} ${MONTH_NAMES[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
   const prev = addDays(ds,-1), next = addDays(ds,1);
 
+  const outreachDayHtml = outreachDayRowsForDate(ds) ? `<div style="margin-bottom:8px;">${outreachDayRowsForDate(ds)}</div>` : '';
   const noTimeHtml = noTime.length?`<div style="margin-bottom:8px;">${noTime.map(ev=>{
     const colorKey=(ev.assignedTo&&ev.eventType!=='deadline')?ev.assignedTo:ev.ownerName;
     const col=colorMap[colorKey]||{bg:'#555',text:'#fff'};
@@ -10947,7 +10949,7 @@ function renderPersonalDayView(allEvts, colorMap, today){
   }).join('');
 
   return { title, prev, next, grid: `
-    ${noTimeHtml}
+    ${outreachDayHtml}${noTimeHtml}
     <div style="border:1px solid var(--border);border-radius:8px;overflow:hidden;overflow-y:auto;max-height:70vh;">
       <div style="display:flex;min-height:${TOTAL_H}px;">
         <div style="width:64px;flex-shrink:0;position:relative;height:${TOTAL_H}px;background:#fafafa;border-right:1px solid var(--border);">${timeColHtml}</div>
