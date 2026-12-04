@@ -13067,6 +13067,7 @@ let PROSPECT_TYPE_FILTER = '';
 let PROSPECT_LANG_FILTER = '';
 let PROSPECT_STATUS_FILTER = '';
 let PROSPECT_BATCH_OFFSET = 0;
+let PROSPECT_LAST_BATCH_IDS = [];
 let CASHFLOW_ORG  = 'mtk'; // 'mtk' | 'u4w'
 let FINANCIALS_SUB_TAB = 'income';
 let FINANCIALS_YEAR = new Date().getFullYear().toString();
@@ -13547,17 +13548,23 @@ function filterProspectRows(){
   const el=document.getElementById('prospect-count');
   if(el){ const total=rows.length; el.textContent=(query||typeFilter||langFilter||statusFilter)?`${visible} of ${total}`:`${total} prospects`; }
 }
-function _getVisibleProspectEmails(){
+function _getVisibleProspectRows(){
   const rows=document.querySelectorAll('.prospect-row');
-  const emails=[]; const seen=new Set();
+  const result=[];
   rows.forEach(row=>{
     if(row.style.display==='none') return;
     if((row.dataset.status||'')==='do_not_contact') return;
     const emailEl=row.querySelector('[data-email]');
     const email=emailEl?emailEl.dataset.email:'';
-    if(email&&!seen.has(email)){seen.add(email);emails.push(email);}
+    const id=parseInt((row.id||'').replace('prow-',''))||null;
+    result.push({email,id,row});
   });
-  return emails;
+  // dedupe by email
+  const seen=new Set();
+  return result.filter(r=>{if(!r.email||seen.has(r.email)) return false; seen.add(r.email); return true;});
+}
+function _getVisibleProspectEmails(){
+  return _getVisibleProspectRows().map(r=>r.email).filter(Boolean);
 }
 function copyProspectEmails(){
   const emails=_getVisibleProspectEmails();
@@ -13569,27 +13576,62 @@ function copyProspectEmails(){
   }).catch(()=>{prompt(`Copy ${emails.length} emails:`,text);});
 }
 function copyProspectEmailsBatch(size){
-  const emails=_getVisibleProspectEmails();
+  const allRows=_getVisibleProspectRows();
+  const emails=allRows.map(r=>r.email).filter(Boolean);
   if(!emails.length){alert('No emails available in the current filtered view.');return;}
   if(PROSPECT_BATCH_OFFSET>=emails.length){ PROSPECT_BATCH_OFFSET=0; }
-  const batch=emails.slice(PROSPECT_BATCH_OFFSET, PROSPECT_BATCH_OFFSET+size);
-  const start=PROSPECT_BATCH_OFFSET+1, end=PROSPECT_BATCH_OFFSET+batch.length;
-  PROSPECT_BATCH_OFFSET+=batch.length;
-  const text=batch.join(', ');
+  const batchRows=allRows.slice(PROSPECT_BATCH_OFFSET, PROSPECT_BATCH_OFFSET+size);
+  const batchEmails=batchRows.map(r=>r.email);
+  PROSPECT_LAST_BATCH_IDS=batchRows.map(r=>r.id).filter(Boolean);
+  const start=PROSPECT_BATCH_OFFSET+1-batchEmails.length+batchEmails.length, actualStart=PROSPECT_BATCH_OFFSET+1;
+  PROSPECT_BATCH_OFFSET+=batchEmails.length;
+  const end=PROSPECT_BATCH_OFFSET;
+  const text=batchEmails.join(', ');
   navigator.clipboard.writeText(text).then(()=>{
-    _updateBatchCopyUI(emails.length);
+    _updateBatchCopyUI(emails.length, actualStart, end);
     const btn=event&&event.target;
-    if(btn){const orig=btn.textContent;btn.textContent=`Copied ${start}–${end}!`;setTimeout(()=>{btn.textContent=orig;},2500);}
-  }).catch(()=>{prompt(`Copy ${batch.length} emails (${start}–${end}):`,text); _updateBatchCopyUI(emails.length);});
+    if(btn){const orig=btn.textContent;btn.textContent=`Copied ${actualStart}–${end}!`;setTimeout(()=>{btn.textContent=orig;},2500);}
+  }).catch(()=>{prompt(`Copy ${batchEmails.length} emails (${actualStart}–${end}):`,text); _updateBatchCopyUI(emails.length, actualStart, end);});
 }
 function resetProspectBatch(){
   PROSPECT_BATCH_OFFSET=0;
+  PROSPECT_LAST_BATCH_IDS=[];
   const el=document.getElementById('prospect-batch-pos');
   if(el) el.textContent='';
+  const ab=document.getElementById('prospect-advance-batch');
+  if(ab) ab.style.display='none';
 }
-function _updateBatchCopyUI(total){
+function advanceLastBatchStage(){
+  if(!PROSPECT_LAST_BATCH_IDS.length){alert('No batch copied yet — copy a batch first.');return;}
+  const stageOrder=['intro','fu1','fu2'];
+  let changed=0;
+  PROSPECT_LAST_BATCH_IDS.forEach(id=>{
+    const p=(DATA.prospects||[]).find(x=>x.id===id); if(!p) return;
+    const cur=p.contactStage||'intro';
+    const idx=stageOrder.indexOf(cur);
+    if(idx<stageOrder.length-1){ p.contactStage=stageOrder[idx+1]; changed++; }
+  });
+  if(!changed){alert('All prospects in the last batch are already at Follow Up 2.');return;}
+  saveData();
+  showTab('manager');
+  setTimeout(()=>filterProspectRows(),0);
+  PROSPECT_LAST_BATCH_IDS=[];
+  const ab=document.getElementById('prospect-advance-batch');
+  if(ab) ab.style.display='none';
+}
+function _updateBatchCopyUI(total, start, end){
   const el=document.getElementById('prospect-batch-pos');
   if(el) el.textContent=PROSPECT_BATCH_OFFSET>=total?`All ${total} copied — click Reset to start over`:`Next batch starts at ${PROSPECT_BATCH_OFFSET+1} of ${total}`;
+  // Show advance button
+  const ab=document.getElementById('prospect-advance-batch');
+  if(ab){
+    // determine next stage label from first batch prospect
+    const firstP=PROSPECT_LAST_BATCH_IDS.length?(DATA.prospects||[]).find(x=>x.id===PROSPECT_LAST_BATCH_IDS[0]):null;
+    const cur=firstP?.contactStage||'intro';
+    const nextLabel=cur==='intro'?'Follow Up 1':cur==='fu1'?'Follow Up 2':null;
+    if(nextLabel){ ab.textContent=`Advance last ${PROSPECT_LAST_BATCH_IDS.length} to ${nextLabel}`; ab.style.display=''; }
+    else { ab.style.display='none'; }
+  }
 }
 function checkProspectsOnShowSave(show){
   if(!Array.isArray(DATA.prospects)||!DATA.prospects.length) return;
@@ -17040,6 +17082,7 @@ function renderClientsTab(){
         <button class="btn" onclick="copyProspectEmailsBatch(25)" style="font-size:13px;">Copy 25</button>
         <button class="btn" onclick="copyProspectEmailsBatch(50)" style="font-size:13px;">Copy 50</button>
         <button onclick="resetProspectBatch()" style="padding:7px 10px;border-radius:8px;border:1px solid #ccc;background:#fff;color:#666;font-size:13px;cursor:pointer;">Reset batch</button>
+        <button id="prospect-advance-batch" onclick="advanceLastBatchStage()" style="display:none;padding:7px 12px;border-radius:8px;border:none;background:#1a7a3a;color:#fff;font-size:13px;font-weight:600;cursor:pointer;"></button>
         <span id="prospect-batch-pos" style="font-size:12px;color:#888;"></span>
         <button class="btn" onclick="openAddProspectModal()" style="background:#1a5fa8;color:#fff;font-weight:600;">+ Add Prospect</button>
       </div>
