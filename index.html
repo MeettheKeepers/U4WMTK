@@ -2456,6 +2456,11 @@ function showTab(id){
     if(el) scrollSave[elId] = { left: el.scrollLeft, top: el.scrollTop };
   });
   document.getElementById('main-content').innerHTML = (renderFn ? renderFn() : '') + renderTimeOffModal() + (PERSONAL_SHARE_OPEN?renderShareTodayModal():'');
+  // Re-apply persistent filters after re-render
+  if(id === 'manager' && MANAGER_TAB === 'clients'){
+    if(CLIENTS_SUB_TAB === 'current') setTimeout(()=>filterClientRows(CLIENT_SEARCH), 0);
+    else if(CLIENTS_SUB_TAB === 'prospects') setTimeout(()=>filterProspectRows(), 0);
+  }
   // Restore scroll positions after re-render — deferred so the browser has laid out the new content first
   if(Object.keys(scrollSave).length){
     requestAnimationFrame(()=>{
@@ -3093,9 +3098,10 @@ function renderAdmin(){
     ...(hiringEnabled ? [{id:'hiring', label:'Hiring'}] : []),
     ...(isMgr ? [{id:'mileage', label:'Mileage'}] : []),
     {id:'fairs', label:'Fairs & Festival Packages'},
+    ...(isMgr ? [{id:'campaigns', label:'Email Campaigns'}] : []),
     ...customTabs.map(ct=>({id:'custom_'+ct.id, label:ct.title}))
   ];
-  // Mileage is manager-only; fairs is visible to all; other tabs check access list
+  // Mileage is manager-only; campaigns visible to managers + staff with granted access; fairs visible to all; others check access list
   const visibleSubTabs = allSubTabs.filter(t => t.id==='mileage' ? isMgr : t.id==='fairs' ? true : hasAdminTabAccess(t.id));
   if(!visibleSubTabs.length) return '<div class="card"><div class="empty">No admin sections available.</div></div>';
   // Reset active tab if it's no longer visible
@@ -3123,6 +3129,8 @@ function renderAdmin(){
     </div>`;
   } else if(ADMIN_TAB === 'mileage'){
     body = renderMileageAdmin();
+  } else if(ADMIN_TAB === 'campaigns'){
+    body = renderEmailCampaigns();
   } else if(ADMIN_TAB === 'fairs'){
     body = renderFairsPackages();
   } else if(ADMIN_TAB === 'hiring'){
@@ -13059,7 +13067,7 @@ let MANAGER_TAB = 'overview';
 let MANAGER_WELCOME_SUBTAB = 'content';
 let MANAGER_U4W_SUBTAB = 'nonprofit';
 let ANALYTICS_TAB = 'shows';
-let CLIENTS_SUB_TAB = 'current'; // 'current' | 'prospects' | 'campaigns'
+let CLIENTS_SUB_TAB = 'current'; // 'current' | 'prospects'
 let CAMPAIGN_TAB = 'school';
 let CAMPAIGN_LANG = 'english'; // 'english' | 'french' — only used when CAMPAIGN_TAB==='school'
 let CAMPAIGN_AUDIENCE = 'prospects'; // 'prospects' | 'clients'
@@ -16907,11 +16915,287 @@ function renderCampaignEditor(key, prospectType, language, defaultSubject){
     </div>`;
 }
 
+function renderEmailCampaigns(){
+  const isSchool = CAMPAIGN_TAB==='school';
+  const isFrench = CAMPAIGN_LANG==='french';
+
+  const SCHOOL_EMAILS = {
+    english: {
+      prospects: {
+        intro: { subject:'Wildlife Education at Your School — Bring the Outdoors In!',
+          timing:'Suggested: Mid-September (send anytime you have new school contacts)',
+          audience:'Sends to new prospects who have not yet been contacted.' },
+        fu1:  { subject:'Bring the Adventure Indoors — Educational Wildlife Without the Field Trip',
+          timing:'Suggested: Mid-January',
+          audience:'Sends to prospects already marked as Contacted.' },
+        fu2:  { subject:'Conservation & Earth Day at Your School — End the Year with Wildlife',
+          timing:'Suggested: Mid-April',
+          audience:'Sends to prospects already marked as Contacted.' },
+      },
+      clients: {
+        intro: { subject:'We\'d Love to Visit Again — Wildlife Education for the New School Year',
+          timing:'Suggested: Mid-September',
+          audience:'Sends to past school clients from your show history.' },
+        fu1:  { subject:'Happy New Year — Book Your Wildlife Visit for the Winter Term',
+          timing:'Suggested: Mid-January',
+          audience:'Sends to past school clients from your show history.' },
+        fu2:  { subject:'Celebrate Earth Month with Wildlife at Your School',
+          timing:'Suggested: Mid-April',
+          audience:'Sends to past school clients from your show history.' },
+      },
+    },
+    french: {
+      prospects: {
+        intro: { subject:'Découvrez Nos Présentations Animalières — Une Expérience Éducative Unique pour Vos Élèves',
+          timing:'Suggestion: Mi-septembre (envoyez dès que vous avez de nouveaux contacts)',
+          audience:'Envoyé aux nouvelles perspectives qui n\'ont pas encore été contactées.' },
+        fu1:  { subject:'Ramenez la Nature en Classe — Des Expériences Éducatives Sans les Tracas des Sorties',
+          timing:'Suggestion: Mi-janvier',
+          audience:'Envoyé aux perspectives déjà marquées comme Contactées.' },
+        fu2:  { subject:'Conservation et Fin d\'Année — Célébrez la Journée de la Terre avec la Faune',
+          timing:'Suggestion: Mi-avril',
+          audience:'Envoyé aux perspectives déjà marquées comme Contactées.' },
+      },
+      clients: {
+        intro: { subject:'Nous Aimerions Vous Rendre Visite — Éducation sur la Faune pour la Nouvelle Année Scolaire',
+          timing:'Suggestion: Mi-septembre',
+          audience:'Envoyé aux anciens clients scolaires de votre historique de spectacles.' },
+        fu1:  { subject:'Bonne Année — Réservez Votre Visite Animalière pour le Trimestre d\'Hiver',
+          timing:'Suggestion: Mi-janvier',
+          audience:'Envoyé aux anciens clients scolaires de votre historique de spectacles.' },
+        fu2:  { subject:'Célébrez le Mois de la Terre avec la Faune dans Votre École',
+          timing:'Suggestion: Mi-avril',
+          audience:'Envoyé aux anciens clients scolaires de votre historique de spectacles.' },
+      },
+    },
+  };
+
+  function _campPill(label, active, onclick){
+    return `<button onclick="${onclick}" style="padding:6px 14px;border-radius:20px;border:1.5px solid ${active?'#1a5fa8':'var(--border)'};background:${active?'#1a5fa8':'var(--bg)'};color:${active?'#fff':'var(--text)'};font-size:13px;font-weight:${active?'600':'400'};cursor:pointer;white-space:nowrap;">${label}</button>`;
+  }
+
+  const categoryPills = `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px;padding-bottom:16px;border-bottom:1px solid var(--border);">
+    ${_campPill('Schools', CAMPAIGN_TAB==='school', "CAMPAIGN_TAB='school';showTab('admin')")}
+    ${_campPill('Daycares', CAMPAIGN_TAB==='daycare', "CAMPAIGN_TAB='daycare';showTab('admin')")}
+    ${_campPill('Retirement Homes', CAMPAIGN_TAB==='retirement_home', "CAMPAIGN_TAB='retirement_home';showTab('admin')")}
+    ${_campPill('Special Needs', CAMPAIGN_TAB==='special_needs', "CAMPAIGN_TAB='special_needs';showTab('admin')")}
+    ${_campPill('Fairs &amp; Festivals', CAMPAIGN_TAB==='fairs_festivals', "CAMPAIGN_TAB='fairs_festivals';showTab('admin')")}
+    ${_campPill('Summer Camps', CAMPAIGN_TAB==='summer_camps', "CAMPAIGN_TAB='summer_camps';showTab('admin')")}
+  </div>`;
+
+  if(isSchool){
+    const lang = isFrench?'french':'english';
+    const emailConfig = SCHOOL_EMAILS[lang][CAMPAIGN_AUDIENCE][CAMPAIGN_EMAIL_TYPE];
+    const dataKey = `school_${lang}_${CAMPAIGN_AUDIENCE}_${CAMPAIGN_EMAIL_TYPE}`;
+    const saved = (DATA.emailCampaigns||{})[dataKey]||{};
+    const subject = saved.subject||emailConfig.subject;
+    const body = saved.body||'';
+    const langPills = `<div style="display:flex;gap:6px;margin-bottom:14px;">
+      ${_campPill('English', !isFrench, "CAMPAIGN_LANG='english';showTab('admin')")}
+      ${_campPill('French', isFrench, "CAMPAIGN_LANG='french';showTab('admin')")}
+    </div>`;
+    const audiencePills = `<div style="display:flex;gap:6px;margin-bottom:14px;">
+      ${_campPill('Prospects', CAMPAIGN_AUDIENCE==='prospects', "CAMPAIGN_AUDIENCE='prospects';showTab('admin')")}
+      ${_campPill('Recurring Clients', CAMPAIGN_AUDIENCE==='clients', "CAMPAIGN_AUDIENCE='clients';showTab('admin')")}
+    </div>`;
+    const typePills = `<div style="display:flex;gap:6px;margin-bottom:18px;">
+      ${_campPill('Introduction', CAMPAIGN_EMAIL_TYPE==='intro', "CAMPAIGN_EMAIL_TYPE='intro';showTab('admin')")}
+      ${_campPill('Follow Up 1', CAMPAIGN_EMAIL_TYPE==='fu1', "CAMPAIGN_EMAIL_TYPE='fu1';showTab('admin')")}
+      ${_campPill('Follow Up 2', CAMPAIGN_EMAIL_TYPE==='fu2', "CAMPAIGN_EMAIL_TYPE='fu2';showTab('admin')")}
+    </div>`;
+    const editorHtml = `
+      <div style="background:#f8fafc;border:1px solid #dde8f4;border-radius:10px;padding:14px 16px;margin-bottom:16px;">
+        <div style="font-size:12px;font-weight:600;color:#1a5fa8;margin-bottom:2px;">${emailConfig.timing}</div>
+        <div style="font-size:12px;color:var(--text-light);">${emailConfig.audience}</div>
+      </div>
+      <div style="margin-bottom:10px;">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text-light);margin-bottom:5px;">Subject Line</div>
+        <input id="camp-subj-${dataKey}" type="text" value="${esc(subject)}" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px;background:var(--bg);color:var(--text);">
+      </div>
+      <div style="margin-bottom:14px;">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text-light);margin-bottom:5px;">Email Body</div>
+        <textarea id="camp-body-${dataKey}" rows="14" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px;background:var(--bg);color:var(--text);resize:vertical;font-family:inherit;line-height:1.5;">${esc(body)}</textarea>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <button onclick="saveCampaignTemplate('${dataKey}')" style="padding:8px 20px;border-radius:8px;border:none;background:#1a5fa8;color:#fff;font-size:13px;font-weight:600;cursor:pointer;">Save Template</button>
+        <span id="camp-saved-${dataKey}" style="font-size:12px;color:#1a7a3a;font-weight:600;"></span>
+      </div>`;
+    return `<div class="card">
+      <h2 style="margin-bottom:4px;">Email Campaigns</h2>
+      <div style="font-size:13px;color:var(--text-light);margin-bottom:18px;">Compose and save email templates. Timing suggestions are a guide — send introductions any time you add new contacts.</div>
+      ${categoryPills}
+      <h3 style="margin:0 0 14px;font-size:16px;">Schools</h3>
+      ${langPills}
+      ${audiencePills}
+      ${typePills}
+      <div style="max-width:760px;">${editorHtml}</div>
+    </div>`;
+  }
+
+  // ── Other categories ──
+  const CAT_META = {
+    daycare:        { label:'Daycares' },
+    retirement_home:{ label:'Retirement Homes' },
+    special_needs:  { label:'Special Needs' },
+    fairs_festivals:{ label:'Fairs &amp; Festivals' },
+    summer_camps:   { label:'Summer Camps' },
+  };
+  const CAT_EMAILS = {
+    daycare: {
+      english:{ prospects:{
+          intro:{ subject:'Fun, Educational Wildlife Visits for Your Daycare', timing:'Suggested: Mid-September', audience:'Sends to new daycare prospects.' },
+          fu1:  { subject:'Following Up — Wildlife Visits That Kids Love', timing:'Suggested: Mid-January', audience:'Sends to prospects already marked as Contacted.' },
+          fu2:  { subject:'Last Chance to Book a Wildlife Visit This Year', timing:'Suggested: Mid-May', audience:'Sends to prospects already marked as Contacted.' },
+        }, clients:{
+          intro:{ subject:"We'd Love to Visit Again — Book Your Wildlife Day", timing:'Suggested: Mid-September', audience:'Sends to past daycare clients.' },
+          fu1:  { subject:"Happy New Year — Book Your Wildlife Visit for Winter", timing:'Suggested: Mid-January', audience:'Sends to past daycare clients.' },
+          fu2:  { subject:"Spring Wildlife Visits for Your Daycare — Book Now", timing:'Suggested: Mid-May', audience:'Sends to past daycare clients.' },
+        }},
+      french:{ prospects:{
+          intro:{ subject:'Découvrez Nos Visites Animalières Éducatives pour Votre Garderie', timing:'Suggestion: Mi-septembre', audience:"Envoyé aux nouvelles garderies." },
+          fu1:  { subject:'Suivi — Des Visites Animalières Que les Enfants Adorent', timing:'Suggestion: Mi-janvier', audience:'Envoyé aux perspectives contactées.' },
+          fu2:  { subject:'Dernière Chance de Réserver Une Visite Animalière Cette Année', timing:'Suggestion: Mi-mai', audience:'Envoyé aux perspectives contactées.' },
+        }, clients:{
+          intro:{ subject:'Nous Aimerions Revenir — Réservez Votre Journée Animalière', timing:'Suggestion: Mi-septembre', audience:'Envoyé aux anciens clients.' },
+          fu1:  { subject:"Bonne Année — Réservez Votre Visite Animalière pour l'Hiver", timing:'Suggestion: Mi-janvier', audience:'Envoyé aux anciens clients.' },
+          fu2:  { subject:'Visites Animalières du Printemps pour Votre Garderie', timing:'Suggestion: Mi-mai', audience:'Envoyé aux anciens clients.' },
+        }},
+    },
+    retirement_home: {
+      english:{ prospects:{
+          intro:{ subject:'Wildlife Encounters for Seniors — Bring Nature to Your Residents', timing:'Suggested: Mid-September', audience:'Sends to new retirement home prospects.' },
+          fu1:  { subject:"Following Up — Animal Visits That Brighten Your Residents' Day", timing:'Suggested: Mid-January', audience:'Sends to prospects already marked as Contacted.' },
+          fu2:  { subject:'Spring Wildlife Visits for Your Retirement Home', timing:'Suggested: Mid-April', audience:'Sends to prospects already marked as Contacted.' },
+        }, clients:{
+          intro:{ subject:"We'd Love to Visit Again — Book Your Wildlife Encounter", timing:'Suggested: Mid-September', audience:'Sends to past retirement home clients.' },
+          fu1:  { subject:'Happy New Year — Book a Wildlife Visit for Your Residents', timing:'Suggested: Mid-January', audience:'Sends to past retirement home clients.' },
+          fu2:  { subject:'Celebrate Spring with Wildlife at Your Retirement Home', timing:'Suggested: Mid-April', audience:'Sends to past retirement home clients.' },
+        }},
+      french:{ prospects:{
+          intro:{ subject:'Rencontres Animalières pour Aînés — Apportez la Nature à Vos Résidents', timing:'Suggestion: Mi-septembre', audience:'Envoyé aux nouvelles résidences.' },
+          fu1:  { subject:"Suivi — Des Visites Animalières Qui Illuminent la Journée de Vos Résidents", timing:'Suggestion: Mi-janvier', audience:'Envoyé aux perspectives contactées.' },
+          fu2:  { subject:'Visites Animalières du Printemps pour Votre Résidence', timing:'Suggestion: Mi-avril', audience:'Envoyé aux perspectives contactées.' },
+        }, clients:{
+          intro:{ subject:'Nous Aimerions Revenir — Réservez Votre Rencontre Animalière', timing:'Suggestion: Mi-septembre', audience:'Envoyé aux anciens clients.' },
+          fu1:  { subject:'Bonne Année — Réservez Une Visite Animalière pour Vos Résidents', timing:'Suggestion: Mi-janvier', audience:'Envoyé aux anciens clients.' },
+          fu2:  { subject:'Célébrez le Printemps avec la Faune dans Votre Résidence', timing:'Suggestion: Mi-avril', audience:'Envoyé aux anciens clients.' },
+        }},
+    },
+    special_needs: {
+      english:{ prospects:{
+          intro:{ subject:'Sensory-Friendly Wildlife Experiences for Your Program', timing:'Suggested: Mid-September', audience:'Sends to new special needs program prospects.' },
+          fu1:  { subject:'Following Up — Gentle Animal Encounters for Your Participants', timing:'Suggested: Mid-January', audience:'Sends to prospects already marked as Contacted.' },
+          fu2:  { subject:'Spring Wildlife Visits for Your Special Needs Program', timing:'Suggested: Mid-April', audience:'Sends to prospects already marked as Contacted.' },
+        }, clients:{
+          intro:{ subject:"We'd Love to Visit Again — Book Your Wildlife Experience", timing:'Suggested: Mid-September', audience:'Sends to past clients.' },
+          fu1:  { subject:'Happy New Year — Book a Wildlife Visit for Your Program', timing:'Suggested: Mid-January', audience:'Sends to past clients.' },
+          fu2:  { subject:'Celebrate Spring with Wildlife at Your Program', timing:'Suggested: Mid-April', audience:'Sends to past clients.' },
+        }},
+      french:{ prospects:{
+          intro:{ subject:'Expériences Animalières Sensorielles pour Votre Programme', timing:'Suggestion: Mi-septembre', audience:'Envoyé aux nouveaux programmes.' },
+          fu1:  { subject:'Suivi — Rencontres Animalières Douces pour Vos Participants', timing:'Suggestion: Mi-janvier', audience:'Envoyé aux perspectives contactées.' },
+          fu2:  { subject:'Visites Animalières du Printemps pour Votre Programme', timing:'Suggestion: Mi-avril', audience:'Envoyé aux perspectives contactées.' },
+        }, clients:{
+          intro:{ subject:'Nous Aimerions Revenir — Réservez Votre Expérience Animalière', timing:'Suggestion: Mi-septembre', audience:'Envoyé aux anciens clients.' },
+          fu1:  { subject:'Bonne Année — Réservez Une Visite Animalière pour Votre Programme', timing:'Suggestion: Mi-janvier', audience:'Envoyé aux anciens clients.' },
+          fu2:  { subject:'Célébrez le Printemps avec la Faune dans Votre Programme', timing:'Suggestion: Mi-avril', audience:'Envoyé aux anciens clients.' },
+        }},
+    },
+    fairs_festivals: {
+      english:{ prospects:{
+          intro:{ subject:'Wildlife Exhibits for Your Summer Fair or Festival', timing:'Suggested: Mid-January', audience:'Sends to new fairs & festival prospects.' },
+          fu1:  { subject:'Following Up — Animal Displays for Your Event', timing:'Suggested: Mid-February', audience:'Sends to prospects already marked as Contacted.' },
+          fu2:  { subject:'Last Chance to Book Wildlife for Your Event This Season', timing:'Suggested: Mid-March', audience:'Sends to prospects already marked as Contacted.' },
+        }, clients:{
+          intro:{ subject:"We'd Love to Exhibit Again — Book Your Wildlife Display", timing:'Suggested: Mid-January', audience:'Sends to past fair/festival clients.' },
+          fu1:  { subject:'Planning Your Season? Book Your Wildlife Exhibit Early', timing:'Suggested: Mid-February', audience:'Sends to past fair/festival clients.' },
+          fu2:  { subject:'Final Spots Available — Wildlife at Your Fair or Festival', timing:'Suggested: Mid-March', audience:'Sends to past fair/festival clients.' },
+        }},
+      french:{ prospects:{
+          intro:{ subject:"Expositions Animalières pour Votre Foire ou Festival d'Été", timing:'Suggestion: Mi-janvier', audience:'Envoyé aux nouvelles foires et festivals.' },
+          fu1:  { subject:'Suivi — Présentations Animalières pour Votre Événement', timing:'Suggestion: Mi-février', audience:'Envoyé aux perspectives contactées.' },
+          fu2:  { subject:'Dernière Chance de Réserver la Faune pour Votre Événement', timing:'Suggestion: Mi-mars', audience:'Envoyé aux perspectives contactées.' },
+        }, clients:{
+          intro:{ subject:'Nous Aimerions Exposer à Nouveau — Réservez Votre Présentation', timing:'Suggestion: Mi-janvier', audience:'Envoyé aux anciens clients.' },
+          fu1:  { subject:'Planifiez Votre Saison? Réservez Votre Exposition Tôt', timing:'Suggestion: Mi-février', audience:'Envoyé aux anciens clients.' },
+          fu2:  { subject:'Dernières Places — Faune à Votre Foire ou Festival', timing:'Suggestion: Mi-mars', audience:'Envoyé aux anciens clients.' },
+        }},
+    },
+    summer_camps: {
+      english:{ prospects:{
+          intro:{ subject:'Wild Animals at Your Summer Camp — Book Now for the Season!', timing:'Suggested: Mid-January', audience:'Sends to new summer camp prospects.' },
+          fu1:  { subject:'Following Up — Wildlife Experiences for Your Campers', timing:'Suggested: Mid-February', audience:'Sends to prospects already marked as Contacted.' },
+          fu2:  { subject:'Last Chance to Book Wildlife for Your Camp This Summer', timing:'Suggested: Mid-March', audience:'Sends to prospects already marked as Contacted.' },
+        }, clients:{
+          intro:{ subject:"We'd Love to Visit Again This Summer — Book Your Wildlife Day", timing:'Suggested: Mid-January', audience:'Sends to past camp clients.' },
+          fu1:  { subject:'Planning Your Camp Season? Book Your Wildlife Visit Early', timing:'Suggested: Mid-February', audience:'Sends to past camp clients.' },
+          fu2:  { subject:'Final Spots Available — Wildlife at Your Summer Camp', timing:'Suggested: Mid-March', audience:'Sends to past camp clients.' },
+        }},
+      french:{ prospects:{
+          intro:{ subject:"Animaux Sauvages à Votre Camp d'Été — Réservez Maintenant!", timing:'Suggestion: Mi-janvier', audience:'Envoyé aux nouveaux camps.' },
+          fu1:  { subject:'Suivi — Expériences Animalières pour Vos Campeurs', timing:'Suggestion: Mi-février', audience:'Envoyé aux perspectives contactées.' },
+          fu2:  { subject:"Dernière Chance de Réserver la Faune pour Votre Camp Cet Été", timing:'Suggestion: Mi-mars', audience:'Envoyé aux perspectives contactées.' },
+        }, clients:{
+          intro:{ subject:"Nous Aimerions Revenir Cet Été — Réservez Votre Journée Animalière", timing:'Suggestion: Mi-janvier', audience:'Envoyé aux anciens clients.' },
+          fu1:  { subject:'Planifiez Votre Saison? Réservez Votre Visite Animalière Tôt', timing:'Suggestion: Mi-février', audience:'Envoyé aux anciens clients.' },
+          fu2:  { subject:"Dernières Places — Faune à Votre Camp d'Été", timing:'Suggestion: Mi-mars', audience:'Envoyé aux anciens clients.' },
+        }},
+    },
+  };
+  const catMeta = CAT_META[CAMPAIGN_TAB]||CAT_META.daycare;
+  const catEmails = CAT_EMAILS[CAMPAIGN_TAB]||CAT_EMAILS.daycare;
+  const catLang = isFrench?'french':'english';
+  const catEmailConfig = catEmails[catLang][CAMPAIGN_AUDIENCE][CAMPAIGN_EMAIL_TYPE];
+  const catDataKey = `${CAMPAIGN_TAB}_${catLang}_${CAMPAIGN_AUDIENCE}_${CAMPAIGN_EMAIL_TYPE}`;
+  const catSaved = (DATA.emailCampaigns||{})[catDataKey]||{};
+  const catSubject = catSaved.subject||catEmailConfig.subject;
+  const catBody = catSaved.body||'';
+  const catLangPills = `<div style="display:flex;gap:6px;margin-bottom:14px;">
+    ${_campPill('English', !isFrench, "CAMPAIGN_LANG='english';showTab('admin')")}
+    ${_campPill('French', isFrench, "CAMPAIGN_LANG='french';showTab('admin')")}
+  </div>`;
+  const catAudiencePills = `<div style="display:flex;gap:6px;margin-bottom:14px;">
+    ${_campPill('Prospects', CAMPAIGN_AUDIENCE==='prospects', "CAMPAIGN_AUDIENCE='prospects';showTab('admin')")}
+    ${_campPill('Recurring Clients', CAMPAIGN_AUDIENCE==='clients', "CAMPAIGN_AUDIENCE='clients';showTab('admin')")}
+  </div>`;
+  const catTypePills = `<div style="display:flex;gap:6px;margin-bottom:18px;">
+    ${_campPill('Introduction', CAMPAIGN_EMAIL_TYPE==='intro', "CAMPAIGN_EMAIL_TYPE='intro';showTab('admin')")}
+    ${_campPill('Follow Up 1', CAMPAIGN_EMAIL_TYPE==='fu1', "CAMPAIGN_EMAIL_TYPE='fu1';showTab('admin')")}
+    ${_campPill('Follow Up 2', CAMPAIGN_EMAIL_TYPE==='fu2', "CAMPAIGN_EMAIL_TYPE='fu2';showTab('admin')")}
+  </div>`;
+  const catEditorHtml = `
+    <div style="background:#f8fafc;border:1px solid #dde8f4;border-radius:10px;padding:14px 16px;margin-bottom:16px;">
+      <div style="font-size:12px;font-weight:600;color:#1a5fa8;margin-bottom:2px;">${catEmailConfig.timing}</div>
+      <div style="font-size:12px;color:var(--text-light);">${catEmailConfig.audience}</div>
+    </div>
+    <div style="margin-bottom:10px;">
+      <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text-light);margin-bottom:5px;">Subject Line</div>
+      <input id="camp-subj-${catDataKey}" type="text" value="${esc(catSubject)}" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px;background:var(--bg);color:var(--text);">
+    </div>
+    <div style="margin-bottom:14px;">
+      <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text-light);margin-bottom:5px;">Email Body</div>
+      <textarea id="camp-body-${catDataKey}" rows="14" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px;background:var(--bg);color:var(--text);resize:vertical;font-family:inherit;line-height:1.5;">${esc(catBody)}</textarea>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;">
+      <button onclick="saveCampaignTemplate('${catDataKey}')" style="padding:8px 20px;border-radius:8px;border:none;background:#1a5fa8;color:#fff;font-size:13px;font-weight:600;cursor:pointer;">Save Template</button>
+      <span id="camp-saved-${catDataKey}" style="font-size:12px;color:#1a7a3a;font-weight:600;"></span>
+    </div>`;
+  return `<div class="card">
+    <h2 style="margin-bottom:4px;">Email Campaigns</h2>
+    <div style="font-size:13px;color:var(--text-light);margin-bottom:18px;">Compose and save email templates for each prospect category.</div>
+    ${categoryPills}
+    <h3 style="margin:0 0 14px;font-size:16px;">${catMeta.label}</h3>
+    ${catLangPills}
+    ${catAudiencePills}
+    ${catTypePills}
+    <div style="max-width:760px;">${catEditorHtml}</div>
+  </div>`;
+}
+
 function renderClientsTab(){
   const subTabsHtml = `<div class="detail-tabs" style="margin-bottom:16px;">
     <button class="detail-tab-btn ${CLIENTS_SUB_TAB==='current'?'active':''}" onclick="CLIENTS_SUB_TAB='current';showTab('manager')">Current &amp; Past Clients</button>
     <button class="detail-tab-btn ${CLIENTS_SUB_TAB==='prospects'?'active':''}" onclick="CLIENTS_SUB_TAB='prospects';showTab('manager')">Prospects</button>
-    <button class="detail-tab-btn ${CLIENTS_SUB_TAB==='campaigns'?'active':''}" onclick="CLIENTS_SUB_TAB='campaigns';showTab('manager')">Email Campaigns</button>
   </div>`;
 
   if(CLIENTS_SUB_TAB === 'current'){
@@ -16998,7 +17282,6 @@ function renderClientsTab(){
         ${allEmails.length?`<button class="btn" onclick="copyFilteredClientEmails()">Copy visible emails</button>`:''}
         <button class="btn-ghost" onclick="openClientEditAllModal()" style="font-size:13px;padding:7px 14px;">Edit all visible</button>
       </div>
-      <script>setTimeout(()=>filterClientRows(CLIENT_SEARCH),0);</script>
       ${allClients.length?`<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;">
         <thead><tr style="border-bottom:2px solid var(--border);text-align:left;">
           <th style="padding:8px 12px 8px 0;font-size:13px;color:var(--text-light);">Name</th>
@@ -17016,290 +17299,6 @@ function renderClientsTab(){
     </div>`;
   }
 
-  // ── Email Campaigns sub-tab ──
-  if(CLIENTS_SUB_TAB === 'campaigns'){
-    const isSchool = CAMPAIGN_TAB==='school';
-    const isFrench = CAMPAIGN_LANG==='french';
-
-    // ── School campaign config ──
-    const SCHOOL_EMAILS = {
-      english: {
-        prospects: {
-          intro: { subject:'Wildlife Education at Your School — Bring the Outdoors In!',
-            timing:'Suggested: Mid-September (send anytime you have new school contacts)',
-            audience:'Sends to new prospects who have not yet been contacted.' },
-          fu1:  { subject:'Bring the Adventure Indoors — Educational Wildlife Without the Field Trip',
-            timing:'Suggested: Mid-January',
-            audience:'Sends to prospects already marked as Contacted.' },
-          fu2:  { subject:'Conservation & Earth Day at Your School — End the Year with Wildlife',
-            timing:'Suggested: Mid-April',
-            audience:'Sends to prospects already marked as Contacted.' },
-        },
-        clients: {
-          intro: { subject:'We\'d Love to Visit Again — Wildlife Education for the New School Year',
-            timing:'Suggested: Mid-September',
-            audience:'Sends to past school clients from your show history.' },
-          fu1:  { subject:'Happy New Year — Book Your Wildlife Visit for the Winter Term',
-            timing:'Suggested: Mid-January',
-            audience:'Sends to past school clients from your show history.' },
-          fu2:  { subject:'Celebrate Earth Month with Wildlife at Your School',
-            timing:'Suggested: Mid-April',
-            audience:'Sends to past school clients from your show history.' },
-        },
-      },
-      french: {
-        prospects: {
-          intro: { subject:'Découvrez Nos Présentations Animalières — Une Expérience Éducative Unique pour Vos Élèves',
-            timing:'Suggestion: Mi-septembre (envoyez dès que vous avez de nouveaux contacts)',
-            audience:'Envoyé aux nouvelles perspectives qui n\'ont pas encore été contactées.' },
-          fu1:  { subject:'Ramenez la Nature en Classe — Des Expériences Éducatives Sans les Tracas des Sorties',
-            timing:'Suggestion: Mi-janvier',
-            audience:'Envoyé aux perspectives déjà marquées comme Contactées.' },
-          fu2:  { subject:'Conservation et Fin d\'Année — Célébrez la Journée de la Terre avec la Faune',
-            timing:'Suggestion: Mi-avril',
-            audience:'Envoyé aux perspectives déjà marquées comme Contactées.' },
-        },
-        clients: {
-          intro: { subject:'Nous Aimerions Vous Rendre Visite — Éducation sur la Faune pour la Nouvelle Année Scolaire',
-            timing:'Suggestion: Mi-septembre',
-            audience:'Envoyé aux anciens clients scolaires de votre historique de spectacles.' },
-          fu1:  { subject:'Bonne Année — Réservez Votre Visite Animalière pour le Trimestre d\'Hiver',
-            timing:'Suggestion: Mi-janvier',
-            audience:'Envoyé aux anciens clients scolaires de votre historique de spectacles.' },
-          fu2:  { subject:'Célébrez le Mois de la Terre avec la Faune dans Votre École',
-            timing:'Suggestion: Mi-avril',
-            audience:'Envoyé aux anciens clients scolaires de votre historique de spectacles.' },
-        },
-      },
-    };
-
-    function _campPill(label, active, onclick){
-      return `<button onclick="${onclick}" style="padding:6px 14px;border-radius:20px;border:1.5px solid ${active?'#1a5fa8':'var(--border)'};background:${active?'#1a5fa8':'var(--bg)'};color:${active?'#fff':'var(--text)'};font-size:13px;font-weight:${active?'600':'400'};cursor:pointer;white-space:nowrap;">${label}</button>`;
-    }
-
-    // Category pills
-    const categoryPills = `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px;padding-bottom:16px;border-bottom:1px solid var(--border);">
-      ${_campPill('Schools', CAMPAIGN_TAB==='school', "CAMPAIGN_TAB='school';showTab('manager')")}
-      ${_campPill('Daycares', CAMPAIGN_TAB==='daycare', "CAMPAIGN_TAB='daycare';showTab('manager')")}
-      ${_campPill('Retirement Homes', CAMPAIGN_TAB==='retirement_home', "CAMPAIGN_TAB='retirement_home';showTab('manager')")}
-      ${_campPill('Special Needs', CAMPAIGN_TAB==='special_needs', "CAMPAIGN_TAB='special_needs';showTab('manager')")}
-      ${_campPill('Fairs &amp; Festivals', CAMPAIGN_TAB==='fairs_festivals', "CAMPAIGN_TAB='fairs_festivals';showTab('manager')")}
-      ${_campPill('Summer Camps', CAMPAIGN_TAB==='summer_camps', "CAMPAIGN_TAB='summer_camps';showTab('manager')")}
-    </div>`;
-
-    if(isSchool){
-      const lang = isFrench?'french':'english';
-      const emailConfig = SCHOOL_EMAILS[lang][CAMPAIGN_AUDIENCE][CAMPAIGN_EMAIL_TYPE];
-      const dataKey = `school_${lang}_${CAMPAIGN_AUDIENCE}_${CAMPAIGN_EMAIL_TYPE}`;
-      const saved = (DATA.emailCampaigns||{})[dataKey]||{};
-      const subject = saved.subject||emailConfig.subject;
-      const body = saved.body||'';
-
-      const langPills = `<div style="display:flex;gap:6px;margin-bottom:14px;">
-        ${_campPill('English', !isFrench, "CAMPAIGN_LANG='english';showTab('manager')")}
-        ${_campPill('French', isFrench, "CAMPAIGN_LANG='french';showTab('manager')")}
-      </div>`;
-
-      const audiencePills = `<div style="display:flex;gap:6px;margin-bottom:14px;">
-        ${_campPill('Prospects', CAMPAIGN_AUDIENCE==='prospects', "CAMPAIGN_AUDIENCE='prospects';showTab('manager')")}
-        ${_campPill('Recurring Clients', CAMPAIGN_AUDIENCE==='clients', "CAMPAIGN_AUDIENCE='clients';showTab('manager')")}
-      </div>`;
-
-      const typePills = `<div style="display:flex;gap:6px;margin-bottom:18px;">
-        ${_campPill('Introduction', CAMPAIGN_EMAIL_TYPE==='intro', "CAMPAIGN_EMAIL_TYPE='intro';showTab('manager')")}
-        ${_campPill('Follow Up 1', CAMPAIGN_EMAIL_TYPE==='fu1', "CAMPAIGN_EMAIL_TYPE='fu1';showTab('manager')")}
-        ${_campPill('Follow Up 2', CAMPAIGN_EMAIL_TYPE==='fu2', "CAMPAIGN_EMAIL_TYPE='fu2';showTab('manager')")}
-      </div>`;
-
-      const editorHtml = `
-        <div style="background:#f8fafc;border:1px solid #dde8f4;border-radius:10px;padding:14px 16px;margin-bottom:16px;">
-          <div style="font-size:12px;font-weight:600;color:#1a5fa8;margin-bottom:2px;">${emailConfig.timing}</div>
-          <div style="font-size:12px;color:var(--text-light);">${emailConfig.audience}</div>
-        </div>
-        <div style="margin-bottom:10px;">
-          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text-light);margin-bottom:5px;">Subject Line</div>
-          <input id="camp-subj-${dataKey}" type="text" value="${esc(subject)}" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px;background:var(--bg);color:var(--text);">
-        </div>
-        <div style="margin-bottom:14px;">
-          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text-light);margin-bottom:5px;">Email Body</div>
-          <textarea id="camp-body-${dataKey}" rows="14" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px;background:var(--bg);color:var(--text);resize:vertical;font-family:inherit;line-height:1.5;">${esc(body)}</textarea>
-        </div>
-        <div style="display:flex;align-items:center;gap:10px;">
-          <button onclick="saveCampaignTemplate('${dataKey}')" style="padding:8px 20px;border-radius:8px;border:none;background:#1a5fa8;color:#fff;font-size:13px;font-weight:600;cursor:pointer;">Save Template</button>
-          <span id="camp-saved-${dataKey}" style="font-size:12px;color:#1a7a3a;font-weight:600;"></span>
-        </div>`;
-
-      return `${subTabsHtml}<div class="card">
-        <h2 style="margin-bottom:4px;">Email Campaigns</h2>
-        <div style="font-size:13px;color:var(--text-light);margin-bottom:18px;">Compose and save email templates. Timing suggestions are a guide — send introductions any time you add new contacts.</div>
-        ${categoryPills}
-        <h3 style="margin:0 0 14px;font-size:16px;">Schools</h3>
-        ${langPills}
-        ${audiencePills}
-        ${typePills}
-        <div style="max-width:760px;">${editorHtml}</div>
-      </div>`;
-    }
-
-    // ── Other categories — full English/French × Audience × Email type ──
-    const CAT_META = {
-      daycare:        { label:'Daycares' },
-      retirement_home:{ label:'Retirement Homes' },
-      special_needs:  { label:'Special Needs' },
-      fairs_festivals:{ label:'Fairs &amp; Festivals' },
-      summer_camps:   { label:'Summer Camps' },
-    };
-    const CAT_EMAILS = {
-      daycare: {
-        english:{ prospects:{
-            intro:{ subject:'Fun, Educational Wildlife Visits for Your Daycare', timing:'Suggested: Mid-September', audience:'Sends to new daycare prospects.' },
-            fu1:  { subject:'Following Up — Wildlife Visits That Kids Love', timing:'Suggested: Mid-January', audience:'Sends to prospects already marked as Contacted.' },
-            fu2:  { subject:'Last Chance to Book a Wildlife Visit This Year', timing:'Suggested: Mid-May', audience:'Sends to prospects already marked as Contacted.' },
-          }, clients:{
-            intro:{ subject:"We'd Love to Visit Again — Book Your Wildlife Day", timing:'Suggested: Mid-September', audience:'Sends to past daycare clients.' },
-            fu1:  { subject:"Happy New Year — Book Your Wildlife Visit for Winter", timing:'Suggested: Mid-January', audience:'Sends to past daycare clients.' },
-            fu2:  { subject:"Spring Wildlife Visits for Your Daycare — Book Now", timing:'Suggested: Mid-May', audience:'Sends to past daycare clients.' },
-          }},
-        french:{ prospects:{
-            intro:{ subject:'Découvrez Nos Visites Animalières Éducatives pour Votre Garderie', timing:'Suggestion: Mi-septembre', audience:"Envoyé aux nouvelles garderies." },
-            fu1:  { subject:'Suivi — Des Visites Animalières Que les Enfants Adorent', timing:'Suggestion: Mi-janvier', audience:'Envoyé aux perspectives contactées.' },
-            fu2:  { subject:'Dernière Chance de Réserver Une Visite Animalière Cette Année', timing:'Suggestion: Mi-mai', audience:'Envoyé aux perspectives contactées.' },
-          }, clients:{
-            intro:{ subject:'Nous Aimerions Revenir — Réservez Votre Journée Animalière', timing:'Suggestion: Mi-septembre', audience:'Envoyé aux anciens clients.' },
-            fu1:  { subject:"Bonne Année — Réservez Votre Visite Animalière pour l'Hiver", timing:'Suggestion: Mi-janvier', audience:'Envoyé aux anciens clients.' },
-            fu2:  { subject:'Visites Animalières du Printemps pour Votre Garderie', timing:'Suggestion: Mi-mai', audience:'Envoyé aux anciens clients.' },
-          }},
-      },
-      retirement_home: {
-        english:{ prospects:{
-            intro:{ subject:'Wildlife Encounters for Seniors — Bring Nature to Your Residents', timing:'Suggested: Mid-September', audience:'Sends to new retirement home prospects.' },
-            fu1:  { subject:"Following Up — Animal Visits That Brighten Your Residents' Day", timing:'Suggested: Mid-January', audience:'Sends to prospects already marked as Contacted.' },
-            fu2:  { subject:'Spring Wildlife Visits for Your Retirement Home', timing:'Suggested: Mid-April', audience:'Sends to prospects already marked as Contacted.' },
-          }, clients:{
-            intro:{ subject:"We'd Love to Visit Again — Book Your Wildlife Encounter", timing:'Suggested: Mid-September', audience:'Sends to past retirement home clients.' },
-            fu1:  { subject:'Happy New Year — Book a Wildlife Visit for Your Residents', timing:'Suggested: Mid-January', audience:'Sends to past retirement home clients.' },
-            fu2:  { subject:'Celebrate Spring with Wildlife at Your Retirement Home', timing:'Suggested: Mid-April', audience:'Sends to past retirement home clients.' },
-          }},
-        french:{ prospects:{
-            intro:{ subject:'Rencontres Animalières pour Aînés — Apportez la Nature à Vos Résidents', timing:'Suggestion: Mi-septembre', audience:'Envoyé aux nouvelles résidences.' },
-            fu1:  { subject:"Suivi — Des Visites Animalières Qui Illuminent la Journée de Vos Résidents", timing:'Suggestion: Mi-janvier', audience:'Envoyé aux perspectives contactées.' },
-            fu2:  { subject:'Visites Animalières du Printemps pour Votre Résidence', timing:'Suggestion: Mi-avril', audience:'Envoyé aux perspectives contactées.' },
-          }, clients:{
-            intro:{ subject:'Nous Aimerions Revenir — Réservez Votre Rencontre Animalière', timing:'Suggestion: Mi-septembre', audience:'Envoyé aux anciens clients.' },
-            fu1:  { subject:'Bonne Année — Réservez Une Visite Animalière pour Vos Résidents', timing:'Suggestion: Mi-janvier', audience:'Envoyé aux anciens clients.' },
-            fu2:  { subject:'Célébrez le Printemps avec la Faune dans Votre Résidence', timing:'Suggestion: Mi-avril', audience:'Envoyé aux anciens clients.' },
-          }},
-      },
-      special_needs: {
-        english:{ prospects:{
-            intro:{ subject:'Sensory-Friendly Wildlife Experiences for Your Program', timing:'Suggested: Mid-September', audience:'Sends to new special needs program prospects.' },
-            fu1:  { subject:'Following Up — Gentle Animal Encounters for Your Participants', timing:'Suggested: Mid-January', audience:'Sends to prospects already marked as Contacted.' },
-            fu2:  { subject:'Spring Wildlife Visits for Your Special Needs Program', timing:'Suggested: Mid-April', audience:'Sends to prospects already marked as Contacted.' },
-          }, clients:{
-            intro:{ subject:"We'd Love to Visit Again — Book Your Wildlife Experience", timing:'Suggested: Mid-September', audience:'Sends to past clients.' },
-            fu1:  { subject:'Happy New Year — Book a Wildlife Visit for Your Program', timing:'Suggested: Mid-January', audience:'Sends to past clients.' },
-            fu2:  { subject:'Celebrate Spring with Wildlife at Your Program', timing:'Suggested: Mid-April', audience:'Sends to past clients.' },
-          }},
-        french:{ prospects:{
-            intro:{ subject:'Expériences Animalières Sensorielles pour Votre Programme', timing:'Suggestion: Mi-septembre', audience:'Envoyé aux nouveaux programmes.' },
-            fu1:  { subject:'Suivi — Rencontres Animalières Douces pour Vos Participants', timing:'Suggestion: Mi-janvier', audience:'Envoyé aux perspectives contactées.' },
-            fu2:  { subject:'Visites Animalières du Printemps pour Votre Programme', timing:'Suggestion: Mi-avril', audience:'Envoyé aux perspectives contactées.' },
-          }, clients:{
-            intro:{ subject:'Nous Aimerions Revenir — Réservez Votre Expérience Animalière', timing:'Suggestion: Mi-septembre', audience:'Envoyé aux anciens clients.' },
-            fu1:  { subject:'Bonne Année — Réservez Une Visite Animalière pour Votre Programme', timing:'Suggestion: Mi-janvier', audience:'Envoyé aux anciens clients.' },
-            fu2:  { subject:'Célébrez le Printemps avec la Faune dans Votre Programme', timing:'Suggestion: Mi-avril', audience:'Envoyé aux anciens clients.' },
-          }},
-      },
-      fairs_festivals: {
-        english:{ prospects:{
-            intro:{ subject:'Wildlife Exhibits for Your Summer Fair or Festival', timing:'Suggested: Mid-January', audience:'Sends to new fairs & festival prospects.' },
-            fu1:  { subject:'Following Up — Animal Displays for Your Event', timing:'Suggested: Mid-February', audience:'Sends to prospects already marked as Contacted.' },
-            fu2:  { subject:'Last Chance to Book Wildlife for Your Event This Season', timing:'Suggested: Mid-March', audience:'Sends to prospects already marked as Contacted.' },
-          }, clients:{
-            intro:{ subject:"We'd Love to Exhibit Again — Book Your Wildlife Display", timing:'Suggested: Mid-January', audience:'Sends to past fair/festival clients.' },
-            fu1:  { subject:'Planning Your Season? Book Your Wildlife Exhibit Early', timing:'Suggested: Mid-February', audience:'Sends to past fair/festival clients.' },
-            fu2:  { subject:'Final Spots Available — Wildlife at Your Fair or Festival', timing:'Suggested: Mid-March', audience:'Sends to past fair/festival clients.' },
-          }},
-        french:{ prospects:{
-            intro:{ subject:"Expositions Animalières pour Votre Foire ou Festival d'Été", timing:'Suggestion: Mi-janvier', audience:'Envoyé aux nouvelles foires et festivals.' },
-            fu1:  { subject:'Suivi — Présentations Animalières pour Votre Événement', timing:'Suggestion: Mi-février', audience:'Envoyé aux perspectives contactées.' },
-            fu2:  { subject:'Dernière Chance de Réserver la Faune pour Votre Événement', timing:'Suggestion: Mi-mars', audience:'Envoyé aux perspectives contactées.' },
-          }, clients:{
-            intro:{ subject:'Nous Aimerions Exposer à Nouveau — Réservez Votre Présentation', timing:'Suggestion: Mi-janvier', audience:'Envoyé aux anciens clients.' },
-            fu1:  { subject:'Planifiez Votre Saison? Réservez Votre Exposition Tôt', timing:'Suggestion: Mi-février', audience:'Envoyé aux anciens clients.' },
-            fu2:  { subject:'Dernières Places — Faune à Votre Foire ou Festival', timing:'Suggestion: Mi-mars', audience:'Envoyé aux anciens clients.' },
-          }},
-      },
-      summer_camps: {
-        english:{ prospects:{
-            intro:{ subject:'Wild Animals at Your Summer Camp — Book Now for the Season!', timing:'Suggested: Mid-January', audience:'Sends to new summer camp prospects.' },
-            fu1:  { subject:'Following Up — Wildlife Experiences for Your Campers', timing:'Suggested: Mid-February', audience:'Sends to prospects already marked as Contacted.' },
-            fu2:  { subject:'Last Chance to Book Wildlife for Your Camp This Summer', timing:'Suggested: Mid-March', audience:'Sends to prospects already marked as Contacted.' },
-          }, clients:{
-            intro:{ subject:"We'd Love to Visit Again This Summer — Book Your Wildlife Day", timing:'Suggested: Mid-January', audience:'Sends to past camp clients.' },
-            fu1:  { subject:'Planning Your Camp Season? Book Your Wildlife Visit Early', timing:'Suggested: Mid-February', audience:'Sends to past camp clients.' },
-            fu2:  { subject:'Final Spots Available — Wildlife at Your Summer Camp', timing:'Suggested: Mid-March', audience:'Sends to past camp clients.' },
-          }},
-        french:{ prospects:{
-            intro:{ subject:"Animaux Sauvages à Votre Camp d'Été — Réservez Maintenant!", timing:'Suggestion: Mi-janvier', audience:'Envoyé aux nouveaux camps.' },
-            fu1:  { subject:'Suivi — Expériences Animalières pour Vos Campeurs', timing:'Suggestion: Mi-février', audience:'Envoyé aux perspectives contactées.' },
-            fu2:  { subject:"Dernière Chance de Réserver la Faune pour Votre Camp Cet Été", timing:'Suggestion: Mi-mars', audience:'Envoyé aux perspectives contactées.' },
-          }, clients:{
-            intro:{ subject:"Nous Aimerions Revenir Cet Été — Réservez Votre Journée Animalière", timing:'Suggestion: Mi-janvier', audience:'Envoyé aux anciens clients.' },
-            fu1:  { subject:'Planifiez Votre Saison? Réservez Votre Visite Animalière Tôt', timing:'Suggestion: Mi-février', audience:'Envoyé aux anciens clients.' },
-            fu2:  { subject:"Dernières Places — Faune à Votre Camp d'Été", timing:'Suggestion: Mi-mars', audience:'Envoyé aux anciens clients.' },
-          }},
-      },
-    };
-    const catMeta = CAT_META[CAMPAIGN_TAB]||CAT_META.daycare;
-    const catEmails = CAT_EMAILS[CAMPAIGN_TAB]||CAT_EMAILS.daycare;
-    const catLang = isFrench?'french':'english';
-    const catEmailConfig = catEmails[catLang][CAMPAIGN_AUDIENCE][CAMPAIGN_EMAIL_TYPE];
-    const catDataKey = `${CAMPAIGN_TAB}_${catLang}_${CAMPAIGN_AUDIENCE}_${CAMPAIGN_EMAIL_TYPE}`;
-    const catSaved = (DATA.emailCampaigns||{})[catDataKey]||{};
-    const catSubject = catSaved.subject||catEmailConfig.subject;
-    const catBody = catSaved.body||'';
-    const catLangPills = `<div style="display:flex;gap:6px;margin-bottom:14px;">
-      ${_campPill('English', !isFrench, "CAMPAIGN_LANG='english';showTab('manager')")}
-      ${_campPill('French', isFrench, "CAMPAIGN_LANG='french';showTab('manager')")}
-    </div>`;
-    const catAudiencePills = `<div style="display:flex;gap:6px;margin-bottom:14px;">
-      ${_campPill('Prospects', CAMPAIGN_AUDIENCE==='prospects', "CAMPAIGN_AUDIENCE='prospects';showTab('manager')")}
-      ${_campPill('Recurring Clients', CAMPAIGN_AUDIENCE==='clients', "CAMPAIGN_AUDIENCE='clients';showTab('manager')")}
-    </div>`;
-    const catTypePills = `<div style="display:flex;gap:6px;margin-bottom:18px;">
-      ${_campPill('Introduction', CAMPAIGN_EMAIL_TYPE==='intro', "CAMPAIGN_EMAIL_TYPE='intro';showTab('manager')")}
-      ${_campPill('Follow Up 1', CAMPAIGN_EMAIL_TYPE==='fu1', "CAMPAIGN_EMAIL_TYPE='fu1';showTab('manager')")}
-      ${_campPill('Follow Up 2', CAMPAIGN_EMAIL_TYPE==='fu2', "CAMPAIGN_EMAIL_TYPE='fu2';showTab('manager')")}
-    </div>`;
-    const catEditorHtml = `
-      <div style="background:#f8fafc;border:1px solid #dde8f4;border-radius:10px;padding:14px 16px;margin-bottom:16px;">
-        <div style="font-size:12px;font-weight:600;color:#1a5fa8;margin-bottom:2px;">${catEmailConfig.timing}</div>
-        <div style="font-size:12px;color:var(--text-light);">${catEmailConfig.audience}</div>
-      </div>
-      <div style="margin-bottom:10px;">
-        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text-light);margin-bottom:5px;">Subject Line</div>
-        <input id="camp-subj-${catDataKey}" type="text" value="${esc(catSubject)}" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px;background:var(--bg);color:var(--text);">
-      </div>
-      <div style="margin-bottom:14px;">
-        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text-light);margin-bottom:5px;">Email Body</div>
-        <textarea id="camp-body-${catDataKey}" rows="14" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px;background:var(--bg);color:var(--text);resize:vertical;font-family:inherit;line-height:1.5;">${esc(catBody)}</textarea>
-      </div>
-      <div style="display:flex;align-items:center;gap:10px;">
-        <button onclick="saveCampaignTemplate('${catDataKey}')" style="padding:8px 20px;border-radius:8px;border:none;background:#1a5fa8;color:#fff;font-size:13px;font-weight:600;cursor:pointer;">Save Template</button>
-        <span id="camp-saved-${catDataKey}" style="font-size:12px;color:#1a7a3a;font-weight:600;"></span>
-      </div>`;
-    return `${subTabsHtml}<div class="card">
-      <h2 style="margin-bottom:4px;">Email Campaigns</h2>
-      <div style="font-size:13px;color:var(--text-light);margin-bottom:18px;">Compose and save email templates for each prospect category.</div>
-      ${categoryPills}
-      <h3 style="margin:0 0 14px;font-size:16px;">${catMeta.label}</h3>
-      ${catLangPills}
-      ${catAudiencePills}
-      ${catTypePills}
-      <div style="max-width:760px;">${catEditorHtml}</div>
-    </div>`;
-  }
 
   // ── Prospects sub-tab ──
   const allProspects = (DATA.prospects||[]);
@@ -20364,6 +20363,7 @@ function renderManager(){
     const allSubTabs = [
       {id:'training', label:'Training'},
       ...(hiringOn ? [{id:'hiring', label:'Hiring'}] : []),
+      {id:'campaigns', label:'Email Campaigns'},
       ...customTabs.map(ct=>({id:'custom_'+ct.id, label:ct.title, ctId:ct.id}))
     ];
     body = `
