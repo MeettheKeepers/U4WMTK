@@ -13245,19 +13245,19 @@ function openClientEditModal(name){
   const modal=document.createElement('div');
   modal.id='client-edit-modal';
   modal.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;';
-  modal.innerHTML=`<div style="background:var(--bg);border-radius:14px;padding:28px 28px 24px;width:100%;max-width:480px;box-shadow:0 8px 40px rgba(0,0,0,.18);position:relative;">
+  modal.innerHTML=`<div style="background:#fff;border-radius:14px;padding:28px 28px 24px;width:100%;max-width:480px;box-shadow:0 8px 40px rgba(0,0,0,.28);position:relative;">
     <button onclick="document.getElementById('client-edit-modal')?.remove()" style="position:absolute;top:14px;right:16px;border:none;background:none;font-size:20px;cursor:pointer;color:#888;">✕</button>
-    <h3 style="margin:0 0 16px;font-size:18px;">Edit Client Info</h3>
+    <h3 style="margin:0 0 16px;font-size:18px;color:#111;">Edit Client Info</h3>
     <div style="font-size:13px;font-weight:600;color:#1a5fa8;margin-bottom:14px;">${esc(name)}</div>
     <div style="display:grid;gap:12px;">
       <div><label style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-light);display:block;margin-bottom:4px;">Email</label>
-        <input id="cei-email" type="email" value="${esc(curEmail)}" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px;background:var(--bg);color:var(--text);"></div>
-      <div><label style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-light);display:block;margin-bottom:4px;">Phone</label>
-        <input id="cei-phone" type="tel" value="${esc(curPhone)}" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px;background:var(--bg);color:var(--text);"></div>
-      <div><label style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-light);display:block;margin-bottom:4px;">Company</label>
-        <input id="cei-company" type="text" value="${esc(curCompany)}" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px;background:var(--bg);color:var(--text);"></div>
-      <div><label style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text-light);display:block;margin-bottom:4px;">Note</label>
-        <textarea id="cei-note" rows="3" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px;background:var(--bg);color:var(--text);resize:vertical;font-family:inherit;">${esc(curNote)}</textarea></div>
+        <input id="cei-email" type="email" value="${esc(curEmail)}" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid #ccc;border-radius:8px;font-size:14px;background:#fff;color:#222;"></div>
+      <div><label style="font-size:11px;font-weight:700;text-transform:uppercase;color:#888;display:block;margin-bottom:4px;">Phone</label>
+        <input id="cei-phone" type="tel" value="${esc(curPhone)}" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid #ccc;border-radius:8px;font-size:14px;background:#fff;color:#222;"></div>
+      <div><label style="font-size:11px;font-weight:700;text-transform:uppercase;color:#888;display:block;margin-bottom:4px;">Company</label>
+        <input id="cei-company" type="text" value="${esc(curCompany)}" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid #ccc;border-radius:8px;font-size:14px;background:#fff;color:#222;"></div>
+      <div><label style="font-size:11px;font-weight:700;text-transform:uppercase;color:#888;display:block;margin-bottom:4px;">Note</label>
+        <textarea id="cei-note" rows="3" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid #ccc;border-radius:8px;font-size:14px;background:#fff;color:#222;resize:vertical;font-family:inherit;">${esc(curNote)}</textarea></div>
     </div>
     <div style="display:flex;gap:10px;margin-top:18px;justify-content:flex-end;">
       <button onclick="document.getElementById('client-edit-modal')?.remove()" style="padding:8px 18px;border-radius:8px;border:1px solid var(--border);background:var(--bg);font-size:13px;cursor:pointer;">Cancel</button>
@@ -17101,20 +17101,20 @@ function renderClientsTab(){
         english:{ prospects:{
             intro:{ subject:'Fun, Educational Wildlife Visits for Your Daycare', timing:'Suggested: Mid-September', audience:'Sends to new daycare prospects.' },
             fu1:  { subject:'Following Up — Wildlife Visits That Kids Love', timing:'Suggested: Mid-January', audience:'Sends to prospects already marked as Contacted.' },
-            fu2:  { subject:'Last Chance to Book a Wildlife Visit This Year', timing:'Suggested: Mid-April', audience:'Sends to prospects already marked as Contacted.' },
+            fu2:  { subject:'Last Chance to Book a Wildlife Visit This Year', timing:'Suggested: Mid-May', audience:'Sends to prospects already marked as Contacted.' },
           }, clients:{
             intro:{ subject:"We'd Love to Visit Again — Book Your Wildlife Day", timing:'Suggested: Mid-September', audience:'Sends to past daycare clients.' },
             fu1:  { subject:"Happy New Year — Book Your Wildlife Visit for Winter", timing:'Suggested: Mid-January', audience:'Sends to past daycare clients.' },
-            fu2:  { subject:"Spring Wildlife Visits for Your Daycare — Book Now", timing:'Suggested: Mid-April', audience:'Sends to past daycare clients.' },
+            fu2:  { subject:"Spring Wildlife Visits for Your Daycare — Book Now", timing:'Suggested: Mid-May', audience:'Sends to past daycare clients.' },
           }},
         french:{ prospects:{
             intro:{ subject:'Découvrez Nos Visites Animalières Éducatives pour Votre Garderie', timing:'Suggestion: Mi-septembre', audience:"Envoyé aux nouvelles garderies." },
             fu1:  { subject:'Suivi — Des Visites Animalières Que les Enfants Adorent', timing:'Suggestion: Mi-janvier', audience:'Envoyé aux perspectives contactées.' },
-            fu2:  { subject:'Dernière Chance de Réserver Une Visite Animalière Cette Année', timing:'Suggestion: Mi-avril', audience:'Envoyé aux perspectives contactées.' },
+            fu2:  { subject:'Dernière Chance de Réserver Une Visite Animalière Cette Année', timing:'Suggestion: Mi-mai', audience:'Envoyé aux perspectives contactées.' },
           }, clients:{
             intro:{ subject:'Nous Aimerions Revenir — Réservez Votre Journée Animalière', timing:'Suggestion: Mi-septembre', audience:'Envoyé aux anciens clients.' },
             fu1:  { subject:"Bonne Année — Réservez Votre Visite Animalière pour l'Hiver", timing:'Suggestion: Mi-janvier', audience:'Envoyé aux anciens clients.' },
-            fu2:  { subject:'Visites Animalières du Printemps pour Votre Garderie', timing:'Suggestion: Mi-avril', audience:'Envoyé aux anciens clients.' },
+            fu2:  { subject:'Visites Animalières du Printemps pour Votre Garderie', timing:'Suggestion: Mi-mai', audience:'Envoyé aux anciens clients.' },
           }},
       },
       retirement_home: {
