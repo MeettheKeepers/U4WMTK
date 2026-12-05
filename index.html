@@ -13059,7 +13059,8 @@ let MANAGER_WELCOME_SUBTAB = 'content';
 let MANAGER_U4W_SUBTAB = 'nonprofit';
 let ANALYTICS_TAB = 'shows';
 let CLIENTS_SUB_TAB = 'current'; // 'current' | 'prospects' | 'campaigns'
-let CAMPAIGN_TAB = 'school_english';
+let CAMPAIGN_TAB = 'school';
+let CAMPAIGN_LANG = 'english'; // 'english' | 'french' — only used when CAMPAIGN_TAB==='school'
 let CAMPAIGN_AUDIENCE = 'prospects'; // 'prospects' | 'clients'
 let CAMPAIGN_EMAIL_TYPE = 'intro';   // 'intro' | 'fu1' | 'fu2'
 let PROSPECT_SEARCH = '';
@@ -16905,8 +16906,8 @@ function renderClientsTab(){
 
   // ── Email Campaigns sub-tab ──
   if(CLIENTS_SUB_TAB === 'campaigns'){
-    const isSchool = CAMPAIGN_TAB==='school_english'||CAMPAIGN_TAB==='school_french';
-    const isFrench = CAMPAIGN_TAB==='school_french';
+    const isSchool = CAMPAIGN_TAB==='school';
+    const isFrench = CAMPAIGN_LANG==='french';
 
     // ── School campaign config ──
     const SCHOOL_EMAILS = {
@@ -16966,8 +16967,7 @@ function renderClientsTab(){
 
     // Category pills
     const categoryPills = `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px;padding-bottom:16px;border-bottom:1px solid var(--border);">
-      ${_campPill('Schools (English)', CAMPAIGN_TAB==='school_english', "CAMPAIGN_TAB='school_english';showTab('manager')")}
-      ${_campPill('Schools (French)', CAMPAIGN_TAB==='school_french', "CAMPAIGN_TAB='school_french';showTab('manager')")}
+      ${_campPill('Schools', CAMPAIGN_TAB==='school', "CAMPAIGN_TAB='school';showTab('manager')")}
       ${_campPill('Daycares', CAMPAIGN_TAB==='daycare', "CAMPAIGN_TAB='daycare';showTab('manager')")}
       ${_campPill('Retirement Homes', CAMPAIGN_TAB==='retirement_home', "CAMPAIGN_TAB='retirement_home';showTab('manager')")}
       ${_campPill('Special Needs', CAMPAIGN_TAB==='special_needs', "CAMPAIGN_TAB='special_needs';showTab('manager')")}
@@ -16982,6 +16982,11 @@ function renderClientsTab(){
       const saved = (DATA.emailCampaigns||{})[dataKey]||{};
       const subject = saved.subject||emailConfig.subject;
       const body = saved.body||'';
+
+      const langPills = `<div style="display:flex;gap:6px;margin-bottom:14px;">
+        ${_campPill('English', !isFrench, "CAMPAIGN_LANG='english';showTab('manager')")}
+        ${_campPill('French', isFrench, "CAMPAIGN_LANG='french';showTab('manager')")}
+      </div>`;
 
       const audiencePills = `<div style="display:flex;gap:6px;margin-bottom:14px;">
         ${_campPill('Prospects', CAMPAIGN_AUDIENCE==='prospects', "CAMPAIGN_AUDIENCE='prospects';showTab('manager')")}
@@ -17016,7 +17021,8 @@ function renderClientsTab(){
         <h2 style="margin-bottom:4px;">Email Campaigns</h2>
         <div style="font-size:13px;color:var(--text-light);margin-bottom:18px;">Compose and save email templates. Timing suggestions are a guide — send introductions any time you add new contacts.</div>
         ${categoryPills}
-        <h3 style="margin:0 0 14px;font-size:16px;">Schools — ${isFrench?'French':'English'}</h3>
+        <h3 style="margin:0 0 14px;font-size:16px;">Schools</h3>
+        ${langPills}
         ${audiencePills}
         ${typePills}
         <div style="max-width:760px;">${editorHtml}</div>
