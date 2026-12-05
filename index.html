@@ -13143,6 +13143,9 @@ let _showClientSearchTimer = null; // null | 'unpaid' | 'missing_contact' | 'con
 let UPCOMING_SHOW_FILTER = null; // null | 'missing_info' | 'missing_contact' | 'missing_occasion' | 'missing_vehicle' | 'missing_location' | 'missing_travel' | 'conflicts'
 let SHOW_FIELD_FILTER = {region: null, occasion: null, showType: null}; // cross-view field filters
 let CLIENT_SEARCH = '';
+let CLIENT_OCC_FILTER = '';
+let CLIENT_LANG_FILTER = '';
+let CLIENT_LASTBOOKED_FILTER = '';
 const CLIENT_LANG_COLORS = {english:'#1a4a7a',french:'#7a1a2f',bilingual:'#2f4a2f'};
 const CLIENT_LANG_BG = {english:'#ddeeff',french:'#ffe0e8',bilingual:'#e0f2e0'};
 function setShowFieldFilter(field, val){
@@ -13267,6 +13270,52 @@ function openClientEditModal(name){
   document.body.appendChild(modal);
   modal.addEventListener('click',e=>{if(e.target===modal)modal.remove();});
 }
+function openClientEditAllModal(){
+  const rows=[...document.querySelectorAll('.client-row')].filter(r=>r.style.display!=='none');
+  if(!rows.length){alert('No visible clients to edit.');return;}
+  const names=rows.map(r=>{
+    const nameEl=r.querySelector('td:first-child');
+    return (nameEl?.textContent||'').replace(/\d+ shows/g,'').trim();
+  }).filter(Boolean);
+  const old=document.getElementById('client-edit-modal'); if(old) old.remove();
+  const modal=document.createElement('div');
+  modal.id='client-edit-modal';
+  modal.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;display:flex;align-items:center;justify-content:center;';
+  modal.innerHTML=`<div style="background:#fff;border-radius:14px;padding:28px 28px 24px;width:100%;max-width:480px;box-shadow:0 8px 40px rgba(0,0,0,.28);position:relative;">
+    <button onclick="document.getElementById('client-edit-modal')?.remove()" style="position:absolute;top:14px;right:16px;border:none;background:none;font-size:20px;cursor:pointer;color:#888;">✕</button>
+    <h3 style="margin:0 0 6px;font-size:18px;color:#111;">Edit All Visible Clients</h3>
+    <div style="font-size:12px;color:#888;margin-bottom:16px;">Applies to ${names.length} client${names.length===1?'':'s'}. Leave a field blank to keep existing values.</div>
+    <div style="display:grid;gap:12px;">
+      <div><label style="font-size:11px;font-weight:700;text-transform:uppercase;color:#888;display:block;margin-bottom:4px;">Company (overwrite all)</label>
+        <input id="ceall-company" type="text" placeholder="Leave blank to keep existing" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid #ccc;border-radius:8px;font-size:14px;background:#fff;color:#222;"></div>
+      <div><label style="font-size:11px;font-weight:700;text-transform:uppercase;color:#888;display:block;margin-bottom:4px;">Note (overwrite all)</label>
+        <textarea id="ceall-note" rows="3" placeholder="Leave blank to keep existing" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid #ccc;border-radius:8px;font-size:14px;background:#fff;color:#222;resize:vertical;font-family:inherit;"></textarea></div>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:18px;justify-content:flex-end;">
+      <button onclick="document.getElementById('client-edit-modal')?.remove()" style="padding:8px 18px;border-radius:8px;border:1px solid #ccc;background:#fff;font-size:13px;cursor:pointer;color:#333;">Cancel</button>
+      <button onclick="saveClientInfoAll(${JSON.stringify(names)})" style="padding:8px 20px;border-radius:8px;border:none;background:#1a5fa8;color:#fff;font-size:13px;font-weight:600;cursor:pointer;">Save ${names.length} clients</button>
+    </div>
+  </div>`;
+  document.body.appendChild(modal);
+  modal.addEventListener('click',e=>{if(e.target===modal)modal.remove();});
+}
+function saveClientInfoAll(names){
+  const company=(document.getElementById('ceall-company')?.value||'').trim();
+  const note=(document.getElementById('ceall-note')?.value||'').trim();
+  if(!company&&!note){alert('Enter at least one field to update.');return;}
+  if(!DATA.clientInfo) DATA.clientInfo={};
+  names.forEach(name=>{
+    const key=(name||'').trim().toLowerCase();
+    const existing=DATA.clientInfo[key]||{};
+    DATA.clientInfo[key]={...existing, updatedAt:todayStr()};
+    if(company) DATA.clientInfo[key].company=company;
+    if(note) DATA.clientInfo[key].note=note;
+  });
+  saveData();
+  document.getElementById('client-edit-modal')?.remove();
+  showTab('manager');
+  setTimeout(()=>filterClientRows(CLIENT_SEARCH),0);
+}
 function saveClientInfo(name, key){
   const email=(document.getElementById('cei-email')?.value||'').trim();
   const phone=(document.getElementById('cei-phone')?.value||'').trim();
@@ -13277,6 +13326,7 @@ function saveClientInfo(name, key){
   saveData();
   document.getElementById('client-edit-modal')?.remove();
   showTab('manager');
+  setTimeout(()=>filterClientRows(CLIENT_SEARCH),0);
 }
 function updateClientFlagNotice(name){
   const el = document.getElementById('client-flag-notice-new');
@@ -13727,6 +13777,7 @@ function filterClientRows(q){
   const occFilter = (document.getElementById('client-occasion-filter')||{}).value||'';
   const langFilter = (document.getElementById('client-lang-filter')||{}).value||'';
   const lastBookedFilter = (document.getElementById('client-lastbooked-filter')||{}).value||'';
+  CLIENT_SEARCH=query; CLIENT_OCC_FILTER=occFilter; CLIENT_LANG_FILTER=langFilter; CLIENT_LASTBOOKED_FILTER=lastBookedFilter;
   const now = new Date();
   const rows = document.querySelectorAll('.client-row');
   let visible = 0;
@@ -16930,22 +16981,24 @@ function renderClientsTab(){
     }).join('');
     return `${subTabsHtml}<div class="card">
       <div style="margin-bottom:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-        <input type="text" id="client-search-input" placeholder="Search by name, email, phone, or company..." oninput="${_fref}" style="flex:1;min-width:180px;max-width:280px;padding:8px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:14px;">
+        <input type="text" id="client-search-input" placeholder="Search by name, email, phone, or company..." oninput="${_fref}" value="${esc(CLIENT_SEARCH)}" style="flex:1;min-width:180px;max-width:280px;padding:8px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:14px;">
         <select id="client-occasion-filter" onchange="${_fref}" style="padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;background:var(--bg);">
-          <option value="">All occasions</option>${allOccasions.map(o=>`<option value="${esc(o)}">${esc(o)}</option>`).join('')}
+          <option value="">All occasions</option>${allOccasions.map(o=>`<option value="${esc(o)}"${o===CLIENT_OCC_FILTER?' selected':''}>${esc(o)}</option>`).join('')}
         </select>
         <select id="client-lang-filter" onchange="${_fref}" style="padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;background:var(--bg);">
-          <option value="">All languages</option><option value="english">English</option><option value="french">French</option><option value="bilingual">Bilingual</option>
+          <option value="">All languages</option><option value="english"${CLIENT_LANG_FILTER==='english'?' selected':''}>English</option><option value="french"${CLIENT_LANG_FILTER==='french'?' selected':''}>French</option><option value="bilingual"${CLIENT_LANG_FILTER==='bilingual'?' selected':''}>Bilingual</option>
         </select>
         <select id="client-lastbooked-filter" onchange="${_fref}" style="padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;background:var(--bg);">
-          <option value="">Any time</option><option value="3">3+ months ago</option><option value="6">6+ months ago</option><option value="12">12+ months ago</option><option value="24">2+ years ago</option>
+          <option value="">Any time</option><option value="3"${CLIENT_LASTBOOKED_FILTER==='3'?' selected':''}>3+ months ago</option><option value="6"${CLIENT_LASTBOOKED_FILTER==='6'?' selected':''}>6+ months ago</option><option value="12"${CLIENT_LASTBOOKED_FILTER==='12'?' selected':''}>12+ months ago</option><option value="24"${CLIENT_LASTBOOKED_FILTER==='24'?' selected':''}>2+ years ago</option>
         </select>
-        <button onclick="document.getElementById('client-search-input').value='';document.getElementById('client-occasion-filter').value='';document.getElementById('client-lang-filter').value='';document.getElementById('client-lastbooked-filter').value='';${_fref}" style="padding:7px 12px;border-radius:8px;border:1px solid #ccc;background:#fff;color:#666;font-size:13px;cursor:pointer;">Clear</button>
+        <button onclick="CLIENT_SEARCH='';CLIENT_OCC_FILTER='';CLIENT_LANG_FILTER='';CLIENT_LASTBOOKED_FILTER='';document.getElementById('client-search-input').value='';document.getElementById('client-occasion-filter').value='';document.getElementById('client-lang-filter').value='';document.getElementById('client-lastbooked-filter').value='';${_fref}" style="padding:7px 12px;border-radius:8px;border:1px solid #ccc;background:#fff;color:#666;font-size:13px;cursor:pointer;">Clear</button>
         <span id="client-search-count" style="color:var(--text-light);font-size:13px;">${allClients.length} clients · sorted A–Z</span>
       </div>
-      <div id="client-copy-emails-wrap" style="display:flex;align-items:center;justify-content:flex-end;margin-bottom:12px;">
+      <div id="client-copy-emails-wrap" style="display:flex;align-items:center;gap:8px;justify-content:flex-end;margin-bottom:12px;">
         ${allEmails.length?`<button class="btn" onclick="copyFilteredClientEmails()">Copy visible emails</button>`:''}
+        <button class="btn-ghost" onclick="openClientEditAllModal()" style="font-size:13px;padding:7px 14px;">Edit all visible</button>
       </div>
+      <script>setTimeout(()=>filterClientRows(CLIENT_SEARCH),0);</script>
       ${allClients.length?`<div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;">
         <thead><tr style="border-bottom:2px solid var(--border);text-align:left;">
           <th style="padding:8px 12px 8px 0;font-size:13px;color:var(--text-light);">Name</th>
