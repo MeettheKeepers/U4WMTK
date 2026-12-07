@@ -17433,7 +17433,7 @@ function renderEmailCampaigns(){
       ${_campPill('Recurring Clients', CAMPAIGN_AUDIENCE==='clients', "CAMPAIGN_AUDIENCE='clients';showTab('admin')")}
     </div>`;
     const typePills = `<div style="display:flex;gap:6px;margin-bottom:18px;">
-      ${_campPill('Introduction', CAMPAIGN_EMAIL_TYPE==='intro', "CAMPAIGN_EMAIL_TYPE='intro';showTab('admin')")}
+      ${_campPill(CAMPAIGN_AUDIENCE==='clients'?'Thank you/Rebooking':'Introduction', CAMPAIGN_EMAIL_TYPE==='intro', "CAMPAIGN_EMAIL_TYPE='intro';showTab('admin')")}
       ${_campPill('Follow Up 1', CAMPAIGN_EMAIL_TYPE==='fu1', "CAMPAIGN_EMAIL_TYPE='fu1';showTab('admin')")}
       ${_campPill('Follow Up 2', CAMPAIGN_EMAIL_TYPE==='fu2', "CAMPAIGN_EMAIL_TYPE='fu2';showTab('admin')")}
     </div>`;
@@ -17593,7 +17593,7 @@ function renderEmailCampaigns(){
     ${_campPill('Recurring Clients', CAMPAIGN_AUDIENCE==='clients', "CAMPAIGN_AUDIENCE='clients';showTab('admin')")}
   </div>`;
   const catTypePills = `<div style="display:flex;gap:6px;margin-bottom:18px;">
-    ${_campPill('Introduction', CAMPAIGN_EMAIL_TYPE==='intro', "CAMPAIGN_EMAIL_TYPE='intro';showTab('admin')")}
+    ${_campPill(CAMPAIGN_AUDIENCE==='clients'?'Thank you/Rebooking':'Introduction', CAMPAIGN_EMAIL_TYPE==='intro', "CAMPAIGN_EMAIL_TYPE='intro';showTab('admin')")}
     ${_campPill('Follow Up 1', CAMPAIGN_EMAIL_TYPE==='fu1', "CAMPAIGN_EMAIL_TYPE='fu1';showTab('admin')")}
     ${_campPill('Follow Up 2', CAMPAIGN_EMAIL_TYPE==='fu2', "CAMPAIGN_EMAIL_TYPE='fu2';showTab('admin')")}
   </div>`;
