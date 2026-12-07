@@ -991,6 +991,24 @@ function normalizeData(d){
     if(c.lastIncreaseDate===undefined) c.lastIncreaseDate = '';
     if(c.nextIncreaseDate===undefined) c.nextIncreaseDate = '';
   });
+  if(!d.companyCreditCards) d.companyCreditCards = [
+    {id:1, name:'PC Financial Mastercard', network:'mastercard', color:'navy', categories:[
+      {label:'Animal Food or Staff Food', stores:'Loblaws, Independent, Shoppers Drug Mart, Costco, No Frills, Real Canadian Superstore'},
+      {label:'Fuel', stores:'Mobil or Esso'}
+    ], note:''},
+    {id:2, name:'Triangle Mastercard', network:'mastercard', color:'red', categories:[
+      {label:'Supplies', stores:'Canadian Tire, Party City, Mark\'s Work, Sports Check'},
+      {label:'Fuel', stores:'Canadian Tire Gas, Petro-Canada'}
+    ], note:''},
+    {id:3, name:'American Express', network:'amex', color:'cobalt', categories:[
+      {label:'Travel', stores:'Hotels or flights'},
+      {label:'Fuel', stores:'Esso, Shell, Ultramar'}
+    ], note:''},
+    {id:4, name:'Simplii Financial Visa', network:'visa', color:'coral', categories:[
+      {label:'General Use', stores:'Can be used anywhere'},
+      {label:'Fuel', stores:'Can be used anywhere'}
+    ], note:''}
+  ];
   if(!d.ongoingBills) d.ongoingBills = { startingBalance:0, items:[], summaryItems:[] };
   if(d.ongoingBills.startingBalance===undefined) d.ongoingBills.startingBalance=0;
   if(!Array.isArray(d.ongoingBills.items)) d.ongoingBills.items=[];
@@ -3541,6 +3559,7 @@ const WELCOME_TABS = [
   {id:'safety', label:'Health & Safety'},
   {id:'soundsystems', label:'Sound Systems'},
   {id:'shows', label:'Shows & Presentations'},
+  {id:'creditcards', label:'Company Credit Cards'},
   {id:'orgchart', label:'Team Roles'}
 ];
 let WELCOME_TAB = 'about';
@@ -3598,6 +3617,152 @@ function toggleTrainingPlanRole(role){
   saveData(); showTab('welcome');
 }
 
+const CC_GRADIENTS = {
+  navy:   'linear-gradient(135deg, #1a3a6b 0%, #0d47a1 100%)',
+  red:    'linear-gradient(135deg, #b71c1c 0%, #e53935 100%)',
+  cobalt: 'linear-gradient(135deg, #1a237e 0%, #1565c0 55%, #0097a7 100%)',
+  coral:  'linear-gradient(135deg, #c0392b 0%, #e5534b 100%)',
+  black:  'linear-gradient(135deg, #1a1a2e 0%, #16213e 100%)',
+  gold:   'linear-gradient(135deg, #7b5e00 0%, #c89b0a 100%)',
+  green:  'linear-gradient(135deg, #1b5e20 0%, #2e7d32 100%)',
+  purple: 'linear-gradient(135deg, #4a148c 0%, #7b1fa2 100%)',
+};
+const CC_COLOR_LABELS = {navy:'Navy Blue', red:'Red', cobalt:'Cobalt Blue', coral:'Coral Red', black:'Black', gold:'Gold', green:'Forest Green', purple:'Purple'};
+
+function _ccNetworkSvg(network){
+  if(network === 'mastercard') return `<svg width="44" height="28" viewBox="0 0 44 28"><circle cx="16" cy="14" r="12" fill="#eb001b" opacity=".9"/><circle cx="28" cy="14" r="12" fill="#f79e1b" opacity=".9"/><path d="M22 5.3a12 12 0 0 1 0 17.4A12 12 0 0 1 22 5.3z" fill="#ff5f00" opacity=".9"/></svg>`;
+  if(network === 'visa')       return `<svg width="52" height="18" viewBox="0 0 52 18"><text x="0" y="16" font-family="Arial" font-weight="900" font-style="italic" font-size="20" fill="white" letter-spacing="1">VISA</text></svg>`;
+  if(network === 'amex')       return `<svg width="56" height="22" viewBox="0 0 56 22"><text x="0" y="18" font-family="Arial" font-weight="700" font-size="13" fill="white" letter-spacing="2">AMERICAN</text><text x="0" y="30" font-family="Arial" font-weight="700" font-size="13" fill="white" letter-spacing="2.5">EXPRESS</text></svg>`;
+  return '';
+}
+
+function renderCreditCardMockup(card){
+  const grad = CC_GRADIENTS[card.color] || CC_GRADIENTS.navy;
+  const networkSvg = _ccNetworkSvg(card.network);
+  return `<div style="width:320px;height:200px;border-radius:18px;background:${grad};color:#fff;padding:22px 26px;position:relative;box-shadow:0 12px 36px rgba(0,0,0,.35);flex-shrink:0;overflow:hidden;">
+    <div style="position:absolute;top:-40px;right:-40px;width:160px;height:160px;border-radius:50%;background:rgba(255,255,255,.07);"></div>
+    <div style="position:absolute;bottom:-50px;left:-30px;width:180px;height:180px;border-radius:50%;background:rgba(255,255,255,.05);"></div>
+    <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;opacity:.85;margin-bottom:14px;">${esc(card.name)}</div>
+    <div style="width:38px;height:28px;border-radius:5px;background:linear-gradient(135deg,#c8a000,#f0c830);border:1px solid rgba(255,255,255,.2);margin-bottom:14px;position:relative;">
+      <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:20px;height:14px;border:1px solid rgba(0,0,0,.25);border-radius:2px;"></div>
+    </div>
+    <div style="font-size:15px;letter-spacing:3.5px;font-family:'Courier New',monospace;opacity:.9;margin-bottom:16px;">•••• •••• •••• ••••</div>
+    <div style="display:flex;justify-content:space-between;align-items:flex-end;">
+      <div>
+        <div style="font-size:9px;text-transform:uppercase;letter-spacing:1px;opacity:.65;margin-bottom:3px;">Card Holder</div>
+        <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;">MEET THE KEEPERS</div>
+      </div>
+      <div style="opacity:.95;">${networkSvg}</div>
+    </div>
+  </div>`;
+}
+
+function renderWelcomeCreditCards(){
+  const cards = DATA.companyCreditCards || [];
+  if(!cards.length) return '<div class="empty">No company credit cards on file yet.</div>';
+  return cards.map(card=>{
+    const catHtml = (card.categories||[]).map(c=>`
+      <div style="margin-bottom:10px;">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#1a5fa8;margin-bottom:3px;">${esc(c.label)}</div>
+        <div style="font-size:14px;color:#333;">${esc(c.stores)}</div>
+      </div>`).join('');
+    return `<div style="display:flex;gap:28px;align-items:flex-start;flex-wrap:wrap;padding:24px;background:#fff;border-radius:16px;border:1px solid #e0e8f4;box-shadow:0 2px 12px rgba(0,0,0,.07);margin-bottom:16px;">
+      ${renderCreditCardMockup(card)}
+      <div style="flex:1;min-width:220px;">
+        <h3 style="margin:0 0 14px;font-size:17px;color:#1a1a1a;">${esc(card.name)}</h3>
+        ${catHtml}
+        ${card.note ? `<div style="margin-top:10px;padding:8px 12px;background:#f4f8ff;border-radius:8px;font-size:13px;color:#555;">${esc(card.note)}</div>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function openCompanyCardModal(id){
+  const existing = id ? (DATA.companyCreditCards||[]).find(c=>c.id===id) : null;
+  const card = existing || {id:null, name:'', network:'mastercard', color:'navy', categories:[], note:''};
+  const catRowsHtml = (card.categories||[]).map((c,i)=>`
+    <div class="cc-cat-row" style="display:flex;gap:8px;margin-bottom:8px;" data-idx="${i}">
+      <input type="text" placeholder="Category (e.g. Fuel)" value="${esc(c.label)}" data-field="label" style="flex:1;padding:7px 10px;border:1px solid #ccc;border-radius:7px;font-size:13px;">
+      <input type="text" placeholder="Stores / description" value="${esc(c.stores)}" data-field="stores" style="flex:2;padding:7px 10px;border:1px solid #ccc;border-radius:7px;font-size:13px;">
+      <button onclick="this.closest('.cc-cat-row').remove()" style="padding:0 10px;border-radius:7px;border:1px solid #e44;background:#fff;color:#e44;cursor:pointer;font-size:16px;" title="Remove">×</button>
+    </div>`).join('');
+  const colorOpts = Object.entries(CC_COLOR_LABELS).map(([k,v])=>`<option value="${k}"${card.color===k?' selected':''}>${v}</option>`).join('');
+  const modal = document.createElement('div');
+  modal.id = 'cc-edit-modal';
+  modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9000;display:flex;align-items:center;justify-content:center;padding:16px;';
+  modal.innerHTML = `<div style="background:#fff;border-radius:16px;padding:28px 28px 24px;width:100%;max-width:580px;max-height:90vh;overflow-y:auto;box-shadow:0 8px 40px rgba(0,0,0,.28);">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+      <h3 style="margin:0;font-size:18px;">${id ? 'Edit' : 'Add'} Company Credit Card</h3>
+      <button onclick="document.getElementById('cc-edit-modal').remove()" style="background:none;border:none;font-size:22px;cursor:pointer;color:#888;">×</button>
+    </div>
+    <div style="margin-bottom:14px;">
+      <label style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#666;display:block;margin-bottom:5px;">Card Name</label>
+      <input id="cc-name" type="text" value="${esc(card.name)}" placeholder="e.g. PC Financial Mastercard" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1.5px solid #ccc;border-radius:8px;font-size:14px;">
+    </div>
+    <div style="display:flex;gap:12px;margin-bottom:14px;">
+      <div style="flex:1;">
+        <label style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#666;display:block;margin-bottom:5px;">Network</label>
+        <select id="cc-network" style="width:100%;padding:9px 10px;border:1.5px solid #ccc;border-radius:8px;font-size:14px;background:#fff;">
+          <option value="mastercard"${card.network==='mastercard'?' selected':''}>Mastercard</option>
+          <option value="visa"${card.network==='visa'?' selected':''}>Visa</option>
+          <option value="amex"${card.network==='amex'?' selected':''}>American Express</option>
+        </select>
+      </div>
+      <div style="flex:1;">
+        <label style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#666;display:block;margin-bottom:5px;">Card Color</label>
+        <select id="cc-color" style="width:100%;padding:9px 10px;border:1.5px solid #ccc;border-radius:8px;font-size:14px;background:#fff;">${colorOpts}</select>
+      </div>
+    </div>
+    <div style="margin-bottom:6px;">
+      <label style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#666;display:block;margin-bottom:8px;">Where To Use It</label>
+      <div id="cc-cats">${catRowsHtml}</div>
+      <button onclick="document.getElementById('cc-cats').insertAdjacentHTML('beforeend','<div class=\\"cc-cat-row\\" style=\\"display:flex;gap:8px;margin-bottom:8px;\\"><input type=\\"text\\" placeholder=\\"Category\\" data-field=\\"label\\" style=\\"flex:1;padding:7px 10px;border:1px solid #ccc;border-radius:7px;font-size:13px;\\"><input type=\\"text\\" placeholder=\\"Stores / description\\" data-field=\\"stores\\" style=\\"flex:2;padding:7px 10px;border:1px solid #ccc;border-radius:7px;font-size:13px;\\"><button onclick=\\"this.closest(\\'.cc-cat-row\\').remove()\\" style=\\"padding:0 10px;border-radius:7px;border:1px solid #e44;background:#fff;color:#e44;cursor:pointer;font-size:16px;\\" title=\\"Remove\\">×</button></div>')" style="padding:6px 14px;border-radius:8px;border:1.5px dashed #aaa;background:none;color:#555;font-size:13px;cursor:pointer;margin-bottom:14px;">+ Add Row</button>
+    </div>
+    <div style="margin-bottom:20px;">
+      <label style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#666;display:block;margin-bottom:5px;">Note (optional)</label>
+      <input id="cc-note" type="text" value="${esc(card.note||'')}" placeholder="e.g. Submit all receipts to Kyle" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1.5px solid #ccc;border-radius:8px;font-size:14px;">
+    </div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;">
+      ${id ? `<button onclick="deleteCompanyCard(${id})" style="padding:9px 18px;border-radius:8px;border:1px solid #e44;background:#fff;color:#e44;font-size:13px;cursor:pointer;margin-right:auto;">Delete Card</button>` : ''}
+      <button onclick="document.getElementById('cc-edit-modal').remove()" style="padding:9px 18px;border-radius:8px;border:1.5px solid #ccc;background:#fff;color:#555;font-size:13px;cursor:pointer;">Cancel</button>
+      <button onclick="saveCompanyCard(${id||'null'})" style="padding:9px 20px;border-radius:8px;border:none;background:#1a5fa8;color:#fff;font-size:13px;font-weight:600;cursor:pointer;">Save Card</button>
+    </div>
+  </div>`;
+  document.body.appendChild(modal);
+}
+function saveCompanyCard(id){
+  const name = document.getElementById('cc-name').value.trim();
+  if(!name){ alert('Card name is required.'); return; }
+  const network = document.getElementById('cc-network').value;
+  const color   = document.getElementById('cc-color').value;
+  const note    = document.getElementById('cc-note').value.trim();
+  const catRows = document.querySelectorAll('#cc-cats .cc-cat-row');
+  const categories = [];
+  catRows.forEach(row=>{
+    const lbl = (row.querySelector('[data-field="label"]')||{}).value||'';
+    const sts = (row.querySelector('[data-field="stores"]')||{}).value||'';
+    if(lbl.trim()||sts.trim()) categories.push({label:lbl.trim(), stores:sts.trim()});
+  });
+  if(!DATA.companyCreditCards) DATA.companyCreditCards = [];
+  if(id){
+    const c = DATA.companyCreditCards.find(x=>x.id===id);
+    if(c){ c.name=name; c.network=network; c.color=color; c.categories=categories; c.note=note; }
+  } else {
+    const newId = Date.now();
+    DATA.companyCreditCards.push({id:newId, name, network, color, categories, note});
+  }
+  saveData();
+  document.getElementById('cc-edit-modal')?.remove();
+  showTab('manager');
+}
+function deleteCompanyCard(id){
+  if(!confirm('Delete this credit card?')) return;
+  DATA.companyCreditCards = (DATA.companyCreditCards||[]).filter(c=>c.id!==id);
+  saveData();
+  document.getElementById('cc-edit-modal')?.remove();
+  showTab('manager');
+}
+
 function renderWelcome(){
   const allTabs = getAllWelcomeTabs();
   // If WELCOME_TAB is 'quiz' but quiz tab is no longer visible (e.g. after result cleared), fallback to 'about'
@@ -3614,6 +3779,16 @@ function renderWelcome(){
         <div class="detail-tabs">${tabsHtml}</div>
       </div>
       ${renderQuizWelcomeTab()}`;
+  }
+
+  // Company Credit Cards tab
+  if(WELCOME_TAB === 'creditcards'){
+    return `<div class="card">
+      <h2>Company Credit Cards</h2>
+      <div class="detail-tabs">${tabsHtml}</div>
+      <p style="color:#555;font-size:14px;margin-bottom:20px;">Use the correct card for each purchase type. Always keep your receipts.</p>
+      ${renderWelcomeCreditCards()}
+    </div>`;
   }
 
   // Org chart tab — always view-only here; editing is in Manager tab
@@ -18504,6 +18679,23 @@ function renderManager(){
         <h2>Team Roles</h2>
         <div class="sub" style="margin-bottom:14px;">This is what staff see on the Team Roles tab (view-only for them). Edit boxes and tiers here — changes save automatically.</div>
         ${renderWelcomeOrgChart(true)}
+      </div>
+      <div class="card">
+        <h2>Company Credit Cards</h2>
+        <div class="sub" style="margin-bottom:14px;">These are what staff see on the Company Credit Cards tab. Add, edit or remove cards and their usage categories here.</div>
+        ${(DATA.companyCreditCards||[]).map(card=>`
+          <div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #eee;">
+            <div style="width:14px;height:14px;border-radius:50%;background:${(CC_GRADIENTS[card.color]||CC_GRADIENTS.navy)};flex-shrink:0;"></div>
+            <div style="flex:1;">
+              <strong style="font-size:14px;">${esc(card.name)}</strong>
+              <span style="font-size:12px;color:#888;margin-left:8px;text-transform:capitalize;">${esc(card.network)} &bull; ${(CC_COLOR_LABELS[card.color]||card.color)}</span>
+            </div>
+            <span style="font-size:12px;color:#888;">${(card.categories||[]).length} categor${(card.categories||[]).length===1?'y':'ies'}</span>
+            <button class="btn-small" onclick="openCompanyCardModal(${card.id})">Edit</button>
+          </div>`).join('')}
+        <div style="margin-top:14px;">
+          <button class="btn-small" onclick="openCompanyCardModal(null)">+ Add Card</button>
+        </div>
       </div>
       ${renderSupervisorAccessPanel('welcome')}
     `;
