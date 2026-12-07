@@ -14249,6 +14249,7 @@ function _upcomingShowMatchesFilter(s, f){
   if(f==='missing_vehicle')   return !s.vehicle || s.vehicle.trim().length === 0;
   if(f==='missing_location')  return !s.address || s.address.trim().length < 5;
   if(f==='missing_travel')    return !s.travelMinutes || s.travelMinutes === 0;
+  if(f==='missing_km')        return s.address && s.address.trim().length >= 5 && (s.travelKm == null);
   if(f==='deposit_owing')     return _fairsDepositOwing(s);
   if(f==='conflicts')         return !s.staffNames.length || !s.showTypes.length
                                  || !s.vehicle || s.vehicle.trim().length === 0
@@ -14265,6 +14266,7 @@ function _archiveShowMatchesFilter(s, f){
   if(f==='not_completed')    return showStatus(s)!=='completed' && showStatus(s)!=='cancelled';
   if(f==='missing_location') return !s.address || s.address.trim().length < 5;
   if(f==='missing_travel')   return !s.travelMinutes || s.travelMinutes === 0;
+  if(f==='missing_km')       return s.address && s.address.trim().length >= 5 && (s.travelKm == null);
   if(f==='missing_region')   return !s.region || s.region.trim().length === 0;
   if(f==='conflicts')        return !s.staffNames.length || !s.showTypes.length
                                  || (needsOcc && (!s.occasion||s.occasion==='Unknown'))
@@ -18221,6 +18223,7 @@ function renderManager(){
             missing_vehicle:  pool.filter(s=>_upcomingShowMatchesFilter(s,'missing_vehicle')).length,
             missing_location: pool.filter(s=>_upcomingShowMatchesFilter(s,'missing_location')).length,
             missing_travel:   pool.filter(s=>_upcomingShowMatchesFilter(s,'missing_travel')).length,
+            missing_km:       pool.filter(s=>_upcomingShowMatchesFilter(s,'missing_km')).length,
             deposit_owing:    pool.filter(s=>_upcomingShowMatchesFilter(s,'deposit_owing')).length,
             conflicts:        pool.filter(s=>_upcomingShowMatchesFilter(s,'conflicts')).length,
           };
@@ -18237,6 +18240,7 @@ function renderManager(){
             ${btn('missing_vehicle',  'Missing Vehicle',     '#b05000', '#e07020')}
             ${btn('missing_location', 'Missing Location',    '#1a5fa8', '#3b82f6')}
             ${btn('missing_travel',   'Missing Travel Time',   '#1a7a5e', '#1a7a5e')}
+            ${btn('missing_km',       'Missing Distance (km)', '#6b3800', '#c47a1a')}
             ${btn('deposit_owing',    'Deposit/Balance Owing', '#1a5a40', '#7dcfb0')}
             ${btn('conflicts',        'Has Issues',            '#c0453a', '#c0453a')}
             ${UPCOMING_SHOW_FILTER?`<button onclick="setUpcomingFilter(null)" style="padding:4px 10px;border-radius:16px;border:1px solid #ccc;background:#fff;color:#666;font-size:12px;cursor:pointer;">Clear ×</button>`:''}
@@ -18253,6 +18257,7 @@ function renderManager(){
             conflicts:        pool.filter(s=>_archiveShowMatchesFilter(s,'conflicts')).length,
             missing_location: pool.filter(s=>_archiveShowMatchesFilter(s,'missing_location')).length,
             missing_travel:   pool.filter(s=>_archiveShowMatchesFilter(s,'missing_travel')).length,
+            missing_km:       pool.filter(s=>_archiveShowMatchesFilter(s,'missing_km')).length,
             missing_region:   pool.filter(s=>_archiveShowMatchesFilter(s,'missing_region')).length,
           };
           const btn = (key, label, activeColor, dotColor) => {
@@ -18269,6 +18274,7 @@ function renderManager(){
             ${btn('conflicts',        'Has Issues',       '#7c3fad', '#7c3fad')}
             ${btn('missing_location', 'Missing Location', '#b05000', '#e07020')}
             ${btn('missing_travel',   'Missing Travel Time', '#1a7a5e', '#1a7a5e')}
+            ${btn('missing_km',       'Missing Distance (km)', '#6b3800', '#c47a1a')}
             ${btn('missing_region',   'Missing Region',   '#555555', '#b0b0b0')}
             ${ARCHIVE_SHOW_FILTER?`<button onclick="setArchiveFilter(null)" style="padding:4px 10px;border-radius:16px;border:1px solid #ccc;background:#fff;color:#666;font-size:12px;cursor:pointer;">Clear ×</button>`:''}
           </div>`;
