@@ -1415,6 +1415,7 @@ function normalizeData(d){
   if(!Array.isArray(d.nonprofitRows)) d.nonprofitRows = [];
   if(!Array.isArray(d.nonprofit.boardMembers)) d.nonprofit.boardMembers = [];
   if(d.nonprofit.bylaws===undefined) d.nonprofit.bylaws = '';
+  if(!d.nonprofit.incorporationDocs) d.nonprofit.incorporationDocs = {};
   if(!Array.isArray(d.familyFunFest)) d.familyFunFest = [];
   if(!d.roleDescriptions || typeof d.roleDescriptions !== 'object') d.roleDescriptions = {};
   STAFF_SPECIALTIES.forEach(r=>{ if(d.roleDescriptions[r]===undefined) d.roleDescriptions[r]=''; });
@@ -4384,16 +4385,58 @@ function toggleNonProfitAccess(name, checked){
   else { DATA.nonprofit.access = DATA.nonprofit.access.filter(n=>n!==name); }
   saveData(); buildTabs();
 }
+function _incorporationDuration(){
+  const inc = new Date('2024-10-10T00:00:00');
+  const now = new Date();
+  let years = now.getFullYear() - inc.getFullYear();
+  let months = now.getMonth() - inc.getMonth();
+  if(months < 0){ years--; months += 12; }
+  const yPart = years > 0 ? `${years} year${years!==1?'s':''}` : '';
+  const mPart = months > 0 ? `${months} month${months!==1?'s':''}` : '';
+  return [yPart, mPart].filter(Boolean).join(', ') || 'less than a month';
+}
+async function uploadNonprofitDoc(docKey, callerTab){
+  const input = document.getElementById('np-doc-input-'+docKey);
+  if(!input || !input.files[0]){ alert('Please choose a PDF file first.'); return; }
+  const file = input.files[0];
+  const btn = document.getElementById('np-doc-btn-'+docKey);
+  if(btn){ btn.textContent='Uploading…'; btn.disabled=true; }
+  const path = 'nonprofit-docs/'+docKey+'-'+Date.now()+'.pdf';
+  const { error } = await sb.storage.from('vehicle-documents').upload(path, file, { upsert: true, contentType: 'application/pdf' });
+  if(error){ alert('Upload failed: '+error.message); if(btn){ btn.textContent='Upload'; btn.disabled=false; } return; }
+  const { data: urlData } = sb.storage.from('vehicle-documents').getPublicUrl(path);
+  if(!DATA.nonprofit.incorporationDocs) DATA.nonprofit.incorporationDocs = {};
+  DATA.nonprofit.incorporationDocs[docKey] = { fileName: file.name, storagePath: path, fileUrl: urlData.publicUrl };
+  saveData();
+  showTab(callerTab||'nonprofit');
+}
+async function deleteNonprofitDoc(docKey, callerTab){
+  const docs = DATA.nonprofit.incorporationDocs || {};
+  const doc = docs[docKey];
+  if(!doc) return;
+  if(doc.storagePath) await sb.storage.from('vehicle-documents').remove([doc.storagePath]);
+  delete DATA.nonprofit.incorporationDocs[docKey];
+  saveData();
+  showTab(callerTab||'nonprofit');
+}
 function renderNonProfit(){
   const isMgr = isManagerLogin();
   const loggedIn = CURRENT_LOGIN ? CURRENT_LOGIN.name : '';
   const nonMgr = (DATA.team||[]).filter(m=>!m.archived);
   const access = (DATA.nonprofit && DATA.nonprofit.access) || [];
 
-  const subTabs = [{id:'admin',label:'Admin'},{id:'board',label:'Board Members'},{id:'bylaws',label:'By-laws'}];
+  const subTabs = [
+    {id:'admin',label:'Admin'},
+    {id:'board',label:'Board Members'},
+    {id:'bylaws',label:'By-laws'},
+    {id:'articles',label:'Articles of Incorporation'},
+    {id:'constitution',label:'Incorporation Constitution'},
+    {id:'infosheet',label:'Information Sheet'}
+  ];
   if(!subTabs.find(t=>t.id===NONPROFIT_SUBTAB)) NONPROFIT_SUBTAB='admin';
-  const subNav = `<div style="display:flex;gap:0;border-bottom:2px solid var(--border);margin-bottom:16px;">
-    ${subTabs.map(t=>`<button onclick="NONPROFIT_SUBTAB='${t.id}';showTab('nonprofit')" style="padding:8px 20px;background:none;border:none;cursor:pointer;font-size:14px;font-weight:600;border-bottom:${NONPROFIT_SUBTAB===t.id?'2px solid var(--accent)':'2px solid transparent'};color:${NONPROFIT_SUBTAB===t.id?'var(--accent)':'#666'};margin-bottom:-2px;">${t.label}</button>`).join('')}
+  const incDocs = (DATA.nonprofit && DATA.nonprofit.incorporationDocs) || {};
+  const subNav = `<div style="display:flex;flex-wrap:wrap;gap:0;border-bottom:2px solid var(--border);margin-bottom:16px;">
+    ${subTabs.map(t=>`<button onclick="NONPROFIT_SUBTAB='${t.id}';showTab('nonprofit')" style="padding:8px 16px;background:none;border:none;cursor:pointer;font-size:13px;font-weight:600;border-bottom:${NONPROFIT_SUBTAB===t.id?'2px solid var(--accent)':'2px solid transparent'};color:${NONPROFIT_SUBTAB===t.id?'var(--accent)':'#666'};margin-bottom:-2px;">${t.label}</button>`).join('')}
   </div>`;
 
   let body = '';
@@ -4481,11 +4524,43 @@ function renderNonProfit(){
     body = `
       ${isMgr ? `<div class="sub" style="margin-bottom:10px;">To edit the by-laws, go to <strong>Manager → U4W Non-Profit Organization</strong>.</div>` : ''}
       ${content ? `<div class="welcome-content">${content}</div>` : '<div class="empty">No by-laws posted yet.</div>'}`;
+
+  } else if(NONPROFIT_SUBTAB === 'articles' || NONPROFIT_SUBTAB === 'constitution' || NONPROFIT_SUBTAB === 'infosheet'){
+    const docMeta = {
+      articles:     { label: 'Articles of Incorporation',    key: 'articles' },
+      constitution: { label: 'Incorporation Constitution',   key: 'constitution' },
+      infosheet:    { label: 'Information Sheet',            key: 'infosheet' }
+    };
+    const dm = docMeta[NONPROFIT_SUBTAB];
+    const doc = incDocs[dm.key] || null;
+    body = `
+      <div style="margin-bottom:14px;">
+        <div style="font-size:14px;color:#555;margin-bottom:12px;">${dm.label} for Unite for Wildlife Non-Profit Organization.</div>
+        ${doc ? `
+          <div style="display:flex;align-items:center;gap:12px;padding:14px 16px;border:1px solid var(--border);border-radius:10px;background:var(--surface);margin-bottom:12px;">
+            <span style="font-size:22px;">📄</span>
+            <div style="flex:1;">
+              <div style="font-weight:600;font-size:14px;">${esc(doc.fileName)}</div>
+            </div>
+            <a href="${esc(doc.fileUrl)}" target="_blank" class="btn-small" style="text-decoration:none;">View PDF</a>
+            ${isMgr ? `<button class="btn-ghost" style="color:var(--red);font-size:12px;padding:2px 10px;" onclick="deleteNonprofitDoc('${dm.key}','nonprofit')">Remove</button>` : ''}
+          </div>
+        ` : `<div class="empty" style="margin-bottom:12px;">No document uploaded yet.</div>`}
+        ${isMgr ? `
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <input type="file" id="np-doc-input-${dm.key}" accept=".pdf" style="font-size:13px;">
+            <button id="np-doc-btn-${dm.key}" class="btn-small" onclick="uploadNonprofitDoc('${dm.key}','nonprofit')">Upload PDF</button>
+          </div>
+        ` : ''}
+      </div>`;
   }
 
   return `
     <div class="card">
       <h2>U4W Non-Profit Organization</h2>
+      <div style="font-size:13px;color:#666;margin-bottom:14px;padding:8px 12px;background:var(--surface);border-radius:8px;border:1px solid var(--border);">
+        Incorporated <strong>October 10, 2024</strong> &mdash; <span style="color:var(--accent);font-weight:600;">${_incorporationDuration()} running</span>
+      </div>
       ${subNav}
       ${body}
     </div>
@@ -21189,6 +21264,32 @@ function renderManager(){
             ${richToolbarFull('np-bylaws-editor-mgr')}
             <div class="welcome-editor" id="np-bylaws-editor-mgr" contenteditable="true" onblur="saveNonprofitBylaws()" style="min-height:300px;">${(DATA.nonprofit && DATA.nonprofit.bylaws)||''}</div>
           </div>
+        </div>
+        <div class="card">
+          <h2 style="margin-bottom:4px;">Incorporation Documents</h2>
+          <div class="sub" style="margin-bottom:16px;">Upload official documents. Staff with access can view them in the U4W Non-Profit tab.</div>
+          ${[
+            {key:'articles',    label:'Articles of Incorporation'},
+            {key:'constitution',label:'Incorporation Constitution'},
+            {key:'infosheet',   label:'Information Sheet'}
+          ].map(dm=>{
+            const incDocsM = (DATA.nonprofit && DATA.nonprofit.incorporationDocs) || {};
+            const doc = incDocsM[dm.key] || null;
+            return `<div style="border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:12px;">
+              <div style="font-weight:700;font-size:14px;margin-bottom:10px;">${dm.label}</div>
+              ${doc ? `
+                <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap;">
+                  <span style="font-size:13px;color:#555;flex:1;">${esc(doc.fileName)}</span>
+                  <a href="${esc(doc.fileUrl)}" target="_blank" class="btn-ghost" style="font-size:12px;padding:3px 10px;text-decoration:none;">View</a>
+                  <button class="btn-ghost" style="color:var(--red);font-size:12px;padding:3px 10px;" onclick="deleteNonprofitDoc('${dm.key}','manager')">Remove</button>
+                </div>
+              ` : `<div style="font-size:13px;color:#999;margin-bottom:10px;">No file uploaded.</div>`}
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <input type="file" id="np-doc-input-${dm.key}" accept=".pdf" style="font-size:13px;">
+                <button id="np-doc-btn-${dm.key}" class="btn-small" onclick="uploadNonprofitDoc('${dm.key}','manager')">${doc?'Replace PDF':'Upload PDF'}</button>
+              </div>
+            </div>`;
+          }).join('')}
         </div>`;
     }
   } else if(MANAGER_TAB === 'campaigns'){
