@@ -992,19 +992,19 @@ function normalizeData(d){
     if(c.nextIncreaseDate===undefined) c.nextIncreaseDate = '';
   });
   if(!d.companyCreditCards) d.companyCreditCards = [
-    {id:1, name:'PC Financial Mastercard', network:'mastercard', color:'navy', categories:[
+    {id:1, name:'PC Financial Mastercard', network:'mastercard', color:'navy', photo:'cards/card-pcfinancial.png', categories:[
       {label:'Animal Food or Staff Food', stores:'Loblaws, Independent, Shoppers Drug Mart, Costco, No Frills, Real Canadian Superstore'},
       {label:'Fuel', stores:'Mobil or Esso'}
     ], note:''},
-    {id:2, name:'Triangle Mastercard', network:'mastercard', color:'red', categories:[
+    {id:2, name:'Triangle Mastercard', network:'mastercard', color:'red', photo:'cards/card-triangle.png', categories:[
       {label:'Supplies', stores:'Canadian Tire, Party City, Mark\'s Work, Sports Check'},
       {label:'Fuel', stores:'Canadian Tire Gas, Petro-Canada'}
     ], note:''},
-    {id:3, name:'American Express', network:'amex', color:'cobalt', categories:[
+    {id:3, name:'American Express', network:'amex', color:'cobalt', photo:'cards/card-amex.png', categories:[
       {label:'Travel', stores:'Hotels or flights'},
       {label:'Fuel', stores:'Esso, Shell, Ultramar'}
     ], note:''},
-    {id:4, name:'Simplii Financial Visa', network:'visa', color:'coral', categories:[
+    {id:4, name:'Simplii Financial Visa', network:'visa', color:'coral', photo:'cards/card-simplii.png', categories:[
       {label:'General Use', stores:'Can be used anywhere'},
       {label:'Fuel', stores:'Can be used anywhere'}
     ], note:''}
@@ -3637,22 +3637,21 @@ function _ccNetworkSvg(network){
 }
 
 function renderCreditCardMockup(card){
+  if(card.photo){
+    return `<div style="flex-shrink:0;">
+      <img src="${esc(card.photo)}" alt="${esc(card.name)}" style="width:160px;height:auto;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.3);display:block;">
+    </div>`;
+  }
   const grad = CC_GRADIENTS[card.color] || CC_GRADIENTS.navy;
   const networkSvg = _ccNetworkSvg(card.network);
-  return `<div style="width:320px;height:200px;border-radius:18px;background:${grad};color:#fff;padding:22px 26px;position:relative;box-shadow:0 12px 36px rgba(0,0,0,.35);flex-shrink:0;overflow:hidden;">
-    <div style="position:absolute;top:-40px;right:-40px;width:160px;height:160px;border-radius:50%;background:rgba(255,255,255,.07);"></div>
-    <div style="position:absolute;bottom:-50px;left:-30px;width:180px;height:180px;border-radius:50%;background:rgba(255,255,255,.05);"></div>
-    <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;opacity:.85;margin-bottom:14px;">${esc(card.name)}</div>
-    <div style="width:38px;height:28px;border-radius:5px;background:linear-gradient(135deg,#c8a000,#f0c830);border:1px solid rgba(255,255,255,.2);margin-bottom:14px;position:relative;">
-      <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:20px;height:14px;border:1px solid rgba(0,0,0,.25);border-radius:2px;"></div>
-    </div>
-    <div style="font-size:15px;letter-spacing:3.5px;font-family:'Courier New',monospace;opacity:.9;margin-bottom:16px;">•••• •••• •••• ••••</div>
+  return `<div style="width:160px;height:100px;border-radius:10px;background:${grad};color:#fff;padding:12px 14px;position:relative;box-shadow:0 6px 20px rgba(0,0,0,.3);flex-shrink:0;overflow:hidden;">
+    <div style="position:absolute;top:-20px;right:-20px;width:80px;height:80px;border-radius:50%;background:rgba(255,255,255,.07);"></div>
+    <div style="font-size:9px;font-weight:700;letter-spacing:1px;text-transform:uppercase;opacity:.85;margin-bottom:8px;">${esc(card.name)}</div>
+    <div style="width:22px;height:16px;border-radius:3px;background:linear-gradient(135deg,#c8a000,#f0c830);margin-bottom:8px;"></div>
+    <div style="font-size:9px;letter-spacing:2px;font-family:'Courier New',monospace;opacity:.9;margin-bottom:8px;">•••• •••• ••••</div>
     <div style="display:flex;justify-content:space-between;align-items:flex-end;">
-      <div>
-        <div style="font-size:9px;text-transform:uppercase;letter-spacing:1px;opacity:.65;margin-bottom:3px;">Card Holder</div>
-        <div style="font-size:11px;font-weight:700;letter-spacing:1.5px;">MEET THE KEEPERS</div>
-      </div>
-      <div style="opacity:.95;">${networkSvg}</div>
+      <div style="font-size:7px;font-weight:700;letter-spacing:1px;opacity:.8;">MEET THE KEEPERS</div>
+      <div style="opacity:.95;transform:scale(0.6);transform-origin:right bottom;">${_ccNetworkSvg(card.network)}</div>
     </div>
   </div>`;
 }
