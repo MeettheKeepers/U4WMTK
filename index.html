@@ -1423,6 +1423,13 @@ function normalizeData(d){
   if(!Array.isArray(d.foundation.customTabs)) d.foundation.customTabs = [];
   if(!d.foundation.tabAccess) d.foundation.tabAccess = {};
   if(!Array.isArray(d.foundation.access)) d.foundation.access = [];
+  if(!Array.isArray(d.u4wSponsors)) d.u4wSponsors = [];
+  if(!Array.isArray(d.u4wSponsorCategories)) d.u4wSponsorCategories = [
+    {id:1, label:'Animals', items:[]},
+    {id:2, label:'Groceries', items:[]},
+    {id:3, label:'Habitat', items:[]},
+    {id:4, label:'General Fund', items:[]}
+  ];
   (d.foundation.customTabs||[]).forEach(ct=>{ if(ct.editable===undefined) ct.editable=false; });
   if(!d.wildlifeShow) d.wildlifeShow = { access: [], videos: [], notes: '' };
   if(!Array.isArray(d.wildlifeShow.access)) d.wildlifeShow.access = [];
@@ -4219,6 +4226,146 @@ function hasNonProfitAccess(){
   if(!myName) return false;
   return ((DATA.nonprofit && DATA.nonprofit.access) || []).includes(myName);
 }
+// ── U4W Sponsorship CRUD ──────────────────────────────────────────────────
+function openSponsorModal(id){
+  const existing = id ? (DATA.u4wSponsors||[]).find(s=>s.id===id) : null;
+  const sp = existing || {id:null,name:'',email:'',phone:'',tier:10,categoryId:null,item:'',startDate:todayStr(),endDate:'indefinite',notes:''};
+  const cats = DATA.u4wSponsorCategories || [];
+  const catOpts = cats.map(c=>`<option value="${c.id}"${sp.categoryId===c.id?' selected':''}>${esc(c.label)}</option>`).join('');
+  const selCat = cats.find(c=>c.id===sp.categoryId);
+  const itemOpts = selCat && (selCat.items||[]).length
+    ? `<select id="sp-item-select" style="width:100%;padding:9px 10px;border:1.5px solid #ccc;border-radius:8px;font-size:14px;background:#fff;">
+        <option value="">— Select item —</option>
+        ${(selCat.items||[]).map(it=>`<option value="${esc(it)}"${sp.item===it?' selected':''}>${esc(it)}</option>`).join('')}
+        <option value="__custom__"${!(selCat.items||[]).includes(sp.item)&&sp.item?' selected':''}>Other (type below)</option>
+       </select>
+       <input type="text" id="sp-item-custom" placeholder="Custom item (optional)" value="${!(selCat&&selCat.items&&selCat.items.includes(sp.item))&&sp.item?esc(sp.item):''}" style="width:100%;box-sizing:border-box;margin-top:6px;padding:9px 12px;border:1.5px solid #ccc;border-radius:8px;font-size:14px;">`
+    : `<input type="text" id="sp-item-custom" placeholder="Specific detail (optional)" value="${esc(sp.item||'')}" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1.5px solid #ccc;border-radius:8px;font-size:14px;">`;
+  const tierBtns = U4W_TIERS.map(t=>`<button type="button" onclick="document.querySelectorAll('.sp-tier-btn').forEach(b=>b.style.background=b.style.color='');this.style.background='#1a6b35';this.style.color='#fff';document.getElementById('sp-tier-val').value='${t}'" class="sp-tier-btn" style="padding:8px 16px;border:1.5px solid #1a6b35;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;background:${sp.tier===t?'#1a6b35':'#fff'};color:${sp.tier===t?'#fff':'#1a6b35'};">$${t}/mo</button>`).join('');
+  const modal = document.createElement('div');
+  modal.id = 'sp-modal';
+  modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9000;display:flex;align-items:center;justify-content:center;padding:16px;';
+  modal.innerHTML = `<div style="background:#fff;border-radius:16px;padding:28px;width:100%;max-width:560px;max-height:90vh;overflow-y:auto;box-shadow:0 8px 40px rgba(0,0,0,.28);">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+      <h3 style="margin:0;font-size:18px;">${id?'Edit':'Add'} Sponsor</h3>
+      <button onclick="document.getElementById('sp-modal').remove()" style="background:none;border:none;font-size:22px;cursor:pointer;color:#888;">×</button>
+    </div>
+    <div style="display:flex;gap:12px;margin-bottom:14px;">
+      <div style="flex:1;"><label style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#666;display:block;margin-bottom:5px;">Name *</label>
+        <input id="sp-name" type="text" value="${esc(sp.name)}" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1.5px solid #ccc;border-radius:8px;font-size:14px;"></div>
+    </div>
+    <div style="display:flex;gap:12px;margin-bottom:14px;">
+      <div style="flex:1;"><label style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#666;display:block;margin-bottom:5px;">Email</label>
+        <input id="sp-email" type="email" value="${esc(sp.email||'')}" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1.5px solid #ccc;border-radius:8px;font-size:14px;"></div>
+      <div style="flex:1;"><label style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#666;display:block;margin-bottom:5px;">Phone</label>
+        <input id="sp-phone" type="tel" value="${esc(sp.phone||'')}" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1.5px solid #ccc;border-radius:8px;font-size:14px;"></div>
+    </div>
+    <div style="margin-bottom:14px;">
+      <label style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#666;display:block;margin-bottom:8px;">Monthly Tier</label>
+      <input type="hidden" id="sp-tier-val" value="${sp.tier||10}">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">${tierBtns}</div>
+    </div>
+    <div style="display:flex;gap:12px;margin-bottom:14px;">
+      <div style="flex:1;"><label style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#666;display:block;margin-bottom:5px;">Category</label>
+        <select id="sp-cat" style="width:100%;padding:9px 10px;border:1.5px solid #ccc;border-radius:8px;font-size:14px;background:#fff;">
+          <option value="">— None —</option>${catOpts}
+        </select></div>
+    </div>
+    <div style="margin-bottom:14px;">
+      <label style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#666;display:block;margin-bottom:5px;">Specific Item / Detail</label>
+      <div id="sp-item-wrap">${itemOpts}</div>
+    </div>
+    <div style="display:flex;gap:12px;margin-bottom:14px;">
+      <div style="flex:1;"><label style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#666;display:block;margin-bottom:5px;">Start Date</label>
+        <input id="sp-start" type="date" value="${esc(sp.startDate||'')}" style="width:100%;box-sizing:border-box;padding:9px 10px;border:1.5px solid #ccc;border-radius:8px;font-size:14px;"></div>
+      <div style="flex:1;"><label style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#666;display:block;margin-bottom:5px;">End Date</label>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <input id="sp-end" type="date" value="${sp.endDate&&sp.endDate!=='indefinite'?esc(sp.endDate):''}" style="flex:1;min-width:120px;padding:9px 10px;border:1.5px solid #ccc;border-radius:8px;font-size:14px;" ${sp.endDate==='indefinite'?'disabled':''}>
+          <label style="display:flex;align-items:center;gap:5px;font-size:13px;white-space:nowrap;cursor:pointer;">
+            <input type="checkbox" id="sp-indefinite" ${sp.endDate==='indefinite'||!sp.endDate?'checked':''} onchange="const ei=document.getElementById('sp-end');if(this.checked){ei.value='';ei.disabled=true;}else{ei.disabled=false;}"> Indefinite
+          </label>
+        </div></div>
+    </div>
+    <div style="margin-bottom:20px;"><label style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#666;display:block;margin-bottom:5px;">Notes</label>
+      <textarea id="sp-notes" rows="2" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1.5px solid #ccc;border-radius:8px;font-size:14px;resize:vertical;">${esc(sp.notes||'')}</textarea></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end;">
+      ${id?`<button onclick="deleteSponsor(${id})" style="padding:9px 18px;border-radius:8px;border:1px solid #e44;background:#fff;color:#e44;font-size:13px;cursor:pointer;margin-right:auto;">Delete</button>`:''}
+      <button onclick="document.getElementById('sp-modal').remove()" style="padding:9px 18px;border-radius:8px;border:1.5px solid #ccc;background:#fff;color:#555;font-size:13px;cursor:pointer;">Cancel</button>
+      <button onclick="saveSponsor(${id||'null'})" style="padding:9px 20px;border-radius:8px;border:none;background:#1a6b35;color:#fff;font-size:13px;font-weight:700;cursor:pointer;">Save</button>
+    </div>
+  </div>`;
+  document.body.appendChild(modal);
+}
+function saveSponsor(id){
+  const name = (document.getElementById('sp-name')||{}).value?.trim();
+  if(!name){ alert('Name is required.'); return; }
+  const tierVal = parseInt(document.getElementById('sp-tier-val').value)||10;
+  const catVal = document.getElementById('sp-cat').value;
+  const catId = catVal ? parseInt(catVal) : null;
+  const itemSelect = document.getElementById('sp-item-select');
+  const itemCustom = (document.getElementById('sp-item-custom')||{}).value?.trim()||'';
+  const item = itemSelect ? (itemSelect.value==='__custom__'||itemSelect.value==='' ? itemCustom : itemSelect.value) : itemCustom;
+  const indefinite = document.getElementById('sp-indefinite').checked;
+  const endDate = indefinite ? 'indefinite' : ((document.getElementById('sp-end')||{}).value||'indefinite');
+  const rec = {
+    id: id||Date.now(),
+    name,
+    email: (document.getElementById('sp-email')||{}).value?.trim()||'',
+    phone: (document.getElementById('sp-phone')||{}).value?.trim()||'',
+    tier: tierVal,
+    categoryId: catId,
+    item,
+    startDate: (document.getElementById('sp-start')||{}).value||'',
+    endDate,
+    notes: (document.getElementById('sp-notes')||{}).value?.trim()||''
+  };
+  if(!DATA.u4wSponsors) DATA.u4wSponsors = [];
+  if(id){ const idx=DATA.u4wSponsors.findIndex(s=>s.id===id); if(idx>=0) DATA.u4wSponsors[idx]=rec; else DATA.u4wSponsors.push(rec); }
+  else DATA.u4wSponsors.push(rec);
+  saveData();
+  document.getElementById('sp-modal')?.remove();
+  showTab('manager');
+}
+function deleteSponsor(id){
+  if(!confirm('Delete this sponsor record?')) return;
+  DATA.u4wSponsors = (DATA.u4wSponsors||[]).filter(s=>s.id!==id);
+  saveData();
+  document.getElementById('sp-modal')?.remove();
+  showTab('manager');
+}
+function addU4WSponsorCat(){
+  const inp = document.getElementById('new-u4w-cat-label');
+  const label = inp ? inp.value.trim() : '';
+  if(!label) return;
+  if(!DATA.u4wSponsorCategories) DATA.u4wSponsorCategories = [];
+  DATA.u4wSponsorCategories.push({id:Date.now(), label, items:[]});
+  saveData(); showTab('manager');
+}
+function deleteU4WSponsorCat(id){
+  if(!confirm('Delete this category?')) return;
+  DATA.u4wSponsorCategories = (DATA.u4wSponsorCategories||[]).filter(c=>c.id!==id);
+  saveData(); showTab('manager');
+}
+function saveU4WSponsorCatLabel(id, label){
+  const c = (DATA.u4wSponsorCategories||[]).find(x=>x.id===id);
+  if(c){ c.label=label.trim(); saveData(); }
+}
+function addU4WSponsorCatItem(catId){
+  const c = (DATA.u4wSponsorCategories||[]).find(x=>x.id===catId);
+  if(!c) return;
+  if(!Array.isArray(c.items)) c.items=[];
+  c.items.push('');
+  saveData(); showTab('manager');
+}
+function saveU4WSponsorCatItem(catId, idx, val){
+  const c = (DATA.u4wSponsorCategories||[]).find(x=>x.id===catId);
+  if(c && Array.isArray(c.items)) { c.items[idx]=val; saveData(); }
+}
+function removeU4WSponsorCatItem(catId, idx){
+  const c = (DATA.u4wSponsorCategories||[]).find(x=>x.id===catId);
+  if(c && Array.isArray(c.items)){ c.items.splice(idx,1); saveData(); showTab('manager'); }
+}
+// ─────────────────────────────────────────────────────────────────────────────
 function toggleNonProfitAccess(name, checked){
   if(!DATA.nonprofit) DATA.nonprofit = { access: [] };
   if(!DATA.nonprofit.access) DATA.nonprofit.access = [];
@@ -13256,6 +13403,7 @@ function renderAnimalManagerCard(a){
 let MANAGER_TAB = 'overview';
 let MANAGER_WELCOME_SUBTAB = 'content';
 let MANAGER_U4W_SUBTAB = 'nonprofit';
+const U4W_TIERS = [5, 10, 25, 50, 100];
 let ANALYTICS_TAB = 'shows';
 let CLIENTS_SUB_TAB = 'current'; // 'current' | 'prospects'
 let CAMPAIGN_TAB = 'school';
@@ -20660,9 +20808,97 @@ function renderManager(){
   } else if(MANAGER_TAB === 'u4w'){
     const nonMgr = (DATA.team||[]).filter(m=>!m.archived);
     const u4wSubNav = `<div style="display:flex;gap:8px;margin-bottom:18px;">
-      ${[{id:'nonprofit',label:'Non-Profit Org.'},{id:'foundation',label:'Charity Foundation'}].map(t=>`<button onclick="MANAGER_U4W_SUBTAB='${t.id}';showTab('manager')" style="padding:9px 22px;background:${MANAGER_U4W_SUBTAB===t.id?'#2d4a2d':'#e8ede8'};color:${MANAGER_U4W_SUBTAB===t.id?'#fff':'#444'};border:none;border-radius:8px;cursor:pointer;font-size:14px;font-weight:700;">${t.label}</button>`).join('')}
+      ${[{id:'nonprofit',label:'Non-Profit Org.'},{id:'foundation',label:'Charity Foundation'},{id:'sponsorship',label:'Sponsorships'}].map(t=>`<button onclick="MANAGER_U4W_SUBTAB='${t.id}';showTab('manager')" style="padding:9px 22px;background:${MANAGER_U4W_SUBTAB===t.id?'#2d4a2d':'#e8ede8'};color:${MANAGER_U4W_SUBTAB===t.id?'#fff':'#444'};border:none;border-radius:8px;cursor:pointer;font-size:14px;font-weight:700;">${t.label}</button>`).join('')}
     </div>`;
-    if(MANAGER_U4W_SUBTAB === 'foundation'){
+    if(MANAGER_U4W_SUBTAB === 'sponsorship'){
+      const sponsors = DATA.u4wSponsors || [];
+      const cats = DATA.u4wSponsorCategories || [];
+
+      // Calculate total given for a sponsor
+      function _sponsorTotal(sp){
+        if(!sp.startDate) return 0;
+        const start = new Date(sp.startDate+'T00:00:00');
+        const end = sp.endDate && sp.endDate !== 'indefinite' ? new Date(sp.endDate+'T00:00:00') : new Date();
+        const months = Math.max(0, (end.getFullYear()-start.getFullYear())*12 + (end.getMonth()-start.getMonth()));
+        return months * (sp.tier||0);
+      }
+
+      const grandTotal = sponsors.reduce((s,sp)=>s+_sponsorTotal(sp),0);
+      const monthlyTotal = sponsors.filter(sp=>!sp.endDate||sp.endDate==='indefinite'||new Date(sp.endDate+'T00:00:00')>=new Date()).reduce((s,sp)=>s+(sp.tier||0),0);
+
+      // Category editor
+      const catEditorHtml = cats.map(cat=>`
+        <div style="border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:10px;">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+            <input type="text" value="${esc(cat.label)}" style="font-weight:700;flex:1;border:1px solid var(--border);border-radius:7px;padding:5px 10px;font-size:14px;" onchange="saveU4WSponsorCatLabel(${cat.id},this.value)">
+            <button class="btn-ghost" style="color:var(--red);font-size:12px;padding:2px 8px;" onclick="deleteU4WSponsorCat(${cat.id})">Delete</button>
+          </div>
+          <div style="margin-bottom:6px;">
+            <div style="font-size:12px;color:#666;margin-bottom:4px;">Items (e.g. specific animals, food types):</div>
+            ${(cat.items||[]).map((item,idx)=>`
+              <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">
+                <input type="text" value="${esc(item)}" style="flex:1;padding:4px 8px;border:1px solid var(--border);border-radius:6px;font-size:13px;" onchange="saveU4WSponsorCatItem(${cat.id},${idx},this.value)">
+                <button onclick="removeU4WSponsorCatItem(${cat.id},${idx})" style="padding:0 8px;border:none;background:none;color:#e44;font-size:16px;cursor:pointer;">×</button>
+              </div>`).join('')}
+            <button onclick="addU4WSponsorCatItem(${cat.id})" style="font-size:12px;padding:4px 10px;border:1.5px dashed #aaa;border-radius:6px;background:none;color:#555;cursor:pointer;margin-top:2px;">+ Add Item</button>
+          </div>
+        </div>`).join('');
+
+      // Sponsor rows
+      const sponsorRowsHtml = sponsors.length ? `
+        <table style="width:100%;border-collapse:collapse;font-size:13px;">
+          <thead><tr style="border-bottom:2px solid var(--border);">
+            <th style="text-align:left;padding:6px 8px;">Name</th>
+            <th style="text-align:left;padding:6px 8px;">Contact</th>
+            <th style="text-align:left;padding:6px 8px;">Tier</th>
+            <th style="text-align:left;padding:6px 8px;">Sponsoring</th>
+            <th style="text-align:left;padding:6px 8px;">Period</th>
+            <th style="text-align:right;padding:6px 8px;">Total Given</th>
+            <th style="padding:6px 4px;"></th>
+          </tr></thead>
+          <tbody>${sponsors.map(sp=>{
+            const cat = cats.find(c=>c.id===sp.categoryId);
+            const allocLabel = cat ? (sp.item ? `${cat.label} — ${sp.item}` : cat.label) : (sp.item||'—');
+            const totalGiven = _sponsorTotal(sp);
+            const endLabel = sp.endDate==='indefinite'||!sp.endDate ? 'Indefinite' : fmtShortDate(sp.endDate);
+            const isActive = !sp.endDate||sp.endDate==='indefinite'||new Date(sp.endDate+'T00:00:00')>=new Date();
+            return `<tr style="border-bottom:1px solid var(--border);">
+              <td style="padding:8px 8px;font-weight:600;">${esc(sp.name)}<br><span style="font-size:11px;font-weight:400;padding:1px 7px;border-radius:10px;background:${isActive?'#e8f5e9':'#f5f5f5'};color:${isActive?'#2e7d32':'#888'};">${isActive?'Active':'Ended'}</span></td>
+              <td style="padding:8px 8px;color:#555;">${sp.email?`<div>${esc(sp.email)}</div>`:''}${sp.phone?`<div>${esc(sp.phone)}</div>`:''}</td>
+              <td style="padding:8px 8px;"><strong>$${sp.tier||0}/mo</strong></td>
+              <td style="padding:8px 8px;">${esc(allocLabel)}</td>
+              <td style="padding:8px 8px;font-size:12px;color:#666;">${sp.startDate?fmtShortDate(sp.startDate):''} → ${endLabel}</td>
+              <td style="padding:8px 8px;text-align:right;font-weight:700;color:#1a6b35;">$${totalGiven.toFixed(2)}</td>
+              <td style="padding:8px 4px;"><button class="btn-ghost" style="font-size:11px;padding:2px 8px;" onclick="openSponsorModal(${sp.id})">Edit</button></td>
+            </tr>`;
+          }).join('')}</tbody>
+        </table>` : '<div class="empty" style="padding:14px 0;">No sponsors yet — add one below.</div>';
+
+      body = u4wSubNav + `
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:4px;">
+            <div>
+              <h2 style="margin:0 0 4px;">Sponsorships &amp; Donations</h2>
+              <div style="display:flex;gap:18px;margin-top:6px;">
+                <span style="font-size:13px;color:#555;">Active monthly: <strong style="color:#1a6b35;">$${monthlyTotal}/mo</strong></span>
+                <span style="font-size:13px;color:#555;">Total raised: <strong style="color:#1a6b35;">$${grandTotal.toFixed(2)}</strong></span>
+              </div>
+            </div>
+            <button class="btn-small" onclick="openSponsorModal(null)">+ Add Sponsor</button>
+          </div>
+          <div style="margin-top:16px;overflow-x:auto;">${sponsorRowsHtml}</div>
+        </div>
+        <div class="card">
+          <h2 style="margin-bottom:6px;">Donation Categories</h2>
+          <div class="sub" style="margin-bottom:12px;">Define what sponsors can direct their donations to. Add items within each category (e.g. specific animal names, food types).</div>
+          ${catEditorHtml}
+          <div style="margin-top:8px;display:flex;gap:8px;align-items:center;">
+            <input type="text" id="new-u4w-cat-label" placeholder="New category name" style="flex:1;padding:7px 10px;border:1px solid var(--border);border-radius:7px;font-size:13px;">
+            <button class="btn-small" onclick="addU4WSponsorCat()">Add Category</button>
+          </div>
+        </div>`;
+
+    } else if(MANAGER_U4W_SUBTAB === 'foundation'){
       const ftabs = (DATA.foundation && DATA.foundation.customTabs) || [];
       const faccess = DATA.foundation.access || [];
       body = u4wSubNav + `
