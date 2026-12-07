@@ -12221,54 +12221,70 @@ function addStaffRowFromSchedule(){
   showTab('manager');
 }
 function scheduleTableHtml(periodStart, editable){
-  const dates = dateRangeArr(periodStart, 14);
-  const header = dates.map(d=>{
-    const pay = isPayDay(d);
-    return `<th style="min-width:120px;">
-      <div>${fmtShortDate(d)}</div>
-      ${pay?'<div class="pct-pill" style="margin-top:4px;display:inline-block;"> Pay Day</div>':''}
-      <div style="font-size:11px;color:var(--gray);font-weight:400;margin-top:2px;">${d}</div>
-    </th>`;
-  }).join('');
-  const rows = DATA.team.filter(m=>!m.archived).map(m=>{
-    const cells = dates.map(d=>{
-      const cell = getScheduleCell(m.name, d);
-      if(editable){
-        const timeVal = cell && !cell.off ? `${cell.startTime}-${cell.endTime}` : '';
-        return `<td style="vertical-align:top;">
-          <input type="text" value="${esc(timeVal)}" placeholder="8:00-16:00" style="width:100%;margin-bottom:4px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;font-size:12.5px;box-sizing:border-box;" onchange="saveScheduleTimeText('${esc(m.name)}','${d}',this.value)">
-          <select style="width:100%;padding:6px 8px;border:1px solid var(--border);border-radius:6px;font-size:12.5px;" onchange="if(this.value)saveScheduleCategory('${esc(m.name)}','${d}',this.value)">
-            <option value="">Select assignment</option>
-            ${SCHEDULE_CATEGORIES.map(c=>`<option value="${c.id}" ${cell&&!cell.off&&cell.category===c.id?'selected':''}>${c.label}</option>`).join('')}
-            <option value="off" ${cell&&cell.off?'selected':''}>Off</option>
-            <option value="reset">— Clear / Reset —</option>
-          </select>
-          ${cell && cell.auto ? '<div style="font-size:10.5px;color:var(--gray);margin-top:2px;">Auto from Shows — editable</div>' : ''}
-          ${cell && cell.overnight ? '<div style="font-size:10.5px;color:#7c3fad;font-weight:700;margin-top:2px;"> Overnight Event</div>' : ''}
-          ${cell && cell.overrunMinutes > 0 ? `<div style="font-size:10.5px;color:#c0392b;font-weight:700;margin-top:2px;"> ${Math.ceil(cell.overrunMinutes/60*10)/10}h over 8hrs</div>` : ''}
-        </td>`;
-      }
-      if(!cell) return `<td></td>`;
-      if(cell.off) return `<td style="text-align:center;color:var(--gray);font-weight:700;">OFF</td>`;
-      const bg = categoryColor(cell.category);
-      const subLines = cell.auto ? [`${cell.count} show${cell.count>1?'s':''}`, categoryLabel(cell.category)] : [categoryLabel(cell.category)];
-      return `<td style="background:${bg};">
-        <div style="font-weight:700;font-size:13px;">${cell.startTime}-${cell.endTime}</div>
-        ${subLines.map(l=>`<div style="font-size:11.5px;color:#3a3a36;">${l}</div>`).join('')}
-        ${cell.overnight ? `<div style="font-size:11px;color:#7c3fad;font-weight:700;"> Overnight</div>` : ''}
-        ${cell.overrunMinutes > 0 ? `<div style="font-size:11px;color:#c0392b;font-weight:700;"> Long shift</div>` : ''}
-      </td>`;
+  const allDates = dateRangeArr(periodStart, 14);
+  const weeks = [allDates.slice(0,7), allDates.slice(7,14)];
+
+  function buildTable(dates){
+    const header = dates.map(d=>{
+      const pay = isPayDay(d);
+      return `<th style="width:${editable?'140px':'auto'};min-width:${editable?'130px':'80px'};">
+        <div style="font-size:12px;">${fmtShortDate(d)}</div>
+        ${pay?`<div class="pct-pill" style="margin-top:3px;display:inline-block;font-size:10px;padding:1px 6px;"> Pay Day</div>`:''}
+        <div style="font-size:10px;color:var(--gray);font-weight:400;margin-top:1px;">${d}</div>
+      </th>`;
     }).join('');
-    if(editable){
-      return `<tr>
-        <td style="position:sticky;left:0;z-index:2;background:#fff;box-shadow:2px 0 6px rgba(0,0,0,0.07);vertical-align:top;white-space:nowrap;min-width:140px;">
-          <div style="font-weight:700;padding:8px 10px;background:#faf8f2;border:1px solid var(--border);border-radius:8px;margin-bottom:6px;">${m.name}</div>
-          <button class="btn-ghost" onclick="archiveTeamMember(${m.id})">Archive</button>
-        </td>${cells}</tr>`;
-    }
-    return `<tr><td style="position:sticky;left:0;z-index:2;background:#fff;box-shadow:2px 0 6px rgba(0,0,0,0.07);white-space:nowrap;font-weight:700;min-width:140px;">${m.name}</td>${cells}</tr>`;
-  }).join('');
-  return `<div id="schedule-scroll-container" style="overflow-x:auto;"><table style="border-collapse:separate;border-spacing:0;"><tr><th style="position:sticky;left:0;z-index:3;background:#fff;box-shadow:2px 0 6px rgba(0,0,0,0.07);min-width:140px;">Keeper</th>${header}</tr>${rows}</table></div>`;
+    const rows = DATA.team.filter(m=>!m.archived).map(m=>{
+      const cells = dates.map(d=>{
+        const cell = getScheduleCell(m.name, d);
+        if(editable){
+          const timeVal = cell && !cell.off ? `${cell.startTime}-${cell.endTime}` : '';
+          return `<td style="vertical-align:top;">
+            <input type="text" value="${esc(timeVal)}" placeholder="8:00-16:00" style="width:100%;margin-bottom:4px;padding:6px 8px;border:1px solid var(--border);border-radius:6px;font-size:12.5px;box-sizing:border-box;" onchange="saveScheduleTimeText('${esc(m.name)}','${d}',this.value)">
+            <select style="width:100%;padding:6px 8px;border:1px solid var(--border);border-radius:6px;font-size:12.5px;" onchange="if(this.value)saveScheduleCategory('${esc(m.name)}','${d}',this.value)">
+              <option value="">Select assignment</option>
+              ${SCHEDULE_CATEGORIES.map(c=>`<option value="${c.id}" ${cell&&!cell.off&&cell.category===c.id?'selected':''}>${c.label}</option>`).join('')}
+              <option value="off" ${cell&&cell.off?'selected':''}>Off</option>
+              <option value="reset">— Clear / Reset —</option>
+            </select>
+            ${cell && cell.auto ? '<div style="font-size:10.5px;color:var(--gray);margin-top:2px;">Auto from Shows — editable</div>' : ''}
+            ${cell && cell.overnight ? '<div style="font-size:10.5px;color:#7c3fad;font-weight:700;margin-top:2px;"> Overnight Event</div>' : ''}
+            ${cell && cell.overrunMinutes > 0 ? `<div style="font-size:10.5px;color:#c0392b;font-weight:700;margin-top:2px;"> ${Math.ceil(cell.overrunMinutes/60*10)/10}h over 8hrs</div>` : ''}
+          </td>`;
+        }
+        if(!cell) return `<td></td>`;
+        if(cell.off) return `<td style="text-align:center;color:var(--gray);font-weight:700;font-size:12px;">OFF</td>`;
+        const bg = categoryColor(cell.category);
+        const subLines = cell.auto ? [`${cell.count} show${cell.count>1?'s':''}`, categoryLabel(cell.category)] : [categoryLabel(cell.category)];
+        return `<td style="background:${bg};padding:5px 6px;">
+          <div style="font-weight:700;font-size:12px;">${cell.startTime}-${cell.endTime}</div>
+          ${subLines.map(l=>`<div style="font-size:10.5px;color:#3a3a36;">${l}</div>`).join('')}
+          ${cell.overnight ? `<div style="font-size:10.5px;color:#7c3fad;font-weight:700;">Overnight</div>` : ''}
+          ${cell.overrunMinutes > 0 ? `<div style="font-size:10.5px;color:#c0392b;font-weight:700;">Long shift</div>` : ''}
+        </td>`;
+      }).join('');
+      if(editable){
+        return `<tr>
+          <td style="position:sticky;left:0;z-index:2;background:#fff;box-shadow:2px 0 6px rgba(0,0,0,0.07);vertical-align:top;white-space:nowrap;min-width:130px;">
+            <div style="font-weight:700;padding:8px 10px;background:#faf8f2;border:1px solid var(--border);border-radius:8px;margin-bottom:6px;">${m.name}</div>
+            <button class="btn-ghost" onclick="archiveTeamMember(${m.id})">Archive</button>
+          </td>${cells}</tr>`;
+      }
+      return `<tr><td style="position:sticky;left:0;z-index:2;background:#fff;box-shadow:2px 0 6px rgba(0,0,0,0.07);white-space:nowrap;font-weight:700;font-size:13px;min-width:110px;padding:6px 10px;">${m.name}</td>${cells}</tr>`;
+    }).join('');
+    return `<div style="overflow-x:auto;margin-bottom:${editable?'20px':'14px'};">
+      <table style="border-collapse:separate;border-spacing:0;width:100%;table-layout:fixed;">
+        <tr><th style="position:sticky;left:0;z-index:3;background:#fff;box-shadow:2px 0 6px rgba(0,0,0,0.07);min-width:110px;width:110px;font-size:12px;">Keeper</th>${header}</tr>
+        ${rows}
+      </table>
+    </div>`;
+  }
+
+  const weekLabels = [
+    `<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-light);margin-bottom:6px;">Week 1 — ${fmtShortDate(allDates[0])} to ${fmtShortDate(allDates[6])}</div>`,
+    `<div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-light);margin-bottom:6px;">Week 2 — ${fmtShortDate(allDates[7])} to ${fmtShortDate(allDates[13])}</div>`,
+  ];
+
+  return weeks.map((w,i)=> weekLabels[i] + buildTable(w)).join('');
 }
 function renderSchedule(){
   const cur = currentPeriodStart();
