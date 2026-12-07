@@ -12399,6 +12399,16 @@ function renderVehicles(){
       </div>`;
   }
 
+  const fleetInsExpiryTag = (()=>{
+    if(!fleetIns.expiryDate) return '';
+    const today = new Date(); today.setHours(0,0,0,0);
+    const exp = new Date(fleetIns.expiryDate+'T00:00:00');
+    const days = Math.ceil((exp-today)/(1000*60*60*24));
+    const dateStr = exp.toLocaleDateString('en-CA',{year:'numeric',month:'long',day:'numeric'});
+    if(days<=0) return `<span style="font-size:12px;font-weight:700;color:#c0392b;background:#fff0f0;padding:2px 8px;border-radius:6px;">EXPIRED ${dateStr}</span>`;
+    if(days<=30) return `<span style="font-size:12px;font-weight:700;color:#e6a817;background:#fffbea;padding:2px 8px;border-radius:6px;">Expires ${dateStr} (${days} days)</span>`;
+    return `<span style="font-size:12px;color:#1a7a3a;background:#f0fff4;padding:2px 8px;border-radius:6px;">Expires ${dateStr}</span>`;
+  })();
   const fleetInsCard = `
     <div class="card" style="border-left:4px solid var(--green-dark);">
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
@@ -12410,7 +12420,10 @@ function renderVehicles(){
           ? `<a href="${fleetIns.fileUrl}" target="_blank" class="btn" style="white-space:nowrap;">View Insurance Slip</a>`
           : `<span style="font-size:13px;color:#999;font-style:italic;">Not uploaded yet.</span>`}
       </div>
-      ${fleetIns.uploadedAt ? `<div style="font-size:12px;color:var(--text-light);margin-top:6px;">Last updated: ${fleetIns.uploadedAt}</div>` : ''}
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px;">
+        ${fleetIns.uploadedAt ? `<span style="font-size:12px;color:var(--text-light);">Last updated: ${fleetIns.uploadedAt}</span>` : ''}
+        ${fleetInsExpiryTag}
+      </div>
     </div>`;
 
   return `
@@ -12470,8 +12483,8 @@ function renderVehiclesManager(){
           <a href="${DATA.fleetInsurance.fileUrl}" target="_blank" class="btn">View Current Insurance</a>
           <button class="btn-ghost" onclick="deleteFleetInsurance()">Remove</button>
         </div>
-        ${DATA.fleetInsurance.uploadedAt ? `<div style="font-size:12px;color:var(--text-light);">Last updated: ${DATA.fleetInsurance.uploadedAt}</div>` : ''}
-        <div style="margin-top:10px;">
+        ${DATA.fleetInsurance.uploadedAt ? `<div style="font-size:12px;color:var(--text-light);margin-bottom:10px;">Last updated: ${DATA.fleetInsurance.uploadedAt}</div>` : ''}
+        <div style="margin-top:4px;">
           <label class="btn-ghost" style="cursor:pointer;">Replace Insurance Slip
             <input type="file" accept="image/*,application/pdf" style="display:none;" onchange="uploadFleetInsurance(this)">
           </label>
@@ -12482,6 +12495,22 @@ function renderVehiclesManager(){
         </label>
         <span id="fleet-ins-status" style="font-size:13px;color:#666;margin-left:10px;"></span>
       `}
+      <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--border);">
+        <label style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text-light);display:block;margin-bottom:6px;">Policy Expiry Date</label>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+          <input type="date" value="${esc((DATA.fleetInsurance||{}).expiryDate||'')}" onchange="saveFleetInsuranceExpiry(this.value)" style="padding:7px 10px;border:1px solid var(--border);border-radius:8px;font-size:14px;background:var(--bg);color:var(--text);">
+          ${(()=>{
+            const fi = DATA.fleetInsurance||{};
+            if(!fi.expiryDate) return '<span style="font-size:12px;color:var(--text-light);">Set the expiry date to enable dashboard alerts.</span>';
+            const today = new Date(); today.setHours(0,0,0,0);
+            const exp = new Date(fi.expiryDate+'T00:00:00');
+            const days = Math.ceil((exp-today)/(1000*60*60*24));
+            if(days<=0) return '<span style="font-size:12px;font-weight:700;color:#c0392b;">EXPIRED</span>';
+            if(days<=30) return `<span style="font-size:12px;font-weight:700;color:#e6a817;">Expires in ${days} day${days===1?'':'s'}</span>`;
+            return `<span style="font-size:12px;color:#1a7a3a;font-weight:600;">Valid — ${days} days remaining</span>`;
+          })()}
+        </div>
+      </div>
     </div>
     ${active ? `
     <div class="card">
@@ -12523,6 +12552,32 @@ function saveVehicleField(id, field, value){
   saveData();
   showTab(CURRENT_TAB);
 }
+function saveFleetInsuranceExpiry(value){
+  if(!DATA.fleetInsurance) DATA.fleetInsurance = {};
+  DATA.fleetInsurance.expiryDate = value;
+  saveData();
+  showTab(CURRENT_TAB);
+}
+function renderFleetInsuranceExpiryBanner(){
+  const fi = DATA.fleetInsurance || {};
+  if(!fi.expiryDate) return '';
+  const today = new Date(); today.setHours(0,0,0,0);
+  const expiry = new Date(fi.expiryDate + 'T00:00:00');
+  const daysLeft = Math.ceil((expiry - today) / (1000*60*60*24));
+  if(daysLeft > 30) return '';
+  const expired = daysLeft <= 0;
+  const label = expired
+    ? `Fleet insurance <strong>EXPIRED</strong> on ${expiry.toLocaleDateString('en-CA',{year:'numeric',month:'long',day:'numeric'})}`
+    : `Fleet insurance expires in <strong>${daysLeft} day${daysLeft===1?'':'s'}</strong> (${expiry.toLocaleDateString('en-CA',{year:'numeric',month:'long',day:'numeric'})})`;
+  const bg = expired ? '#fff0f0' : '#fffbea';
+  const border = expired ? '#e53935' : '#e6a817';
+  const color = expired ? '#b71c1c' : '#7a5a00';
+  return `<div style="background:${bg};border:1.5px solid ${border};border-radius:12px;padding:14px 18px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+    <div style="color:${color};font-size:14px;">${expired?'':'⚠️ '}${label} — update the expiry date in Manager → Vehicles.</div>
+    <button onclick="MANAGER_TAB='vehicles';showTab('manager')" style="padding:6px 14px;border-radius:8px;border:1.5px solid ${border};background:#fff;color:${color};font-size:13px;font-weight:600;cursor:pointer;">Go to Vehicles</button>
+  </div>`;
+}
+
 async function uploadFleetInsurance(input){
   const file = input.files && input.files[0];
   if(!file) return;
@@ -17934,6 +17989,7 @@ function renderManager(){
   if(MANAGER_TAB === 'overview'){
     body = `
       ${renderSchoolOutreachReminder()}
+      ${renderFleetInsuranceExpiryBanner()}
       <div class="card">
         <h2>Manager Overview</h2>
         <div class="stat-row">
