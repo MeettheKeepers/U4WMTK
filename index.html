@@ -17425,6 +17425,7 @@ function copyCampaignText(text, btnId){
 }
 
 function renderEmailCampaigns(){
+  const isMgr = isManagerLogin();
   const isSchool = CAMPAIGN_TAB==='school';
   const isFrench = CAMPAIGN_LANG==='french';
 
