@@ -3785,12 +3785,13 @@ function renderWelcome(){
 
   // Company Credit Cards tab
   if(WELCOME_TAB === 'creditcards'){
+    const ccNotice = (DATA.welcome && DATA.welcome['creditcards']) || '';
     return `<div class="card">
       <h2>Company Credit Cards</h2>
       <div class="detail-tabs">${tabsHtml}</div>
-      <p style="color:#555;font-size:14px;margin-bottom:20px;">Use the correct card for each purchase type. Always keep your receipts.</p>
-      ${renderWelcomeCreditCards()}
-    </div>`;
+      ${ccNotice ? `<div class="welcome-content" style="margin-bottom:20px;">${ccNotice}</div>` : ''}
+    </div>
+    ${renderWelcomeCreditCards()}`;
   }
 
   // Org chart tab — always view-only here; editing is in Manager tab
@@ -16932,7 +16933,8 @@ const WELCOME_EDIT_SECTIONS = [
   {key:'policies', label:'Policies & Procedures'},
   {key:'safety', label:'Health & Safety'},
   {key:'soundsystems', label:'Sound Systems'},
-  {key:'shows', label:'Shows & Presentations'}
+  {key:'shows', label:'Shows & Presentations'},
+  {key:'creditcards', label:'Company Credit Cards Notice'}
 ];
 function renderManagerQuizBody(){
   if(QUIZ_STAFF_VIEW) return renderManagerQuizStaffDetail();
