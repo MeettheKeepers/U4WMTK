@@ -14368,21 +14368,27 @@ async function lookupTravelTimeMgr(showId){
 async function backfillTravelKm(){
   const btn = document.getElementById('backfill-km-btn');
   const statusEl = document.getElementById('backfill-km-status');
+  const logEl = document.getElementById('backfill-km-log');
   if(btn) btn.disabled = true;
+  if(logEl) logEl.innerHTML = '';
 
-  const targets = DATA.shows.filter(s => {
-    const year = parseInt((s.date||'').slice(0,4));
-    return (year === 2025 || year === 2026) && s.address && (s.travelKm == null);
-  });
+  // All years — filter to shows that have an address and no km yet
+  const withAddress = DATA.shows.filter(s => s.address && s.address.trim().length >= 5);
+  const targets = withAddress.filter(s => s.travelKm == null);
+  const alreadyDone = withAddress.filter(s => s.travelKm != null).length;
+  const noAddress = DATA.shows.filter(s => !s.address || s.address.trim().length < 5).length;
+
+  if(logEl) logEl.innerHTML = `<div style="color:var(--muted);font-size:12px;margin-bottom:6px;">${DATA.shows.length} total shows &nbsp;·&nbsp; ${withAddress.length} have addresses &nbsp;·&nbsp; ${alreadyDone} already have km &nbsp;·&nbsp; ${noAddress} have no address (skipped)</div>`;
 
   if(!targets.length){
-    if(statusEl) statusEl.textContent = 'All 2025–2026 shows with addresses already have km stored.';
+    if(statusEl) statusEl.textContent = 'All shows with addresses already have km stored.';
     if(btn) btn.disabled = false;
     return;
   }
 
   if(statusEl) statusEl.textContent = `Looking up ${targets.length} show(s)…`;
   let done = 0, failed = 0;
+  const failedShows = [];
 
   for(const s of targets){
     await new Promise(resolve => {
@@ -14392,22 +14398,31 @@ async function backfillTravelKm(){
           if(!s.travelMinutes) s.travelMinutes = mins;
           s.travelKm = parseFloat(km);
           done++;
-          if(statusEl) statusEl.textContent = `${done + failed} / ${targets.length} done — ${done} updated, ${failed} failed`;
+          if(statusEl) statusEl.textContent = `${done + failed} / ${targets.length} — ${done} updated, ${failed} failed`;
           resolve();
         },
-        () => {
+        (msg) => {
           failed++;
-          if(statusEl) statusEl.textContent = `${done + failed} / ${targets.length} done — ${done} updated, ${failed} failed`;
+          failedShows.push({name: s.name||s.id, date: s.date, address: s.address, reason: msg});
+          if(statusEl) statusEl.textContent = `${done + failed} / ${targets.length} — ${done} updated, ${failed} failed`;
           resolve();
         }
       );
     });
     // Small delay to avoid hammering the routing API
-    await new Promise(r => setTimeout(r, 300));
+    await new Promise(r => setTimeout(r, 500));
   }
 
   saveData();
-  if(statusEl) statusEl.textContent = `Done! ${done} show(s) updated, ${failed} could not be looked up (no route found or address too vague).`;
+  if(statusEl) statusEl.textContent = `Done! ${done} show(s) updated, ${failed} could not be geocoded.`;
+
+  if(logEl && failedShows.length){
+    const rows = failedShows.map(f =>
+      `<tr><td style="padding:3px 8px;border-bottom:1px solid var(--border);">${esc(f.date||'')}</td><td style="padding:3px 8px;border-bottom:1px solid var(--border);">${esc(f.name||'')}</td><td style="padding:3px 8px;border-bottom:1px solid var(--border);color:var(--muted);">${esc(f.address||'')}</td><td style="padding:3px 8px;border-bottom:1px solid var(--border);color:#e53935;">${esc(f.reason||'')}</td></tr>`
+    ).join('');
+    logEl.innerHTML += `<details style="margin-top:8px;"><summary style="cursor:pointer;font-size:13px;color:var(--accent);">Show ${failedShows.length} failed address(es)</summary><div style="overflow-x:auto;margin-top:6px;"><table style="font-size:12px;border-collapse:collapse;width:100%;"><thead><tr><th style="padding:3px 8px;text-align:left;border-bottom:2px solid var(--border);">Date</th><th style="padding:3px 8px;text-align:left;border-bottom:2px solid var(--border);">Show</th><th style="padding:3px 8px;text-align:left;border-bottom:2px solid var(--border);">Address</th><th style="padding:3px 8px;text-align:left;border-bottom:2px solid var(--border);">Reason</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
+  }
+
   if(btn) btn.disabled = false;
 }
 function toggleShowAddForm(){ SHOW_MGR_ADD_FORM = !SHOW_MGR_ADD_FORM; showTab('manager'); }
@@ -21038,9 +21053,10 @@ function renderManager(){
       </div>
       <div class="card">
         <h2>Backfill Travel Distance (km)</h2>
-        <div class="sub">Looks up the actual driving distance from Google Maps (via OSRM) for all 2025–2026 shows that have an address but no km stored yet. Run once — takes a minute or two depending on how many shows need updating.</div>
+        <div class="sub">Looks up the actual driving distance (via OSRM) for all shows that have an address but no km stored yet. Shows without an address are skipped. Run once — takes a minute or two.</div>
         <button class="btn-small" onclick="backfillTravelKm()" id="backfill-km-btn">Run Backfill</button>
         <div id="backfill-km-status" style="margin-top:10px;font-size:13px;color:var(--text-light);"></div>
+        <div id="backfill-km-log"></div>
       </div>
     `;
   }
