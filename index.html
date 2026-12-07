@@ -3128,7 +3128,7 @@ function renderAdmin(){
     ...(hiringEnabled ? [{id:'hiring', label:'Hiring'}] : []),
     ...(isMgr ? [{id:'mileage', label:'Mileage'}] : []),
     {id:'fairs', label:'Fairs & Festival Packages'},
-    ...(isMgr ? [{id:'campaigns', label:'Email Campaigns'}] : []),
+    {id:'campaigns', label:'Email Campaigns'},
     ...customTabs.map(ct=>({id:'custom_'+ct.id, label:ct.title}))
   ];
   // Mileage is manager-only; campaigns visible to managers + staff with granted access; fairs visible to all; others check access list
@@ -17349,6 +17349,13 @@ function renderCampaignEditor(key, prospectType, language, defaultSubject){
     </div>`;
 }
 
+function copyCampaignText(text, btnId){
+  navigator.clipboard.writeText(text).then(()=>{
+    const btn = document.getElementById(btnId);
+    if(btn){ const orig=btn.textContent; btn.textContent='Copied!'; btn.style.background='#1a7a3a'; btn.style.borderColor='#1a7a3a'; setTimeout(()=>{ btn.textContent=orig; btn.style.background=''; btn.style.borderColor=''; },1800); }
+  }).catch(()=>{ alert('Copy failed — please select and copy manually.'); });
+}
+
 function renderEmailCampaigns(){
   const isSchool = CAMPAIGN_TAB==='school';
   const isFrench = CAMPAIGN_LANG==='french';
@@ -17437,11 +17444,13 @@ function renderEmailCampaigns(){
       ${_campPill('Follow Up 1', CAMPAIGN_EMAIL_TYPE==='fu1', "CAMPAIGN_EMAIL_TYPE='fu1';showTab('admin')")}
       ${_campPill('Follow Up 2', CAMPAIGN_EMAIL_TYPE==='fu2', "CAMPAIGN_EMAIL_TYPE='fu2';showTab('admin')")}
     </div>`;
-    const editorHtml = `
-      <div style="background:#f8fafc;border:1px solid #dde8f4;border-radius:10px;padding:14px 16px;margin-bottom:16px;">
+    const timingBox = `<div style="background:#f8fafc;border:1px solid #dde8f4;border-radius:10px;padding:14px 16px;margin-bottom:16px;">
         <div style="font-size:12px;font-weight:600;color:#1a5fa8;margin-bottom:2px;">${emailConfig.timing}</div>
         <div style="font-size:12px;color:var(--text-light);">${emailConfig.audience}</div>
-      </div>
+      </div>`;
+    let editorHtml;
+    if(isMgr){
+      editorHtml = `${timingBox}
       <div style="margin-bottom:10px;">
         <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text-light);margin-bottom:5px;">Subject Line</div>
         <input id="camp-subj-${dataKey}" type="text" value="${esc(subject)}" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px;background:var(--bg);color:var(--text);">
@@ -17454,9 +17463,26 @@ function renderEmailCampaigns(){
         <button onclick="saveCampaignTemplate('${dataKey}')" style="padding:8px 20px;border-radius:8px;border:none;background:#1a5fa8;color:#fff;font-size:13px;font-weight:600;cursor:pointer;">Save Template</button>
         <span id="camp-saved-${dataKey}" style="font-size:12px;color:#1a7a3a;font-weight:600;"></span>
       </div>`;
+    } else {
+      editorHtml = `${timingBox}
+      <div style="margin-bottom:14px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text-light);">Subject Line</div>
+          <button id="copy-subj-${dataKey}" onclick="copyCampaignText(${JSON.stringify(subject)},'copy-subj-${dataKey}')" style="padding:4px 12px;border-radius:16px;border:1.5px solid #1a5fa8;background:#fff;color:#1a5fa8;font-size:12px;font-weight:600;cursor:pointer;">Copy</button>
+        </div>
+        <div style="padding:10px 14px;background:var(--bg);border:1px solid var(--border);border-radius:8px;font-size:14px;color:var(--text);user-select:all;">${esc(subject)}</div>
+      </div>
+      ${body ? `<div style="margin-bottom:14px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text-light);">Email Body</div>
+          <button id="copy-body-${dataKey}" onclick="copyCampaignText(${JSON.stringify(body)},'copy-body-${dataKey}')" style="padding:4px 12px;border-radius:16px;border:1.5px solid #1a5fa8;background:#fff;color:#1a5fa8;font-size:12px;font-weight:600;cursor:pointer;">Copy</button>
+        </div>
+        <div style="padding:12px 14px;background:var(--bg);border:1px solid var(--border);border-radius:8px;font-size:14px;color:var(--text);white-space:pre-wrap;line-height:1.6;user-select:all;">${esc(body)}</div>
+      </div>` : `<div style="padding:16px;background:#fffbea;border:1px solid #e6c84a;border-radius:8px;font-size:13px;color:#7a5a00;">No email body saved yet — a manager needs to write and save the template first.</div>`}`;
+    }
     return `<div class="card">
       <h2 style="margin-bottom:4px;">Email Campaigns</h2>
-      <div style="font-size:13px;color:var(--text-light);margin-bottom:18px;">Compose and save email templates. Timing suggestions are a guide — send introductions any time you add new contacts.</div>
+      <div style="font-size:13px;color:var(--text-light);margin-bottom:18px;">${isMgr?'Compose and save email templates. Timing suggestions are a guide — send introductions any time you add new contacts.':'Select a category and email type, then copy the subject and body into your email client.'}</div>
       ${categoryPills}
       <h3 style="margin:0 0 14px;font-size:16px;">Schools</h3>
       ${langPills}
@@ -17597,11 +17623,13 @@ function renderEmailCampaigns(){
     ${_campPill('Follow Up 1', CAMPAIGN_EMAIL_TYPE==='fu1', "CAMPAIGN_EMAIL_TYPE='fu1';showTab('admin')")}
     ${_campPill('Follow Up 2', CAMPAIGN_EMAIL_TYPE==='fu2', "CAMPAIGN_EMAIL_TYPE='fu2';showTab('admin')")}
   </div>`;
-  const catEditorHtml = `
-    <div style="background:#f8fafc;border:1px solid #dde8f4;border-radius:10px;padding:14px 16px;margin-bottom:16px;">
+  const catTimingBox = `<div style="background:#f8fafc;border:1px solid #dde8f4;border-radius:10px;padding:14px 16px;margin-bottom:16px;">
       <div style="font-size:12px;font-weight:600;color:#1a5fa8;margin-bottom:2px;">${catEmailConfig.timing}</div>
       <div style="font-size:12px;color:var(--text-light);">${catEmailConfig.audience}</div>
-    </div>
+    </div>`;
+  let catEditorHtml;
+  if(isMgr){
+    catEditorHtml = `${catTimingBox}
     <div style="margin-bottom:10px;">
       <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text-light);margin-bottom:5px;">Subject Line</div>
       <input id="camp-subj-${catDataKey}" type="text" value="${esc(catSubject)}" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px;background:var(--bg);color:var(--text);">
@@ -17614,9 +17642,26 @@ function renderEmailCampaigns(){
       <button onclick="saveCampaignTemplate('${catDataKey}')" style="padding:8px 20px;border-radius:8px;border:none;background:#1a5fa8;color:#fff;font-size:13px;font-weight:600;cursor:pointer;">Save Template</button>
       <span id="camp-saved-${catDataKey}" style="font-size:12px;color:#1a7a3a;font-weight:600;"></span>
     </div>`;
+  } else {
+    catEditorHtml = `${catTimingBox}
+    <div style="margin-bottom:14px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text-light);">Subject Line</div>
+        <button id="copy-subj-${catDataKey}" onclick="copyCampaignText(${JSON.stringify(catSubject)},'copy-subj-${catDataKey}')" style="padding:4px 12px;border-radius:16px;border:1.5px solid #1a5fa8;background:#fff;color:#1a5fa8;font-size:12px;font-weight:600;cursor:pointer;">Copy</button>
+      </div>
+      <div style="padding:10px 14px;background:var(--bg);border:1px solid var(--border);border-radius:8px;font-size:14px;color:var(--text);user-select:all;">${esc(catSubject)}</div>
+    </div>
+    ${catBody ? `<div style="margin-bottom:14px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--text-light);">Email Body</div>
+        <button id="copy-body-${catDataKey}" onclick="copyCampaignText(${JSON.stringify(catBody)},'copy-body-${catDataKey}')" style="padding:4px 12px;border-radius:16px;border:1.5px solid #1a5fa8;background:#fff;color:#1a5fa8;font-size:12px;font-weight:600;cursor:pointer;">Copy</button>
+      </div>
+      <div style="padding:12px 14px;background:var(--bg);border:1px solid var(--border);border-radius:8px;font-size:14px;color:var(--text);white-space:pre-wrap;line-height:1.6;user-select:all;">${esc(catBody)}</div>
+    </div>` : `<div style="padding:16px;background:#fffbea;border:1px solid #e6c84a;border-radius:8px;font-size:13px;color:#7a5a00;">No email body saved yet — a manager needs to write and save the template first.</div>`}`;
+  }
   return `<div class="card">
     <h2 style="margin-bottom:4px;">Email Campaigns</h2>
-    <div style="font-size:13px;color:var(--text-light);margin-bottom:18px;">Compose and save email templates for each prospect category.</div>
+    <div style="font-size:13px;color:var(--text-light);margin-bottom:18px;">${isMgr?'Compose and save email templates for each prospect category.':'Select a category and email type, then copy the subject and body into your email client.'}</div>
     ${categoryPills}
     <h3 style="margin:0 0 14px;font-size:16px;">${catMeta.label}</h3>
     ${catLangPills}
