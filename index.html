@@ -10991,6 +10991,13 @@ function renderPersonalWeekView(allEvts, colorMap, today){
     return `<div style="position:absolute;top:${i*HOUR_H}px;height:${HOUR_H}px;width:52px;font-size:10px;color:#aaa;text-align:right;padding-right:6px;padding-top:3px;box-sizing:border-box;">${label}</div>`;
   }).join('');
 
+  // All-day row (events without a startTime — email reminders, deadlines, etc.)
+  const allDayRowHtml = weekDays.map(ds=>{
+    const allDay = _personalEventsOnDate(ds, allEvts).filter(ev=>!ev.startTime);
+    const pills = allDay.map(ev=>_personalCellPill(ev,colorMap)).join('');
+    return `<div style="flex:1;padding:2px 3px;border-right:1px solid var(--border);min-height:${allDay.length?'auto':'18px'};overflow:hidden;">${pills}</div>`;
+  }).join('');
+
   // Day columns with absolutely-positioned event blocks
   const dayColsHtml = weekDays.map(ds=>{
     const isToday = ds===today;
@@ -11036,6 +11043,10 @@ function renderPersonalWeekView(allEvts, colorMap, today){
         <div style="display:flex;border-bottom:2px solid var(--border);">
           <div style="width:52px;flex-shrink:0;background:#f4f4f4;border-right:1px solid var(--border);"></div>
           ${colHeaders}
+        </div>
+        <div style="display:flex;border-bottom:1px solid var(--border);background:#fafafa;">
+          <div style="width:52px;flex-shrink:0;font-size:9px;color:#aaa;text-align:right;padding:3px 4px 3px 0;border-right:1px solid var(--border);">all-day</div>
+          ${allDayRowHtml}
         </div>
         <div style="display:flex;">
           <div style="width:52px;flex-shrink:0;position:relative;height:${TOTAL_H}px;background:#fafafa;border-right:1px solid var(--border);">${timeColHtml}</div>
