@@ -1290,6 +1290,7 @@ function normalizeData(d){
     })();
   }
   if(d.welcome && d.welcome.soundsystems===undefined) d.welcome.soundsystems='';
+  if(d.welcome && d.welcome.creditcards===undefined) d.welcome.creditcards='<p><strong><u><span style="background:#ffff00;">YOU MUST KEEP AND SUBMIT ALL RECEIPTS TO KYLE</span></u></strong></p><hr style="border:none;border-top:1px solid #ccc;margin:12px 0;"><p>When traveling on the road, you will be provided with a company credit card. We have multiple cards therefore depending which card you receive, there are specific stores we use.</p>';
   if(d.welcome && d.welcome.incidents===undefined) d.welcome.incidents='Log any injury or minor incident here. For major incidents, contact a supervisor immediately.';
   if(d.welcome && d.welcome.team===undefined) d.welcome.team="Your employee file, emergency contact, pay stubs, everyone's contact info, quiz results, approved animal list, and stats.";
   if(d.welcome && d.welcome.wildlife===undefined) d.welcome.wildlife='New episodes of our show appear here.';
