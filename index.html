@@ -14365,6 +14365,15 @@ async function lookupTravelTimeMgr(showId){
     msg => { if(statusEl) statusEl.textContent = msg; }
   );
 }
+// Haversine distance in km between two lat/lon points
+function _haversineKm(lat1, lon1, lat2, lon2){
+  const R = 6371;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLon = (lon2 - lon1) * Math.PI / 180;
+  const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
 async function backfillTravelKm(){
   const btn = document.getElementById('backfill-km-btn');
   const statusEl = document.getElementById('backfill-km-status');
@@ -14386,35 +14395,45 @@ async function backfillTravelKm(){
     return;
   }
 
-  if(statusEl) statusEl.textContent = `Looking up ${targets.length} show(s)…`;
+  if(statusEl) statusEl.textContent = `Geocoding ${targets.length} show(s) via Nominatim…`;
   let done = 0, failed = 0;
   const failedShows = [];
 
   for(const s of targets){
-    await new Promise(resolve => {
-      lookupTravelTime(
-        s.address,
-        (mins, km) => {
-          if(!s.travelMinutes) s.travelMinutes = mins;
-          s.travelKm = parseFloat(km);
-          done++;
-          if(statusEl) statusEl.textContent = `${done + failed} / ${targets.length} — ${done} updated, ${failed} failed`;
-          resolve();
-        },
-        (msg) => {
-          failed++;
-          failedShows.push({name: s.name||s.id, date: s.date, address: s.address, reason: msg});
-          if(statusEl) statusEl.textContent = `${done + failed} / ${targets.length} — ${done} updated, ${failed} failed`;
-          resolve();
-        }
+    try {
+      // Nominatim geocoding — append Ontario Canada for better Canadian results
+      const query = /ontario|canada|on\b/i.test(s.address) ? s.address : `${s.address}, Ontario, Canada`;
+      const geoRes = await fetch(
+        `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&limit=1`,
+        { headers: { 'Accept-Language': 'en', 'User-Agent': 'U4WMTK-ShowTracker/1.0' } }
       );
-    });
-    // Small delay to avoid hammering the routing API
-    await new Promise(r => setTimeout(r, 500));
+      if(!geoRes.ok) throw new Error(`Nominatim error ${geoRes.status}`);
+      const geoData = await geoRes.json();
+      if(!geoData.length) throw new Error(`Address not found: "${s.address}"`);
+      const destLat = parseFloat(geoData[0].lat);
+      const destLon = parseFloat(geoData[0].lon);
+
+      // Haversine straight-line distance, then apply road factor 1.35 for rural Ontario
+      const straightKm = _haversineKm(CENTRE_LAT, CENTRE_LON, destLat, destLon);
+      const roadKm = parseFloat((straightKm * 1.35).toFixed(1));
+      // Estimate travel time: ~85 km/h average for highway + rural Ontario driving
+      const mins = Math.ceil(roadKm / 85 * 60);
+
+      s.travelKm = roadKm;
+      if(!s.travelMinutes) s.travelMinutes = mins;
+      done++;
+      if(statusEl) statusEl.textContent = `${done + failed} / ${targets.length} — ${done} updated, ${failed} failed`;
+    } catch(e) {
+      failed++;
+      failedShows.push({name: s.name||s.id, date: s.date, address: s.address, reason: e.message});
+      if(statusEl) statusEl.textContent = `${done + failed} / ${targets.length} — ${done} updated, ${failed} failed`;
+    }
+    // Nominatim policy: max 1 request/second
+    await new Promise(r => setTimeout(r, 1100));
   }
 
   saveData();
-  if(statusEl) statusEl.textContent = `Done! ${done} show(s) updated, ${failed} could not be geocoded.`;
+  if(statusEl) statusEl.textContent = `Done! ${done} show(s) updated (road km estimated via geocoding + road factor), ${failed} could not be geocoded.`;
 
   if(logEl && failedShows.length){
     const rows = failedShows.map(f =>
@@ -14423,6 +14442,7 @@ async function backfillTravelKm(){
     logEl.innerHTML += `<details style="margin-top:8px;"><summary style="cursor:pointer;font-size:13px;color:var(--accent);">Show ${failedShows.length} failed address(es)</summary><div style="overflow-x:auto;margin-top:6px;"><table style="font-size:12px;border-collapse:collapse;width:100%;"><thead><tr><th style="padding:3px 8px;text-align:left;border-bottom:2px solid var(--border);">Date</th><th style="padding:3px 8px;text-align:left;border-bottom:2px solid var(--border);">Show</th><th style="padding:3px 8px;text-align:left;border-bottom:2px solid var(--border);">Address</th><th style="padding:3px 8px;text-align:left;border-bottom:2px solid var(--border);">Reason</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
   }
 
+  if(logEl) logEl.innerHTML += `<div style="color:var(--muted);font-size:11px;margin-top:6px;">Note: km values are estimated (straight-line × 1.35 road factor). Individual shows use live OSRM routing for exact distances.</div>`;
   if(btn) btn.disabled = false;
 }
 function toggleShowAddForm(){ SHOW_MGR_ADD_FORM = !SHOW_MGR_ADD_FORM; showTab('manager'); }
