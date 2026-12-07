@@ -12529,11 +12529,21 @@ async function uploadFleetInsurance(input){
   const statusEl = document.getElementById('fleet-ins-status');
   if(statusEl) statusEl.textContent = 'Uploading…';
   try {
-    const url = await uploadFileToSupabase(file, 'vehicle-docs');
+    if(!sb) throw new Error('Storage not connected');
+    // Remove old file if one exists
+    const existing = DATA.fleetInsurance && DATA.fleetInsurance.storagePath;
+    if(existing) await sb.storage.from('vehicle-documents').remove([existing]);
+    const ext = file.name.split('.').pop();
+    const path = `fleet/insurance-${Date.now()}.${ext}`;
+    const { data: upData, error: upErr } = await sb.storage.from('vehicle-documents').upload(path, file, { cacheControl:'3600', upsert:true });
+    if(upErr) throw upErr;
+    const { data: urlData } = sb.storage.from('vehicle-documents').getPublicUrl(upData.path);
     if(!DATA.fleetInsurance) DATA.fleetInsurance = {};
-    DATA.fleetInsurance.fileUrl = url;
+    DATA.fleetInsurance.fileUrl = urlData.publicUrl;
+    DATA.fleetInsurance.storagePath = upData.path;
     DATA.fleetInsurance.fileName = file.name;
     DATA.fleetInsurance.uploadedAt = new Date().toLocaleDateString('en-CA',{year:'numeric',month:'long',day:'numeric'});
+    if(statusEl) statusEl.textContent = '';
     saveData();
     showTab(CURRENT_TAB);
   } catch(e) {
@@ -12541,8 +12551,10 @@ async function uploadFleetInsurance(input){
     alert('Upload failed: ' + e.message);
   }
 }
-function deleteFleetInsurance(){
+async function deleteFleetInsurance(){
   if(!confirm('Remove the fleet insurance document?')) return;
+  const path = DATA.fleetInsurance && DATA.fleetInsurance.storagePath;
+  if(path && sb) await sb.storage.from('vehicle-documents').remove([path]);
   DATA.fleetInsurance = {};
   saveData();
   showTab(CURRENT_TAB);
