@@ -2426,9 +2426,10 @@ function showTab(id){
   if(id==='scripts') { ANIMALS_SUBTAB='scripts';  id='animals'; }
   // Paystubs lives inside the Team tab
   if(id==='paystubs'){ TEAM_SUBTAB='paystubs';   id='team'; }
-  // Nonprofit and Foundation live inside Unite for Wildlife
-  if(id==='nonprofit')  { U4W_SUBTAB='nonprofit';  id='u4w'; }
-  if(id==='foundation') { U4W_SUBTAB='foundation'; id='u4w'; }
+  // Nonprofit, Foundation, and Sponsorship live inside Unite for Wildlife
+  if(id==='nonprofit')    { U4W_SUBTAB='nonprofit';    id='u4w'; }
+  if(id==='foundation')   { U4W_SUBTAB='foundation';   id='u4w'; }
+  if(id==='sponsorship')  { U4W_SUBTAB='sponsorship';  id='u4w'; }
   // Ensure sub-tab state is valid
   if(id==='animals' && !['animals','diets','scripts'].includes(ANIMALS_SUBTAB)) ANIMALS_SUBTAB='animals';
   if(id==='team'    && !['team','paystubs','evaluations'].includes(TEAM_SUBTAB)) TEAM_SUBTAB='team';
@@ -4261,6 +4262,14 @@ function openSponsorModal(id){
         <input id="sp-phone" type="tel" value="${esc(sp.phone||'')}" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1.5px solid #ccc;border-radius:8px;font-size:14px;"></div>
     </div>
     <div style="margin-bottom:14px;">
+      <label style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#666;display:block;margin-bottom:5px;">Mailing Address <span style="font-weight:400;text-transform:none;letter-spacing:0;">(for cards &amp; mail-outs)</span></label>
+      <input id="sp-address" type="text" value="${esc(sp.address||'')}" placeholder="Street, City, Province, Postal Code" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1.5px solid #ccc;border-radius:8px;font-size:14px;">
+    </div>
+    <div style="margin-bottom:14px;">
+      <label style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#666;display:block;margin-bottom:5px;">Birthday <span style="font-weight:400;text-transform:none;letter-spacing:0;">(so their sponsored animal can wish them happy birthday)</span></label>
+      <input id="sp-birthday" type="date" value="${esc(sp.birthday||'')}" style="padding:9px 10px;border:1.5px solid #ccc;border-radius:8px;font-size:14px;">
+    </div>
+    <div style="margin-bottom:14px;">
       <label style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#666;display:block;margin-bottom:8px;">Monthly Tier</label>
       <input type="hidden" id="sp-tier-val" value="${sp.tier||10}">
       <div style="display:flex;gap:8px;flex-wrap:wrap;">${tierBtns}</div>
@@ -4312,6 +4321,8 @@ function saveSponsor(id){
     name,
     email: (document.getElementById('sp-email')||{}).value?.trim()||'',
     phone: (document.getElementById('sp-phone')||{}).value?.trim()||'',
+    address: (document.getElementById('sp-address')||{}).value?.trim()||'',
+    birthday: (document.getElementById('sp-birthday')||{}).value||'',
     tier: tierVal,
     categoryId: catId,
     item,
@@ -4611,6 +4622,7 @@ function renderU4W(){
   const subTabs = [];
   if(isMgr || hasNonProfitAccess()) subTabs.push({id:'nonprofit', label:'U4W Non-Profit Organization'});
   if(isMgr || hasFoundationAccess()) subTabs.push({id:'foundation', label:'U4W Charity Foundation'});
+  subTabs.push({id:'sponsorship', label:'Sponsorships & Donations'});
   if(!subTabs.length) return `<div class="card"><div class="empty">No sections available.</div></div>`;
   if(!subTabs.find(t=>t.id===U4W_SUBTAB)) U4W_SUBTAB = subTabs[0].id;
   const subNav = `<div style="display:flex;gap:12px;padding:16px 16px 0;">
@@ -4619,8 +4631,54 @@ function renderU4W(){
       return `<button onclick="U4W_SUBTAB='${t.id}';showTab('u4w')" style="flex:1;padding:18px 12px;background:${active?'#1a3a5c':'#f0f0f0'};border:2px solid ${active?'#1a3a5c':'#d0d0d0'};border-radius:12px;cursor:pointer;font-size:16px;font-weight:700;color:${active?'#ffffff':'#444444'};text-align:center;transition:all .15s;">${t.label}</button>`;
     }).join('')}
   </div>`;
-  const inner = U4W_SUBTAB === 'nonprofit' ? renderNonProfit() : renderFoundation();
+  let inner;
+  if(U4W_SUBTAB === 'nonprofit') inner = renderNonProfit();
+  else if(U4W_SUBTAB === 'foundation') inner = renderFoundation();
+  else inner = renderSponsorshipReadOnly();
   return `<div class="card" style="padding-bottom:16px;">${subNav}</div>${inner}`;
+}
+function renderSponsorshipReadOnly(){
+  const sponsors = (DATA.u4wSponsors || []).filter(sp => !sp.endDate || sp.endDate === 'indefinite' || new Date(sp.endDate+'T00:00:00') >= new Date());
+  const cats = DATA.u4wSponsorCategories || [];
+  const isMgr = isManagerLogin();
+
+  // Group active sponsors by category
+  const grouped = {};
+  sponsors.forEach(sp => {
+    const cat = cats.find(c => c.id === sp.categoryId);
+    const key = cat ? cat.label : 'General';
+    if(!grouped[key]) grouped[key] = [];
+    grouped[key].push(sp);
+  });
+  const noSponsor = !sponsors.length;
+
+  const totalMonthly = sponsors.reduce((s,sp)=>s+(sp.tier||0),0);
+
+  const groupHtml = Object.entries(grouped).map(([label, group])=>`
+    <div style="margin-bottom:20px;">
+      <div style="font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#1a3a5c;border-bottom:2px solid #d0d8e8;padding-bottom:4px;margin-bottom:10px;">${esc(label)}</div>
+      ${group.map(sp=>{
+        const itemLabel = sp.item ? ` — <em>${esc(sp.item)}</em>` : '';
+        return `<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #eef1f6;">
+          <div style="width:9px;height:9px;border-radius:50%;background:#1a6b35;flex-shrink:0;"></div>
+          <div style="flex:1;font-size:14px;font-weight:600;">${esc(sp.name)}${itemLabel}</div>
+          <div style="font-size:13px;font-weight:700;color:#1a6b35;">$${sp.tier||0}<span style="font-size:11px;font-weight:400;color:#888;">/mo</span></div>
+        </div>`;
+      }).join('')}
+    </div>`).join('');
+
+  return `<div class="card">
+    <h2 style="margin-bottom:4px;">Sponsorships &amp; Donations</h2>
+    ${isMgr ? `<div class="sub" style="margin-bottom:12px;">To manage sponsors, go to <strong>Manager → Unite for Wildlife → Sponsorships</strong>.</div>` : ''}
+    ${noSponsor
+      ? `<div class="empty">No active sponsors yet.</div>`
+      : `<div style="display:flex;gap:18px;margin-bottom:16px;padding:12px 16px;background:#f0f7f2;border-radius:10px;border:1px solid #c3dfc9;">
+           <div><div style="font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:#666;">Active Sponsors</div><div style="font-size:22px;font-weight:800;color:#1a6b35;">${sponsors.length}</div></div>
+           <div style="border-left:1px solid #c3dfc9;"></div>
+           <div><div style="font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:#666;">Monthly Total</div><div style="font-size:22px;font-weight:800;color:#1a6b35;">$${totalMonthly}<span style="font-size:14px;font-weight:400;">/mo</span></div></div>
+         </div>
+         ${groupHtml}`}
+  </div>`;
 }
 function renderFoundation(){
   const isMgr = isManagerLogin();
@@ -20864,7 +20922,7 @@ function renderManager(){
             const isActive = !sp.endDate||sp.endDate==='indefinite'||new Date(sp.endDate+'T00:00:00')>=new Date();
             return `<tr style="border-bottom:1px solid var(--border);">
               <td style="padding:8px 8px;font-weight:600;">${esc(sp.name)}<br><span style="font-size:11px;font-weight:400;padding:1px 7px;border-radius:10px;background:${isActive?'#e8f5e9':'#f5f5f5'};color:${isActive?'#2e7d32':'#888'};">${isActive?'Active':'Ended'}</span></td>
-              <td style="padding:8px 8px;color:#555;">${sp.email?`<div>${esc(sp.email)}</div>`:''}${sp.phone?`<div>${esc(sp.phone)}</div>`:''}</td>
+              <td style="padding:8px 8px;color:#555;">${sp.email?`<div>${esc(sp.email)}</div>`:''}${sp.phone?`<div>${esc(sp.phone)}</div>`:''}${sp.address?`<div style="font-size:11px;color:#999;">${esc(sp.address)}</div>`:''}${(()=>{if(!sp.birthday)return'';const b=new Date(sp.birthday+'T00:00:00');const today=new Date();const next=new Date(today.getFullYear(),b.getMonth(),b.getDate());if(next<today) next.setFullYear(today.getFullYear()+1);const daysAway=Math.round((next-today)/(1000*60*60*24));const soon=daysAway<=14;return `<div style="font-size:11px;color:${soon?'#c0392b':'#999'};">${soon?'🎂 ':''}Birthday: ${b.toLocaleDateString('en-CA',{month:'short',day:'numeric'})}${soon?` (${daysAway}d)`:''}</div>`;})()}</td>
               <td style="padding:8px 8px;"><strong>$${sp.tier||0}/mo</strong></td>
               <td style="padding:8px 8px;">${esc(allocLabel)}</td>
               <td style="padding:8px 8px;font-size:12px;color:#666;">${sp.startDate?fmtShortDate(sp.startDate):''} → ${endLabel}</td>
