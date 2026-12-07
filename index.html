@@ -2375,8 +2375,8 @@ function hasAdminAccess(){
   if(isManagerLogin()) return true;
   const myName = getWelcomeStaffName();
   if(!myName) return false;
-  const tabAccess = (DATA.admin && DATA.admin.tabAccess) || {};
-  return Object.values(tabAccess).some(arr => (arr||[]).includes(myName));
+  // Campaigns and fairs are always visible — so admin tab itself is always reachable by logged-in staff
+  return true;
 }
 function visibleTabs(){
   return TABS.filter(t=>{
@@ -3131,8 +3131,8 @@ function renderAdmin(){
     {id:'campaigns', label:'Email Campaigns'},
     ...customTabs.map(ct=>({id:'custom_'+ct.id, label:ct.title}))
   ];
-  // Mileage is manager-only; campaigns visible to managers + staff with granted access; fairs visible to all; others check access list
-  const visibleSubTabs = allSubTabs.filter(t => t.id==='mileage' ? isMgr : t.id==='fairs' ? true : hasAdminTabAccess(t.id));
+  // Mileage is manager-only; campaigns + fairs visible to all logged-in users; others check access list
+  const visibleSubTabs = allSubTabs.filter(t => t.id==='mileage' ? isMgr : (t.id==='fairs'||t.id==='campaigns') ? true : hasAdminTabAccess(t.id));
   if(!visibleSubTabs.length) return '<div class="card"><div class="empty">No admin sections available.</div></div>';
   // Reset active tab if it's no longer visible
   if(!visibleSubTabs.find(t=>t.id===ADMIN_TAB)) ADMIN_TAB = visibleSubTabs[0].id;
@@ -17245,6 +17245,7 @@ const MANAGER_TABS = [
   {id:'u4w', label:'Unite for Wildlife'},
   {id:'mtk-racing', label:'MTK Racing'},
   {id:'analytics', label:'Analytics'},
+  {id:'campaigns', label:'Email Campaigns'},
   {id:'data', label:'Data Tools'}
 ];
 const WELCOME_EDIT_SECTIONS = [
@@ -21173,6 +21174,8 @@ function renderManager(){
           </div>
         </div>`;
     }
+  } else if(MANAGER_TAB === 'campaigns'){
+    body = renderEmailCampaigns();
   } else if(MANAGER_TAB === 'data'){
     body = `
       <div class="card">
