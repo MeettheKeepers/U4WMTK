@@ -1009,6 +1009,9 @@ function normalizeData(d){
       {label:'Fuel', stores:'Can be used anywhere'}
     ], note:''}
   ];
+  // Patch photo field onto existing company cards (migration for cards created before photo was added)
+  const _ccDefaultPhotos = {1:'cards/card-pcfinancial.png', 2:'cards/card-triangle.png', 3:'cards/card-amex.png', 4:'cards/card-simplii.png'};
+  (d.companyCreditCards||[]).forEach(c=>{ if(!c.photo && _ccDefaultPhotos[c.id]) c.photo = _ccDefaultPhotos[c.id]; });
   if(!d.ongoingBills) d.ongoingBills = { startingBalance:0, items:[], summaryItems:[] };
   if(d.ongoingBills.startingBalance===undefined) d.ongoingBills.startingBalance=0;
   if(!Array.isArray(d.ongoingBills.items)) d.ongoingBills.items=[];
