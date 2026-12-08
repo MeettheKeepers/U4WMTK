@@ -22333,6 +22333,7 @@ function generateInterviewDoc(){
 // ── Candidate Management ──────────────────────────────────────────────────────
 let CANDIDATE_EXPANDED = null;
 let CANDIDATES_SECTION_OPEN = false;
+function renderAdminTab(){ showTab('admin'); }
 function toggleCandidatesSection(){ CANDIDATES_SECTION_OPEN = !CANDIDATES_SECTION_OPEN; renderAdminTab(); }
 
 function setCandidateStatus(id, status){
