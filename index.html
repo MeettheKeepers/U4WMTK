@@ -3399,7 +3399,10 @@ function renderFairsPackages(){
   return `<div class="card">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;flex-wrap:wrap;gap:10px;">
       <h2 style="margin:0;">Fairs &amp; Festival Packages</h2>
-      <button class="btn" style="background:var(--green-dark,#2f4a2f);color:#fff;font-size:13px;" onclick="downloadFairsPackagesDoc()">⬇ Download Word Doc</button>
+      <span style="display:inline-flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn" style="background:var(--green-dark,#2f4a2f);color:#fff;font-size:13px;" onclick="downloadFairsPackagesDoc('en')">⬇ Download Word Doc (English)</button>
+        <button class="btn" style="background:var(--green-dark,#2f4a2f);color:#fff;font-size:13px;" onclick="downloadFairsPackagesDoc('fr')">⬇ Télécharger le document Word (français)</button>
+      </span>
     </div>
     <div class="sub" style="margin-bottom:20px;">Pricing for client distribution. Edit pricing under Analytics → Average Cost per Show.</div>
     <div style="font-size:14px;font-weight:700;margin-bottom:20px;">Additional discounts available for bookings of 6 or more days.</div>
@@ -3424,10 +3427,15 @@ function saveFairsPkgDiscount(key, d, val){
   DATA.packageDiscounts[key+'_'+d] = parseFloat(val)||0;
   saveData(); showTab('admin');
 }
-function downloadFairsPackagesDoc(){
+function downloadFairsPackagesDoc(lang){
+  const FR = lang === 'fr';
+  const L = (en, fr) => FR ? fr : en;
   const {catInfo, pkgs2, pkgs3, days} = _fairsData();
-  const fmt = v => '$' + Math.round(v).toLocaleString();
-  const pd  = (v,d) => '$' + Math.round(v/d).toLocaleString();
+  const money = n => FR ? Math.round(n).toLocaleString('fr-CA') + '\u00a0$' : '$' + Math.round(n).toLocaleString();
+  const fmt = v => money(v);
+  const pd  = (v,d) => money(v/d);
+  const PKG_FR = {'Wild Presentations':"Présentations d'animaux sauvages",'Character Walkaround':'Personnages déambulants','MTK Racing':'MTK Racing','Display':"Exposition d'animaux"};
+  const pkgLabel = lbl => FR ? lbl.split(' + ').map(x=>PKG_FR[x]||x).join(' + ') : lbl;
 
   // Auto-advance year: September+ shows next year's prices
   const now = new Date();
@@ -3441,7 +3449,7 @@ function downloadFairsPackagesDoc(){
   const saveStr = () => '';
 
   // Day header row
-  const dayHdrs = days.map(d=>`<th style="padding:4px 8px;font-size:8pt;line-height:1;text-align:center;background:#e3f0e3;color:#1f4d2b;font-weight:bold;white-space:nowrap;border:1px solid #bbb;">${d} Day${d===1?'':'s'}</th>`).join('');
+  const dayHdrs = days.map(d=>`<th style="padding:4px 8px;font-size:8pt;line-height:1;text-align:center;background:#e3f0e3;color:#1f4d2b;font-weight:bold;white-space:nowrap;border:1px solid #bbb;">${FR ? d+(d===1?' jour':' jours') : d+' Day'+(d===1?'':'s')}</th>`).join('');
 
   function sectionHdr(label, desc){
     return `<tr>
@@ -3455,11 +3463,11 @@ function downloadFairsPackagesDoc(){
 
   function stdRows(cols){
     return `<tr style="background:#fff;">
-        <td style="padding:1px 8px;font-size:8pt;font-weight:bold;white-space:nowrap;border:1px solid #bbb;">Price</td>
+        <td style="padding:1px 8px;font-size:8pt;font-weight:bold;white-space:nowrap;border:1px solid #bbb;">${L('Price','Prix')}</td>
         ${cols.map(c=>`<td style="padding:1px 8px;font-size:9pt;font-weight:bold;text-align:center;border:1px solid #bbb;">${fmt(c.revenue)}${saveStr(c.save)}</td>`).join('')}
       </tr>
       <tr style="background:${LGY};">
-        <td style="padding:0 8px;font-size:7pt;color:${MDG};white-space:nowrap;border:1px solid #bbb;">Per Day</td>
+        <td style="padding:0 8px;font-size:7pt;color:${MDG};white-space:nowrap;border:1px solid #bbb;">${L('Per Day','Par jour')}</td>
         ${cols.map(c=>`<td style="padding:0 8px;font-size:7pt;color:${MDG};text-align:center;border:1px solid #bbb;">${pd(c.revenue,c.d)}</td>`).join('')}
       </tr>`;
   }
@@ -3479,30 +3487,30 @@ function downloadFairsPackagesDoc(){
       const bg = ch%2===0?LGY:'#fff';
       const bgPD = ch%2===0?'#e4e4e4':LGY;
       return `<tr style="background:${bg};">
-        <td style="padding:1px 8px;font-size:8pt;font-weight:bold;white-space:nowrap;border:1px solid #bbb;">${ch===1?'1 Character':ch===2?'2 Characters':'3 Characters'}</td>
+        <td style="padding:1px 8px;font-size:8pt;font-weight:bold;white-space:nowrap;border:1px solid #bbb;">${FR ? ch+(ch===1?' personnage':' personnages') : (ch===1?'1 Character':ch+' Characters')}</td>
         ${chCols.map(c=>`<td style="padding:1px 8px;font-size:9pt;font-weight:bold;text-align:center;border:1px solid #bbb;">${fmt(c.revenue)}${saveStr(c.save)}</td>`).join('')}
       </tr>
       <tr style="background:${bgPD};">
-        <td style="padding:0 8px;font-size:7pt;color:${MDG};border:1px solid #bbb;">Per Day</td>
+        <td style="padding:0 8px;font-size:7pt;color:${MDG};border:1px solid #bbb;">${L('Per Day','Par jour')}</td>
         ${chCols.map(c=>`<td style="padding:0 8px;font-size:7pt;color:${MDG};text-align:center;border:1px solid #bbb;">${pd(c.revenue,c.d)}</td>`).join('')}
       </tr>`;
     }).join('');
   }
 
   function needsRow(text){
-    return `<tr><td colspan="6" style="padding:2px 6px;font-size:7pt;line-height:1.1;font-weight:bold;color:#1f4d2b;background:#f1f8f1;border:1pt solid #2f6b3a;"><span style="text-transform:uppercase;">What we need from you:</span> <span style="font-weight:normal;color:#111;">${text}</span></td></tr>
+    return `<tr><td colspan="6" style="padding:2px 6px;font-size:7pt;line-height:1.1;font-weight:bold;color:#1f4d2b;background:#f1f8f1;border:1pt solid #2f6b3a;"><span style="text-transform:uppercase;">${L("What we need from you:","Ce dont nous avons besoin de votre part :")}</span> <span style="font-weight:normal;color:#111;">${text}</span></td></tr>
     <tr><td colspan="6" style="padding:0;height:4px;line-height:4px;font-size:1pt;border:none;">&nbsp;</td></tr>`;
   }
 
   const indivTable = `<table style="border-collapse:collapse;width:100%;font-family:Calibri,Arial,sans-serif;">
-    ${sectionHdr('WILD PRESENTATIONS','(Includes up to 3x30 minute presentations per day with hands on opportunities after the presentations)')}${wildCat?stdRows(wildCat.cols):''}
-    ${needsRow('A spot near the show area for a 16-foot trailer or a branded 10x10 tent to house the animals, plus access to a 120V power outlet.')}
-    ${sectionHdr('MTK RACING','(Includes up to 8 hours on site with 2x30 minute breaks to repair and recharge cars.)')}${mtkCat?stdRows(mtkCat.cols):''}
-    ${needsRow('A 40 x 25 foot space, room to park a trailer, and access to a 120V power outlet (indoor or covered area only).')}
-    ${sectionHdr('DISPLAY','(Includes WILD PRESENTATIONS and includes animals on display for up to 8 hours per day with a team answering questions and doing hands on throughout the day)')}${dispCat?stdRows(dispCat.cols):''}
-    ${needsRow('Space for up to 2,000 square feet and three (3) 120V power outlets (indoor or covered area only).')}
-    ${sectionHdr('CHARACTER WALKAROUND','(Includes 3x30 minute meet and greets per day per character. Subject to change if weather exceeds 30 degrees Celsius.)')}${charRows()}
-    ${needsRow('Space to store costumes and get dressed, or space for a 16-foot trailer or a branded 10x10 tent, with access to a 120V power outlet.')}
+    ${sectionHdr(L('WILD PRESENTATIONS',"PRÉSENTATIONS D'ANIMAUX SAUVAGES"), L('(Includes up to 3x30 minute presentations per day with hands on opportunities after the presentations)',"(Comprend jusqu'à 3 présentations de 30 minutes par jour, avec des occasions de contact direct avec les animaux après les présentations)"))}${wildCat?stdRows(wildCat.cols):''}
+    ${needsRow(L('A spot near the show area for a 16-foot trailer or a branded 10x10 tent to house the animals, plus access to a 120V power outlet.',"Un emplacement près de l'aire du spectacle pour une remorque de 16 pieds ou une tente 10x10 de marque afin d'héberger les animaux, ainsi qu'une prise électrique de 120 V."))}
+    ${sectionHdr('MTK RACING', L('(Includes up to 8 hours on site with 2x30 minute breaks to repair and recharge cars.)',"(Comprend jusqu'à 8 heures sur place, avec 2 pauses de 30 minutes pour réparer et recharger les voitures.)"))}${mtkCat?stdRows(mtkCat.cols):''}
+    ${needsRow(L('A 40 x 25 foot space, room to park a trailer, and access to a 120V power outlet (indoor or covered area only).',"Un espace de 40 x 25 pieds, de la place pour stationner une remorque et l'accès à une prise électrique de 120 V (à l'intérieur ou dans un endroit couvert seulement)."))}
+    ${sectionHdr(L('DISPLAY',"EXPOSITION D'ANIMAUX"), L('(Includes WILD PRESENTATIONS and includes animals on display for up to 8 hours per day with a team answering questions and doing hands on throughout the day)',"(Comprend les PRÉSENTATIONS D'ANIMAUX SAUVAGES et l'exposition d'animaux pendant jusqu'à 8 heures par jour, avec une équipe qui répond aux questions et offre des activités de contact direct tout au long de la journée)"))}${dispCat?stdRows(dispCat.cols):''}
+    ${needsRow(L('Space for up to 2,000 square feet and three (3) 120V power outlets (indoor or covered area only).',"Un espace pouvant atteindre 2 000 pieds carrés et trois (3) prises électriques de 120 V (à l'intérieur ou dans un endroit couvert seulement)."))}
+    ${sectionHdr(L('CHARACTER WALKAROUND','PERSONNAGES DÉAMBULANTS'), L('(Includes 3x30 minute meet and greets per day per character. Subject to change if weather exceeds 30 degrees Celsius.)','(Comprend 3 rencontres de 30 minutes par jour, par personnage. Sujet à changement si la température dépasse 30 degrés Celsius.)'))}${charRows()}
+    ${needsRow(L('Space to store costumes and get dressed, or space for a 16-foot trailer or a branded 10x10 tent, with access to a 120V power outlet.',"Un espace pour ranger les costumes et s'habiller, ou un espace pour une remorque de 16 pieds ou une tente 10x10 de marque, avec accès à une prise électrique de 120 V."))}
   </table>`;
 
   function pkgBlock(pkg, shade){
@@ -3513,11 +3521,11 @@ function downloadFairsPackagesDoc(){
     const top = 'border-top:'+DK+';', bot = 'border-bottom:'+DK+';';
     const side = i => (i===0?'border-left:'+DK+';':'') + (i===n?'border-right:'+DK+';':'');
     return `<tr style="background:${bg};">
-      <td style="padding:0 8px;font-size:9.5pt;line-height:1.05;font-weight:bold;color:#1f4d2b;border:1px solid #bbb;${top}${side(0)}">${pkg.label}</td>
+      <td style="padding:0 8px;font-size:9.5pt;line-height:1.05;font-weight:bold;color:#1f4d2b;border:1px solid #bbb;${top}${side(0)}">${pkgLabel(pkg.label)}</td>
       ${pkg.cols.map((c,i)=>`<td style="padding:0 8px;font-size:11pt;line-height:1.05;font-weight:bold;text-align:center;border:1px solid #bbb;${top}${side(i+1)}">${fmt(c.revenue)}${saveStr(c.save)}</td>`).join('')}
     </tr>
     <tr style="background:${bgPD};">
-      <td style="padding:0 8px;font-size:8.5pt;line-height:1;color:#555;border:1px solid #bbb;${bot}${side(0)}">Per Day</td>
+      <td style="padding:0 8px;font-size:8.5pt;line-height:1;color:#555;border:1px solid #bbb;${bot}${side(0)}">${L('Per Day','Par jour')}</td>
       ${pkg.cols.map((c,i)=>`<td style="padding:0 8px;font-size:8.5pt;line-height:1;color:#555;text-align:center;border:1px solid #bbb;${bot}${side(i+1)}">${pd(c.revenue,c.d)}</td>`).join('')}
     </tr>
     <tr><td colspan="6" style="padding:0;height:2px;line-height:2px;font-size:1pt;border:none;"></td></tr>`;
@@ -3525,13 +3533,13 @@ function downloadFairsPackagesDoc(){
 
   const pkgTable = `<table width="690" align="center" style="border-collapse:collapse;width:690px;table-layout:fixed;font-family:Calibri,Arial,sans-serif;margin-top:8px;margin-left:auto;margin-right:auto;">
     <colgroup><col width="290"><col width="80"><col width="80"><col width="80"><col width="80"><col width="80"></colgroup>
-    ${sectionHdr('2-ENTERTAINMENT PACKAGES')}${pkgs2.map((p,i)=>pkgBlock(p,i%2===0)).join('')}
+    ${sectionHdr(L('2-ENTERTAINMENT PACKAGES','FORFAITS DE 2 DIVERTISSEMENTS'))}${pkgs2.map((p,i)=>pkgBlock(p,i%2===0)).join('')}
     <tr><td colspan="6" style="padding:0;height:28px;line-height:28px;font-size:1pt;border:none;"></td></tr>
-    ${sectionHdr('3-ENTERTAINMENT PACKAGES')}${pkgs3.map((p,i)=>pkgBlock(p,i%2===0)).join('')}
+    ${sectionHdr(L('3-ENTERTAINMENT PACKAGES','FORFAITS DE 3 DIVERTISSEMENTS'))}${pkgs3.map((p,i)=>pkgBlock(p,i%2===0)).join('')}
   </table>`;
 
-  const docHtml = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
-<head><meta charset="utf-8"><title>Meet The Keepers — Fairs &amp; Festival Packages</title>
+  const docHtml = `<html lang="${FR?'fr':'en'}" xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+<head><meta charset="utf-8"><title>${L('Meet The Keepers — Fairs &amp; Festival Packages','Meet The Keepers — Forfaits pour foires et festivals')}</title>
 <style>
   @page { size: letter portrait; margin: 0.4in 0.55in; }
   body { font-family: Calibri, Arial, sans-serif; margin: 0; padding: 0; color: #111; font-size: 10pt; }
@@ -3546,18 +3554,18 @@ function downloadFairsPackagesDoc(){
     <div style="display:flex;justify-content:space-between;align-items:flex-end;">
       <div>
         <div style="font-size:18pt;font-weight:bold;font-family:Calibri,Arial,sans-serif;letter-spacing:.02em;color:#2f6b3a;">MEET THE KEEPERS</div>
-        <div style="font-size:10pt;letter-spacing:.1em;color:#444;">FAIRS &amp; FESTIVAL PACKAGES</div>
+        <div style="font-size:10pt;letter-spacing:.1em;color:#444;">${L("FAIRS &amp; FESTIVAL PACKAGES","FORFAITS POUR FOIRES ET FESTIVALS")}</div>
         <div style="font-size:9pt;color:#111;margin-top:6px;line-height:1.35;">
           meetthekeepers@gmail.com<br>
           613-894-5637<br>
           <a href="https://www.meetthekeeper.com" style="color:#2f6b3a;text-decoration:none;">www.meetthekeeper.com</a><br>
-          <span style="color:#2f6b3a;font-weight:bold;">@Meetthekeepers</span> on Facebook &middot; Instagram &middot; TikTok
+          <span style="color:#2f6b3a;font-weight:bold;">@Meetthekeepers</span> ${L("on","sur")} Facebook &middot; Instagram &middot; TikTok
         </div>
       </div>
       <div style="text-align:right;">
-        <div style="font-size:11pt;font-weight:bold;">Prices for ${priceYear}</div>
-        <div style="font-size:10pt;font-weight:bold;color:#1f4d2b;">All prices in CAD · Plus HST</div>
-      <div style="font-size:8pt;color:#1f4d2b;">Hotel accommodations may be required based on location</div>
+        <div style="font-size:11pt;font-weight:bold;">${L("Prices for","Prix pour")} ${priceYear}</div>
+        <div style="font-size:10pt;font-weight:bold;color:#1f4d2b;">${L("All prices in CAD · Plus HST","Tous les prix sont en dollars canadiens (CAD) · TVH en sus")}</div>
+      <div style="font-size:8pt;color:#1f4d2b;">${L("Hotel accommodations may be required based on location","Un hébergement à l'hôtel peut être requis selon l'emplacement")}</div>
       </div>
     </div>
   </div>
@@ -3567,16 +3575,16 @@ function downloadFairsPackagesDoc(){
   <!-- Page 2 header -->
   <p class="MsoNormal" style="margin:0;padding:0;font-size:1pt;line-height:1pt;page-break-before:always;">&nbsp;</p>
   <table width="690" align="center" style="border-collapse:collapse;width:690px;table-layout:fixed;border-bottom:2px solid #111;margin-bottom:4px;margin-left:auto;margin-right:auto;">
-    <colgroup><col width="330"><col width="360"></colgroup>
+    <colgroup><col width="390"><col width="300"></colgroup>
     <tr style="page-break-inside:avoid;">
       <td style="vertical-align:bottom;padding:0 0 6px 0;border:none;">
         <div style="font-size:18pt;font-weight:bold;font-family:Calibri,Arial,sans-serif;letter-spacing:.02em;color:#2f6b3a;">MEET THE KEEPERS</div>
-        <div style="font-size:10pt;letter-spacing:.1em;color:#444;">FAIRS &amp; FESTIVAL PACKAGES — BUNDLES</div>
+        <div style="font-size:10pt;letter-spacing:.1em;color:#444;">${L("FAIRS &amp; FESTIVAL PACKAGES — BUNDLES","FORFAITS POUR FOIRES ET FESTIVALS — FORFAITS COMBINÉS")}</div>
       </td>
       <td style="vertical-align:bottom;text-align:right;padding:0 0 6px 0;border:none;">
-        <div style="font-size:11pt;font-weight:bold;">Prices for ${priceYear}</div>
-        <div style="font-size:10pt;font-weight:bold;color:#1f4d2b;">All prices in CAD · Plus HST</div>
-        <div style="font-size:8pt;color:#1f4d2b;">Hotel accommodations may be required based on location</div>
+        <div style="font-size:11pt;font-weight:bold;">${L("Prices for","Prix pour")} ${priceYear}</div>
+        <div style="font-size:10pt;font-weight:bold;color:#1f4d2b;">${L("All prices in CAD · Plus HST","Tous les prix sont en dollars canadiens (CAD) · TVH en sus")}</div>
+        <div style="font-size:8pt;color:#1f4d2b;">${L("Hotel accommodations may be required based on location","Un hébergement à l'hôtel peut être requis selon l'emplacement")}</div>
       </td>
     </tr>
   </table>
@@ -3589,14 +3597,14 @@ function downloadFairsPackagesDoc(){
     <div style="font-size:13pt;font-weight:bold;color:#111;line-height:1.3;">meetthekeepers@gmail.com</div>
   </div>
 
-  <div style="margin-top:14px;padding:10px 8px;text-align:center;font-size:15pt;font-weight:bold;color:#fff;background:#2f6b3a;">Additional discounts available for bookings of 6 or more days.</div>
+  <div style="margin-top:14px;padding:10px 8px;text-align:center;font-size:15pt;font-weight:bold;color:#fff;background:#2f6b3a;">${L("Additional discounts available for bookings of 6 or more days.","Rabais supplémentaires offerts pour les réservations de 6 jours ou plus.")}</div>
 </body></html>`;
 
   const blob = new Blob([docHtml], {type:'application/msword'});
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'MTK_Fairs_Festival_Packages.doc';
+  a.download = FR ? 'MTK_Forfaits_Foires_Festivals_FR.doc' : 'MTK_Fairs_Festival_Packages.doc';
   document.body.appendChild(a);
   a.click();
   setTimeout(()=>{ document.body.removeChild(a); URL.revokeObjectURL(url); }, 200);
