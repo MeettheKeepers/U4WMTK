@@ -3564,17 +3564,21 @@ function downloadFairsPackagesDoc(){
   ${indivTable}
 
   <!-- Page 2 header -->
-  <div style="page-break-before:always;border-bottom:2px solid #111;padding-bottom:6px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:flex-end;">
-    <div>
-      <div style="font-size:18pt;font-weight:bold;font-family:Calibri,Arial,sans-serif;letter-spacing:.02em;color:#2f6b3a;">MEET THE KEEPERS</div>
-      <div style="font-size:10pt;letter-spacing:.1em;color:#444;">FAIRS &amp; FESTIVAL PACKAGES — BUNDLES</div>
-    </div>
-    <div style="text-align:right;">
-      <div style="font-size:11pt;font-weight:bold;">Prices for ${priceYear}</div>
-      <div style="font-size:10pt;font-weight:bold;color:#1f4d2b;">All prices in CAD · Plus HST</div>
-      <div style="font-size:8pt;color:#1f4d2b;">Hotel accommodations may be required based on location</div>
-    </div>
-  </div>
+  <br clear="all" style="page-break-before:always;mso-break-type:page-break">
+  <table width="710" style="border-collapse:collapse;width:710px;table-layout:fixed;border-bottom:2px solid #111;margin-bottom:8px;">
+    <colgroup><col width="340"><col width="370"></colgroup>
+    <tr>
+      <td style="vertical-align:bottom;padding:0 0 6px 0;border:none;">
+        <div style="font-size:18pt;font-weight:bold;font-family:Calibri,Arial,sans-serif;letter-spacing:.02em;color:#2f6b3a;">MEET THE KEEPERS</div>
+        <div style="font-size:10pt;letter-spacing:.1em;color:#444;">FAIRS &amp; FESTIVAL PACKAGES — BUNDLES</div>
+      </td>
+      <td style="vertical-align:bottom;text-align:right;padding:0 0 6px 0;border:none;">
+        <div style="font-size:11pt;font-weight:bold;">Prices for ${priceYear}</div>
+        <div style="font-size:10pt;font-weight:bold;color:#1f4d2b;">All prices in CAD · Plus HST</div>
+        <div style="font-size:8pt;color:#1f4d2b;">Hotel accommodations may be required based on location</div>
+      </td>
+    </tr>
+  </table>
 
   ${pkgTable}
 
