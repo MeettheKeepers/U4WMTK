@@ -3526,6 +3526,7 @@ function downloadFairsPackagesDoc(){
   const pkgTable = `<table width="690" align="center" style="border-collapse:collapse;width:690px;table-layout:fixed;font-family:Calibri,Arial,sans-serif;margin-top:8px;margin-left:auto;margin-right:auto;">
     <colgroup><col width="290"><col width="80"><col width="80"><col width="80"><col width="80"><col width="80"></colgroup>
     ${sectionHdr('2-ENTERTAINMENT PACKAGES')}${pkgs2.map((p,i)=>pkgBlock(p,i%2===0)).join('')}
+    <tr><td colspan="6" style="padding:0;height:28px;line-height:28px;font-size:1pt;border:none;"></td></tr>
     ${sectionHdr('3-ENTERTAINMENT PACKAGES')}${pkgs3.map((p,i)=>pkgBlock(p,i%2===0)).join('')}
   </table>`;
 
@@ -3583,10 +3584,12 @@ function downloadFairsPackagesDoc(){
   ${pkgTable}
 
 
-  <div style="margin-top:4px;padding:2px 8px;text-align:center;color:#fff;background:#2f6b3a;">
-    <div style="font-size:11pt;font-weight:bold;line-height:1.1;">Additional discounts available for bookings of 6 or more days.</div>
-    <div style="font-size:7pt;line-height:1.1;">Meet The Keepers Wildlife Rescue · meetthekeepers@gmail.com</div>
+  <div style="margin-top:36px;text-align:center;border-top:3px solid #2f6b3a;padding-top:12px;">
+    <div style="font-size:18pt;font-weight:bold;color:#2f6b3a;letter-spacing:.03em;line-height:1.1;">Meet The Keepers Wildlife Rescue</div>
+    <div style="font-size:13pt;font-weight:bold;color:#111;line-height:1.3;">meetthekeepers@gmail.com</div>
   </div>
+
+  <div style="margin-top:14px;padding:10px 8px;text-align:center;font-size:15pt;font-weight:bold;color:#fff;background:#2f6b3a;">Additional discounts available for bookings of 6 or more days.</div>
 </body></html>`;
 
   const blob = new Blob([docHtml], {type:'application/msword'});
