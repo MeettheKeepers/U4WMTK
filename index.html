@@ -3232,37 +3232,27 @@ function _fairsData(){
 
   const catInfo = FAIR_CATS.map(cat => {
     const costs = sc[cat.id] || {};
-    const disc = parseFloat(costs.pricingDiscount1) || 0;
+    const discD = d => parseFloat(costs['pricingDiscount'+d]) || 0;
     if(cat.charOptions){
       const charPrices = [
         parseFloat(costs.charPrice1) || 0,
         parseFloat(costs.charPrice2) || 0,
         parseFloat(costs.charPrice3) || 0,
       ];
-      // savings vs booking d individual 1-day slots per char tier
-      const base1 = charPrices.map(p => p * 1 - disc); // 1-day rev per tier
+      const base1 = charPrices.map(p => p * 1 - discD(1)); // 1-day rev per tier
       const cols = days.flatMap(d => [1,2,3].map(ch => {
-        const revenue = charPrices[ch-1] * d - disc;
+        const revenue = charPrices[ch-1] * d - discD(d);
         const save = d > 1 ? Math.max(0, base1[ch-1] * d - revenue) : 0;
-        return {d, ch, revenue, save};
+        return {d, ch, revenue, save, disc: discD(d)};
       }));
-      return {...cat, cols};
-    } else if(cat.staffOptions){
-      const basePrice = parseFloat(costs.basePrice) || 0;
-      const rev1 = basePrice * 1 - disc;
-      const cols = days.map(d => {
-        const revenue = basePrice * d - disc;
-        const save = d > 1 ? Math.max(0, rev1 * d - revenue) : 0;
-        return {d, revenue, save};
-      });
       return {...cat, cols};
     } else {
       const basePrice = parseFloat(costs.basePrice) || 0;
-      const rev1 = basePrice * 1 - disc;
+      const rev1 = basePrice * 1 - discD(1);
       const cols = days.map(d => {
-        const revenue = basePrice * d - disc;
+        const revenue = basePrice * d - discD(d);
         const save = d > 1 ? Math.max(0, rev1 * d - revenue) : 0;
-        return {d, revenue, save};
+        return {d, revenue, save, disc: discD(d)};
       });
       return {...cat, cols};
     }
@@ -3291,7 +3281,7 @@ function _fairsData(){
   // Revenue for a single show type at d days (uses 1-char rate for charOptions)
   function indivRevForD(id, d){
     const costs = sc[id] || {};
-    const disc = parseFloat(costs.pricingDiscount1) || 0;
+    const disc = parseFloat(costs['pricingDiscount'+d]) || 0;
     const rate = id==='characterWalkaround'
       ? (parseFloat(costs.charPrice1)||0)
       : (parseFloat(costs.basePrice)||0);
@@ -3306,16 +3296,18 @@ function _fairsData(){
       // Savings vs booking each show individually at their d-day prices
       const indivTotal = ids.reduce((s,id) => s + indivRevForD(id, d), 0);
       const save = Math.max(0, indivTotal - revenue);
-      return {d, revenue, save};
+      return {d, revenue, save, disc: pkgDisc};
     });
   }
 
   const pkgs2 = PKGS_2.map(ids => ({
     label: ids.map(catLabel).join(' + '),
+    key: [...ids].sort().join('_'),
     cols: buildPkgCols(ids),
   }));
   const pkgs3 = PKGS_3.map(ids => ({
     label: ids.map(catLabel).join(' + '),
+    key: [...ids].sort().join('_'),
     cols: buildPkgCols(ids),
   }));
 
@@ -3329,7 +3321,14 @@ function renderFairsPackages(){
 
   const saveTag = () => '';
 
-  function renderStdTable(cols){
+  const isMgrFairs = isManagerLogin();
+  const discInput = (c, fn, id) => `<input type="number" min="0" step="1" value="${c.disc?c.disc:''}" placeholder="0" onchange="${fn}('${id}',${c.d},this.value)" style="width:76px;padding:4px 6px;border:1px solid var(--border);border-radius:5px;font-size:12px;text-align:right;">`;
+
+  function renderStdTable(cols, fn, id){
+    const discRow = (isMgrFairs && fn) ? `<tr style="background:#fffdf8;">
+            <td style="padding:7px 14px 7px 0;font-size:12px;color:#888;font-style:italic;white-space:nowrap;">Multi-day discount ($)</td>
+            ${cols.map(c=>`<td style="padding:4px 12px;text-align:right;">${discInput(c, fn, id)}</td>`).join('')}
+          </tr>` : '';
     return `<div style="overflow-x:auto;margin-top:6px;">
       <table style="border-collapse:collapse;min-width:340px;">
         <thead><tr>
@@ -3345,6 +3344,7 @@ function renderFairsPackages(){
             <td style="padding:7px 14px 7px 0;font-size:12px;color:var(--text-light);white-space:nowrap;">Per Day</td>
             ${cols.map(c=>`<td style="padding:7px 12px;font-size:12px;color:var(--text-light);text-align:right;">${perDay(c.revenue,c.d)}</td>`).join('')}
           </tr>
+          ${discRow}
         </tbody>
       </table>
     </div>`;
@@ -3368,6 +3368,10 @@ function renderFairsPackages(){
           </div>`;
         }).join('')}
       </div>
+      ${isMgrFairs ? `<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;align-items:center;">
+        <span style="font-size:12px;color:#888;font-style:italic;">Multi-day discount ($):</span>
+        ${days.map(d=>{ const c = cat.cols.find(x=>x.d===d); return `<label style="font-size:11px;color:#888;">${d}d ${discInput(c,'saveFairsCatDiscount',cat.id)}</label>`; }).join('')}
+      </div>` : ''}
     </div>`;
   }
 
@@ -3375,7 +3379,7 @@ function renderFairsPackages(){
     if(cat.charOptions) return renderCharCard();
     return `<div style="margin-bottom:28px;">
       <div style="font-weight:800;font-size:18px;margin-bottom:4px;">${cat.label}</div>
-      ${renderStdTable(cat.cols)}
+      ${renderStdTable(cat.cols, 'saveFairsCatDiscount', cat.id)}
     </div>`;
   }).join('');
 
@@ -3388,7 +3392,7 @@ function renderFairsPackages(){
     <div style="font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-light);margin-bottom:14px;">${title}</div>
     ${list.map(pkg=>`<div style="margin-bottom:24px;">
       <div style="font-weight:800;font-size:16px;margin-bottom:4px;">${pkg.label}</div>
-      ${renderStdTable(pkg.cols)}
+      ${renderStdTable(pkg.cols, 'saveFairsPkgDiscount', pkg.key)}
     </div>`).join('')}
   `).join(sep);
 
@@ -3398,12 +3402,33 @@ function renderFairsPackages(){
       <button class="btn" style="background:var(--green-dark,#2f4a2f);color:#fff;font-size:13px;" onclick="downloadFairsPackagesDoc()">⬇ Download Word Doc</button>
     </div>
     <div class="sub" style="margin-bottom:20px;">Pricing for client distribution. Edit pricing under Analytics → Average Cost per Show.</div>
+    <div style="border:1.5px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:20px;background:#fffdf8;">
+      <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-light);margin-bottom:6px;">Additional Discounts for Longer Than 5 Days</div>
+      ${isMgrFairs
+        ? `<textarea rows="3" placeholder="e.g. Bookings of 6 days or more receive an additional ... off. Contact us for a custom quote." onchange="saveFairsLongNote(this.value)" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px;">${esc(DATA.fairsLongStayNote||'')}</textarea>`
+        : `<div style="font-size:13px;white-space:pre-wrap;">${DATA.fairsLongStayNote ? esc(DATA.fairsLongStayNote) : '<span style="color:#999;">Contact us for longer bookings.</span>'}</div>`}
+    </div>
     ${indivHtml}
     ${sep}
     ${pkgSections}
   </div>`;
 }
+function saveFairsLongNote(val){
+  DATA.fairsLongStayNote = val;
+  saveData();
+}
 
+function saveFairsCatDiscount(cat, d, val){
+  if(!DATA.showCosts) DATA.showCosts = {};
+  if(!DATA.showCosts[cat]) DATA.showCosts[cat] = {};
+  DATA.showCosts[cat]['pricingDiscount'+d] = parseFloat(val)||0;
+  saveData(); showTab('admin');
+}
+function saveFairsPkgDiscount(key, d, val){
+  if(!DATA.packageDiscounts) DATA.packageDiscounts = {};
+  DATA.packageDiscounts[key+'_'+d] = parseFloat(val)||0;
+  saveData(); showTab('admin');
+}
 function downloadFairsPackagesDoc(){
   const {catInfo, pkgs2, pkgs3, days} = _fairsData();
   const fmt = v => '$' + Math.round(v).toLocaleString();
@@ -3546,6 +3571,8 @@ function downloadFairsPackagesDoc(){
   </div>
 
   ${pkgTable}
+
+  ${(DATA.fairsLongStayNote||'').trim() ? `<div style="margin-top:10px;border:1px solid #222;padding:6px 10px;font-size:9pt;"><strong>Longer than 5 days:</strong> ${esc(DATA.fairsLongStayNote).replace(/\n/g,'<br>')}</div>` : ''}
 
   <div style="margin-top:8px;text-align:center;font-size:7pt;color:#888;border-top:1px solid #ccc;padding-top:4px;">
     Meet The Keepers Wildlife Rescue · meetthekeepers@gmail.com
@@ -4271,7 +4298,14 @@ function openSponsorModal(id){
       <input id="sp-birthday" type="date" value="${esc(sp.birthday||'')}" style="padding:9px 10px;border:1.5px solid #ccc;border-radius:8px;font-size:14px;">
     </div>
     <div style="margin-bottom:14px;">
-      <label style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#666;display:block;margin-bottom:8px;">Monthly Tier</label>
+      <label style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#666;display:block;margin-bottom:8px;">Donation Type</label>
+      <div style="display:flex;gap:16px;font-size:14px;">
+        <label style="cursor:pointer;"><input type="radio" name="sp-type" value="monthly" ${sp.type==='onetime'?'':'checked'} onchange="spTypeChanged()"> Monthly</label>
+        <label style="cursor:pointer;"><input type="radio" name="sp-type" value="onetime" ${sp.type==='onetime'?'checked':''} onchange="spTypeChanged()"> One-time donation</label>
+      </div>
+    </div>
+    <div style="margin-bottom:14px;">
+      <label id="sp-tier-label" style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#666;display:block;margin-bottom:8px;">${sp.type==='onetime'?'Donation Amount':'Monthly Tier'}</label>
       <input type="hidden" id="sp-tier-val" value="${sp.tier||10}">
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">${tierBtns}
         <span style="display:inline-flex;align-items:center;gap:4px;font-size:14px;font-weight:700;color:#1a6b35;">Custom $<input type="number" min="0" step="0.01" id="sp-tier-custom" placeholder="amount" value="${sp.tier&&!U4W_TIERS.includes(sp.tier)?sp.tier:''}" oninput="document.querySelectorAll('.sp-tier-btn').forEach(b=>{b.style.background='#fff';b.style.color='#1a6b35'});if(this.value!=='')document.getElementById('sp-tier-val').value=this.value" style="width:90px;padding:8px 10px;border:1.5px solid #1a6b35;border-radius:8px;font-size:14px;">/mo</span>
@@ -4307,6 +4341,17 @@ function openSponsorModal(id){
     </div>
   </div>`;
   document.body.appendChild(modal);
+  spTypeChanged();
+}
+function spTypeChanged(){
+  const one = (document.querySelector('input[name="sp-type"]:checked')||{}).value==='onetime';
+  const lbl = document.getElementById('sp-tier-label'); if(lbl) lbl.textContent = one ? 'Donation Amount' : 'Monthly Tier';
+  const ind = document.getElementById('sp-indefinite'), end = document.getElementById('sp-end');
+  document.querySelectorAll('.sp-tier-btn').forEach(b=>{ b.textContent = b.textContent.replace(/\/mo$/, one ? '' : '/mo'); });
+  if(ind && end){
+    if(one){ ind.checked=false; ind.disabled=true; end.value=''; end.disabled=true; }
+    else { ind.disabled=false; end.disabled = ind.checked; }
+  }
 }
 function saveSponsor(id){
   const name = (document.getElementById('sp-name')||{}).value?.trim();
@@ -4318,10 +4363,13 @@ function saveSponsor(id){
   const itemSelect = document.getElementById('sp-item-select');
   const itemCustom = (document.getElementById('sp-item-custom')||{}).value?.trim()||'';
   const item = itemSelect ? (itemSelect.value==='__custom__'||itemSelect.value==='' ? itemCustom : itemSelect.value) : itemCustom;
+  const spType = (document.querySelector('input[name="sp-type"]:checked')||{}).value==='onetime' ? 'onetime' : 'monthly';
   const indefinite = document.getElementById('sp-indefinite').checked;
-  const endDate = indefinite ? 'indefinite' : ((document.getElementById('sp-end')||{}).value||'indefinite');
+  const startVal = (document.getElementById('sp-start')||{}).value||'';
+  const endDate = spType==='onetime' ? startVal : (indefinite ? 'indefinite' : ((document.getElementById('sp-end')||{}).value||'indefinite'));
   const rec = {
     id: id||Date.now(),
+    type: spType,
     name,
     email: (document.getElementById('sp-email')||{}).value?.trim()||'',
     phone: (document.getElementById('sp-phone')||{}).value?.trim()||'',
@@ -21252,6 +21300,7 @@ function renderManager(){
 
       // Calculate total given for a sponsor
       function _sponsorTotal(sp){
+        if(sp.type==='onetime') return sp.tier||0;
         if(!sp.startDate) return 0;
         const start = new Date(sp.startDate+'T00:00:00');
         const end = sp.endDate && sp.endDate !== 'indefinite' ? new Date(sp.endDate+'T00:00:00') : new Date();
@@ -21260,7 +21309,7 @@ function renderManager(){
       }
 
       const grandTotal = sponsors.reduce((s,sp)=>s+_sponsorTotal(sp),0);
-      const monthlyTotal = sponsors.filter(sp=>!sp.endDate||sp.endDate==='indefinite'||new Date(sp.endDate+'T00:00:00')>=new Date()).reduce((s,sp)=>s+(sp.tier||0),0);
+      const monthlyTotal = sponsors.filter(sp=>sp.type!=='onetime').filter(sp=>!sp.endDate||sp.endDate==='indefinite'||new Date(sp.endDate+'T00:00:00')>=new Date()).reduce((s,sp)=>s+(sp.tier||0),0);
 
       // Category editor
       const catEditorHtml = cats.map(cat=>`
@@ -21297,13 +21346,15 @@ function renderManager(){
             const allocLabel = cat ? (sp.item ? `${cat.label} — ${sp.item}` : cat.label) : (sp.item||'—');
             const totalGiven = _sponsorTotal(sp);
             const endLabel = sp.endDate==='indefinite'||!sp.endDate ? 'Indefinite' : fmtShortDate(sp.endDate);
-            const isActive = !sp.endDate||sp.endDate==='indefinite'||new Date(sp.endDate+'T00:00:00')>=new Date();
+            const isOne = sp.type==='onetime';
+            const isActive = !isOne && (!sp.endDate||sp.endDate==='indefinite'||new Date(sp.endDate+'T00:00:00')>=new Date());
+            const statusLabel = isOne ? 'One-time' : (isActive?'Active':'Ended');
             return `<tr style="border-bottom:1px solid var(--border);">
-              <td style="padding:8px 8px;font-weight:600;">${esc(sp.name)}<br><span style="font-size:11px;font-weight:400;padding:1px 7px;border-radius:10px;background:${isActive?'#e8f5e9':'#f5f5f5'};color:${isActive?'#2e7d32':'#888'};">${isActive?'Active':'Ended'}</span></td>
+              <td style="padding:8px 8px;font-weight:600;">${esc(sp.name)}<br><span style="font-size:11px;font-weight:400;padding:1px 7px;border-radius:10px;background:${isOne?'#e8f0fb':isActive?'#e8f5e9':'#f5f5f5'};color:${isOne?'#1a4a7a':isActive?'#2e7d32':'#888'};">${statusLabel}</span></td>
               <td style="padding:8px 8px;color:#555;">${sp.email?`<div>${esc(sp.email)}</div>`:''}${sp.phone?`<div>${esc(sp.phone)}</div>`:''}${sp.address?`<div style="font-size:11px;color:#999;">${esc(sp.address)}</div>`:''}${(()=>{if(!sp.birthday)return'';const b=new Date(sp.birthday+'T00:00:00');const today=new Date();const next=new Date(today.getFullYear(),b.getMonth(),b.getDate());if(next<today) next.setFullYear(today.getFullYear()+1);const daysAway=Math.round((next-today)/(1000*60*60*24));const soon=daysAway<=14;return `<div style="font-size:11px;color:${soon?'#c0392b':'#999'};">${soon?'🎂 ':''}Birthday: ${b.toLocaleDateString('en-CA',{month:'short',day:'numeric'})}${soon?` (${daysAway}d)`:''}</div>`;})()}</td>
-              <td style="padding:8px 8px;"><strong>$${sp.tier||0}/mo</strong></td>
+              <td style="padding:8px 8px;"><strong>$${sp.tier||0}${isOne?'':'/mo'}</strong></td>
               <td style="padding:8px 8px;">${esc(allocLabel)}</td>
-              <td style="padding:8px 8px;font-size:12px;color:#666;">${sp.startDate?fmtShortDate(sp.startDate):''} → ${endLabel}</td>
+              <td style="padding:8px 8px;font-size:12px;color:#666;">${isOne ? (sp.startDate?fmtShortDate(sp.startDate):'') : `${sp.startDate?fmtShortDate(sp.startDate):''} → ${endLabel}`}</td>
               <td style="padding:8px 8px;text-align:right;font-weight:700;color:#1a6b35;">$${totalGiven.toFixed(2)}</td>
               <td style="padding:8px 4px;"><button class="btn-ghost" style="font-size:11px;padding:2px 8px;" onclick="openSponsorModal(${sp.id})">Edit</button></td>
             </tr>`;
