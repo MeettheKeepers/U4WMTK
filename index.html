@@ -3513,14 +3513,14 @@ function downloadFairsPackagesDoc(){
     const top = 'border-top:'+DK+';', bot = 'border-bottom:'+DK+';';
     const side = i => (i===0?'border-left:'+DK+';':'') + (i===n?'border-right:'+DK+';':'');
     return `<tr style="background:${bg};">
-      <td style="padding:2px 8px 1px;font-size:8pt;font-weight:bold;color:#1f4d2b;border:1px solid #bbb;${top}${side(0)}">${pkg.label}</td>
-      ${pkg.cols.map((c,i)=>`<td style="padding:2px 8px 1px;font-size:9pt;font-weight:bold;text-align:center;border:1px solid #bbb;${top}${side(i+1)}">${fmt(c.revenue)}${saveStr(c.save)}</td>`).join('')}
+      <td style="padding:1px 8px 0;font-size:8pt;font-weight:bold;color:#1f4d2b;border:1px solid #bbb;${top}${side(0)}">${pkg.label}</td>
+      ${pkg.cols.map((c,i)=>`<td style="padding:1px 8px 0;font-size:9pt;font-weight:bold;text-align:center;border:1px solid #bbb;${top}${side(i+1)}">${fmt(c.revenue)}${saveStr(c.save)}</td>`).join('')}
     </tr>
     <tr style="background:${bgPD};">
       <td style="padding:0 8px;font-size:7pt;line-height:1;color:${MDG};border:1px solid #bbb;${bot}${side(0)}">Per Day</td>
       ${pkg.cols.map((c,i)=>`<td style="padding:0 8px;font-size:7pt;line-height:1;color:${MDG};text-align:center;border:1px solid #bbb;${bot}${side(i+1)}">${pd(c.revenue,c.d)}</td>`).join('')}
     </tr>
-    <tr><td colspan="6" style="padding:0;height:3px;line-height:3px;font-size:1pt;border:none;"></td></tr>`;
+    <tr><td colspan="6" style="padding:0;height:2px;line-height:2px;font-size:1pt;border:none;"></td></tr>`;
   }
 
   const pkgTable = `<table width="710" style="border-collapse:collapse;width:710px;table-layout:fixed;font-family:Calibri,Arial,sans-serif;margin-top:8px;">
@@ -3564,8 +3564,8 @@ function downloadFairsPackagesDoc(){
   ${indivTable}
 
   <!-- Page 2 header -->
-  <p class="MsoNormal" style="margin:0;padding:0;font-size:1pt;line-height:1pt;page-break-before:always;mso-break-type:page-break;"><span style="font-size:1pt;"><br clear="all" style="page-break-before:always;mso-special-character:line-break;"></span></p>
-  <table width="710" style="border-collapse:collapse;width:710px;table-layout:fixed;border-bottom:2px solid #111;margin-bottom:8px;">
+  <p class="MsoNormal" style="margin:0;padding:0;font-size:1pt;line-height:1pt;page-break-before:always;">&nbsp;</p>
+  <table width="710" style="border-collapse:collapse;width:710px;table-layout:fixed;border-bottom:2px solid #111;margin-bottom:4px;">
     <colgroup><col width="340"><col width="370"></colgroup>
     <tr style="page-break-inside:avoid;">
       <td style="vertical-align:bottom;padding:0 0 6px 0;border:none;">
@@ -3582,13 +3582,13 @@ function downloadFairsPackagesDoc(){
 
   ${pkgTable}
 
-  <div style="margin-top:8px;padding:5px 8px;font-size:8.5pt;border:1.5pt solid #2f6b3a;background:#f1f8f1;"><strong style="color:#1f4d2b;">WHAT WE NEED FROM YOU:</strong> Each package requires the space and power listed for every show included (see page 1).</div>
+  <div style="margin-top:4px;padding:2px 8px;font-size:7.5pt;border:1pt solid #2f6b3a;background:#f1f8f1;"><strong style="color:#1f4d2b;">WHAT WE NEED FROM YOU:</strong> Each package requires the space and power listed for every show included (see page 1).</div>
 
-  <div style="margin-top:8px;text-align:center;font-size:7pt;color:#888;border-top:1px solid #ccc;padding-top:4px;">
+  <div style="margin-top:4px;text-align:center;font-size:7pt;color:#888;border-top:1px solid #ccc;padding-top:2px;">
     Meet The Keepers Wildlife Rescue · meetthekeepers@gmail.com
   </div>
 
-  <div style="margin-top:6px;padding:6px 8px;text-align:center;font-size:11pt;font-weight:bold;color:#fff;background:#2f6b3a;">Additional discounts available for bookings of 6 or more days.</div>
+  <div style="margin-top:4px;padding:3px 8px;text-align:center;font-size:11pt;font-weight:bold;color:#fff;background:#2f6b3a;">Additional discounts available for bookings of 6 or more days.</div>
 </body></html>`;
 
   const blob = new Blob([docHtml], {type:'application/msword'});
@@ -8347,7 +8347,7 @@ function renderDashboard(){
       <div class="stat-box"><div class="num">${DATA.animals.filter(a=>!a.archived).length}</div><div class="lbl">Animals in care</div></div>
       <div class="stat-box"><div class="num">${DATA.shows.filter(isShowUpcoming).length}</div><div class="lbl">Upcoming shows</div></div>
       <div class="stat-box"><div class="num">${DATA.repairs.filter(r=>r.status!=='Done').length}</div><div class="lbl">Open repairs</div></div>
-      <div class="stat-box"><div class="num">${DATA.team.length}</div><div class="lbl">Team members</div></div>
+      <div class="stat-box"><div class="num">${DATA.team.filter(m=>!m.archived).length}</div><div class="lbl">Team members</div></div>
     </div>
     <div class="card">
       <h2>Completed Shows</h2>
@@ -18277,7 +18277,7 @@ function renderManager(){
       <div class="card">
         <h2>Manager Overview</h2>
         <div class="stat-row">
-          <div class="stat-box"><div class="num">${DATA.team.length}</div><div class="lbl">Team members</div></div>
+          <div class="stat-box"><div class="num">${DATA.team.filter(m=>!m.archived).length}</div><div class="lbl">Team members</div></div>
           <div class="stat-box"><div class="num">${openRepairs}</div><div class="lbl">Open repairs</div></div>
           <div class="stat-box"><div class="num">${openIncidents}</div><div class="lbl">Open incidents</div></div>
           <div class="stat-box"><div class="num">${(()=>{const vg=new Set((DATA.taskGroups||[]).map(g=>g.id));return DATA.tasks.filter(t=>!t.done&&!t.archived&&t.freq!=='Deadline'&&isTaskActiveToday(t)&&vg.has(t.group)).length;})()}</div><div class="lbl">Tasks outstanding</div></div>
