@@ -3448,9 +3448,9 @@ function downloadFairsPackagesDoc(){
   // Day header row
   const dayHdrs = days.map(d=>`<th style="padding:4px 8px;font-size:8pt;text-align:center;background:${LGY};color:#222;font-weight:bold;white-space:nowrap;border:1px solid #bbb;">${d} Day${d===1?'':'s'}</th>`).join('');
 
-  function sectionHdr(label){
+  function sectionHdr(label, desc){
     return `<tr>
-      <td colspan="6" style="padding:5px 8px;font-size:9pt;font-weight:bold;background:#ddd;color:#111;letter-spacing:.04em;border:1px solid #bbb;">${label}</td>
+      <td colspan="6" style="padding:5px 8px;font-size:9pt;font-weight:bold;background:#ddd;color:#111;letter-spacing:.04em;border:1px solid #bbb;">${label}${desc?` <span style="font-size:7.5pt;font-weight:normal;letter-spacing:0;color:#222;">${desc}</span>`:''}</td>
     </tr>
     <tr>
       <td style="padding:3px 8px;background:${LGY};border:1px solid #bbb;"></td>
@@ -3495,10 +3495,10 @@ function downloadFairsPackagesDoc(){
   }
 
   const indivTable = `<table style="border-collapse:collapse;width:100%;font-family:Calibri,Arial,sans-serif;">
-    ${sectionHdr('WILD PRESENTATIONS')}${wildCat?stdRows(wildCat.cols):''}
-    ${sectionHdr('MTK RACING')}${mtkCat?stdRows(mtkCat.cols):''}
-    ${sectionHdr('DISPLAY')}${dispCat?stdRows(dispCat.cols):''}
-    ${sectionHdr('CHARACTER WALKAROUND')}${charRows()}
+    ${sectionHdr('WILD PRESENTATIONS','(Includes up to 3x30 minute presentations per day with hands on opportunities after the presentations)')}${wildCat?stdRows(wildCat.cols):''}
+    ${sectionHdr('MTK RACING','(Includes up to 8 hours on site with 2x30 minute breaks to repair and recharge cars.)')}${mtkCat?stdRows(mtkCat.cols):''}
+    ${sectionHdr('DISPLAY','(Includes WILD PRESENTATIONS and includes animals on display for up to 8 hours per day with a team answering questions and doing hands on throughout the day)')}${dispCat?stdRows(dispCat.cols):''}
+    ${sectionHdr('CHARACTER WALKAROUND','(Includes 3x30 minute meet and greets per day per character. Subject to change if weather exceeds 30 degrees Celsius.)')}${charRows()}
   </table>`;
 
   function pkgBlock(pkg, shade){
