@@ -15236,6 +15236,33 @@ function updateOngoingBillRecurringField(parentId, date, field, value, org){
   saveData(); showTab('manager');
 }
 
+function moveOngoingBillRecurring(parentId, oldDate, newDate, org){
+  if(!newDate || newDate===oldDate){ showTab('manager'); return; }
+  const ob = _obData(org||CASHFLOW_ORG);
+  const item = (ob.items||[]).find(x=>x.id===parentId);
+  if(!item) return;
+  if(!confirm('Move ALL occurrences of "'+item.name+'" from '+oldDate+' to '+newDate+'?\n\n(Monthly bills will move to day '+parseInt(newDate.slice(8,10))+' of every month.)')) { showTab('manager'); return; }
+  const base = new Date(item.date+'T00:00:00');
+  if(item.recurrence==='monthly'){
+    const nd = parseInt(newDate.slice(8,10));
+    const fmt = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+    const remap = ds => { const d=new Date(ds+'T00:00:00'); d.setDate(Math.min(nd,new Date(d.getFullYear(),d.getMonth()+1,0).getDate())); return fmt(d); };
+    const ov = {};
+    Object.keys(item.overrides||{}).forEach(k=>{ ov[remap(k)] = item.overrides[k]; });
+    item.overrides = ov;
+    item.date = remap(item.date);
+  } else {
+    const delta = Math.round((new Date(newDate+'T00:00:00') - new Date(oldDate+'T00:00:00'))/86400000);
+    const fmt = d => d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+    const shift = ds => { const d=new Date(ds+'T00:00:00'); d.setDate(d.getDate()+delta); return fmt(d); };
+    const ov = {};
+    Object.keys(item.overrides||{}).forEach(k=>{ ov[shift(k)] = item.overrides[k]; });
+    item.overrides = ov;
+    item.date = shift(item.date);
+  }
+  saveData(); showTab('manager');
+}
+
 function deleteOngoingBillItem(id, org){
   const ob = _obData(org||CASHFLOW_ORG);
   ob.items = (ob.items||[]).filter(x=>x.id!==id);
@@ -15612,7 +15639,9 @@ function _renderOngoingBillsContent(org){
         <td style="padding:7px 10px;">
           <input type="number" step="0.01" value="${amt}" onchange="updateOngoingBillRecurringField(${item._parentId},'${item.date}','amount',this.value,'${org}')" style="width:110px;text-align:right;padding:3px 6px;border:1px solid #d0c8f0;border-radius:4px;font-size:13px;color:${isIncome?'#1a6b35':isZero?'#999':'#c0392b'};">
         </td>
-        <td style="padding:7px 10px;font-size:13px;color:#666;">${item.date}</td>
+        <td style="padding:7px 10px;">
+          <input type="date" value="${item.date}" onchange="moveOngoingBillRecurring(${item._parentId},'${item.date}',this.value,'${org}')" style="padding:3px 6px;border:1px solid #d0c8f0;border-radius:4px;font-size:13px;color:#666;" title="Change date (moves the whole series)">
+        </td>
         <td style="padding:7px 14px;text-align:right;font-weight:700;font-size:13px;color:${runColor};background:${runBg};">${fmtD(running)}</td>
         <td style="padding:7px 10px;text-align:center;">
           <button onclick="deleteOngoingBillItem(${item._parentId},'${org}')" style="background:none;border:none;cursor:pointer;color:#c0392b;font-size:15px;padding:0 4px;" title="Delete series">×</button>
