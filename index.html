@@ -3513,17 +3513,18 @@ function downloadFairsPackagesDoc(){
     const top = 'border-top:'+DK+';', bot = 'border-bottom:'+DK+';';
     const side = i => (i===0?'border-left:'+DK+';':'') + (i===n?'border-right:'+DK+';':'');
     return `<tr style="background:${bg};">
-      <td style="padding:4px 8px 2px;font-size:8pt;font-weight:bold;color:#1f4d2b;border:1px solid #bbb;${top}${side(0)}max-width:150px;">${pkg.label}</td>
-      ${pkg.cols.map((c,i)=>`<td style="padding:4px 8px;font-size:9pt;font-weight:bold;text-align:center;border:1px solid #bbb;${top}${side(i+1)}">${fmt(c.revenue)}${saveStr(c.save)}</td>`).join('')}
+      <td style="padding:2px 8px 1px;font-size:8pt;font-weight:bold;color:#1f4d2b;border:1px solid #bbb;${top}${side(0)}">${pkg.label}</td>
+      ${pkg.cols.map((c,i)=>`<td style="padding:2px 8px 1px;font-size:9pt;font-weight:bold;text-align:center;border:1px solid #bbb;${top}${side(i+1)}">${fmt(c.revenue)}${saveStr(c.save)}</td>`).join('')}
     </tr>
     <tr style="background:${bgPD};">
-      <td style="padding:2px 8px 4px;font-size:7pt;color:${MDG};border:1px solid #bbb;${bot}${side(0)}"></td>
-      ${pkg.cols.map((c,i)=>`<td style="padding:2px 8px;font-size:7pt;color:${MDG};text-align:center;border:1px solid #bbb;${bot}${side(i+1)}">${pd(c.revenue,c.d)}</td>`).join('')}
+      <td style="padding:0 8px;font-size:7pt;line-height:1;color:${MDG};border:1px solid #bbb;${bot}${side(0)}">Per Day</td>
+      ${pkg.cols.map((c,i)=>`<td style="padding:0 8px;font-size:7pt;line-height:1;color:${MDG};text-align:center;border:1px solid #bbb;${bot}${side(i+1)}">${pd(c.revenue,c.d)}</td>`).join('')}
     </tr>
-    <tr><td colspan="6" style="padding:0;height:4px;line-height:4px;font-size:2pt;border:none;">&nbsp;</td></tr>`;
+    <tr><td colspan="6" style="padding:0;height:3px;line-height:3px;font-size:1pt;border:none;"></td></tr>`;
   }
 
-  const pkgTable = `<table style="border-collapse:collapse;width:100%;font-family:Calibri,Arial,sans-serif;margin-top:8px;">
+  const pkgTable = `<table width="710" style="border-collapse:collapse;width:710px;table-layout:fixed;font-family:Calibri,Arial,sans-serif;margin-top:8px;">
+    <colgroup><col width="240"><col width="94"><col width="94"><col width="94"><col width="94"><col width="94"></colgroup>
     ${sectionHdr('2-ENTERTAINMENT PACKAGES')}${pkgs2.map((p,i)=>pkgBlock(p,i%2===0)).join('')}
     ${sectionHdr('3-ENTERTAINMENT PACKAGES')}${pkgs3.map((p,i)=>pkgBlock(p,i%2===0)).join('')}
   </table>`;
