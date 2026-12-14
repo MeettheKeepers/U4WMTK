@@ -3386,8 +3386,8 @@ function renderFairsPackages(){
   const sep = `<div style="border-top:2px solid var(--border);margin:20px 0 24px;"></div>`;
 
   const pkgSections = [
-    {title:'2-Show Packages', list:pkgs2},
-    {title:'3-Show Packages', list:pkgs3},
+    {title:'2-Entertainment Packages', list:pkgs2},
+    {title:'3-Entertainment Packages', list:pkgs3},
   ].map(({title,list}) => `
     <div style="font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-light);margin-bottom:14px;">${title}</div>
     ${list.map(pkg=>`<div style="margin-bottom:24px;">
@@ -3446,14 +3446,14 @@ function downloadFairsPackagesDoc(){
   const saveStr = () => '';
 
   // Day header row
-  const dayHdrs = days.map(d=>`<th style="padding:4px 8px;font-size:8pt;text-align:center;background:${LGY};color:#222;font-weight:bold;white-space:nowrap;border:1px solid #bbb;">${d} Day${d===1?'':'s'}</th>`).join('');
+  const dayHdrs = days.map(d=>`<th style="padding:4px 8px;font-size:8pt;text-align:center;background:#e3f0e3;color:#1f4d2b;font-weight:bold;white-space:nowrap;border:1px solid #bbb;">${d} Day${d===1?'':'s'}</th>`).join('');
 
   function sectionHdr(label, desc){
     return `<tr>
-      <td colspan="6" style="padding:5px 8px;font-size:9pt;font-weight:bold;background:#ddd;color:#111;letter-spacing:.04em;border:1px solid #bbb;">${label}${desc?` <span style="font-size:7.5pt;font-weight:normal;letter-spacing:0;color:#222;">${desc}</span>`:''}</td>
+      <td colspan="6" style="padding:5px 8px;font-size:9pt;font-weight:bold;background:#2f6b3a;color:#fff;letter-spacing:.04em;border:1px solid #2f6b3a;">${label}${desc?` <span style="font-size:7.5pt;font-weight:normal;letter-spacing:0;color:#fff;">${desc}</span>`:''}</td>
     </tr>
     <tr>
-      <td style="padding:3px 8px;background:${LGY};border:1px solid #bbb;"></td>
+      <td style="padding:3px 8px;background:#e3f0e3;border:1px solid #bbb;"></td>
       ${dayHdrs}
     </tr>`;
   }
@@ -3504,19 +3504,24 @@ function downloadFairsPackagesDoc(){
   function pkgBlock(pkg, shade){
     const bg   = shade?LGY:'#fff';
     const bgPD = shade?'#e4e4e4':LGY;
+    const DK = '2.25pt solid #111';
+    const n = pkg.cols.length;
+    const top = 'border-top:'+DK+';', bot = 'border-bottom:'+DK+';';
+    const side = i => (i===0?'border-left:'+DK+';':'') + (i===n?'border-right:'+DK+';':'');
     return `<tr style="background:${bg};">
-      <td style="padding:4px 8px 2px;font-size:8pt;font-weight:bold;border:1px solid #bbb;max-width:150px;">${pkg.label}</td>
-      ${pkg.cols.map(c=>`<td style="padding:4px 8px;font-size:9pt;font-weight:bold;text-align:center;border:1px solid #bbb;">${fmt(c.revenue)}${saveStr(c.save)}</td>`).join('')}
+      <td style="padding:4px 8px 2px;font-size:8pt;font-weight:bold;color:#1f4d2b;border:1px solid #bbb;${top}${side(0)}max-width:150px;">${pkg.label}</td>
+      ${pkg.cols.map((c,i)=>`<td style="padding:4px 8px;font-size:9pt;font-weight:bold;text-align:center;border:1px solid #bbb;${top}${side(i+1)}">${fmt(c.revenue)}${saveStr(c.save)}</td>`).join('')}
     </tr>
     <tr style="background:${bgPD};">
-      <td style="padding:2px 8px 4px;font-size:7pt;color:${MDG};border:1px solid #bbb;"></td>
-      ${pkg.cols.map(c=>`<td style="padding:2px 8px;font-size:7pt;color:${MDG};text-align:center;border:1px solid #bbb;">${pd(c.revenue,c.d)}</td>`).join('')}
-    </tr>`;
+      <td style="padding:2px 8px 4px;font-size:7pt;color:${MDG};border:1px solid #bbb;${bot}${side(0)}"></td>
+      ${pkg.cols.map((c,i)=>`<td style="padding:2px 8px;font-size:7pt;color:${MDG};text-align:center;border:1px solid #bbb;${bot}${side(i+1)}">${pd(c.revenue,c.d)}</td>`).join('')}
+    </tr>
+    <tr><td colspan="6" style="padding:0;height:4px;line-height:4px;font-size:2pt;border:none;">&nbsp;</td></tr>`;
   }
 
   const pkgTable = `<table style="border-collapse:collapse;width:100%;font-family:Calibri,Arial,sans-serif;margin-top:8px;">
-    ${sectionHdr('2-SHOW PACKAGES')}${pkgs2.map((p,i)=>pkgBlock(p,i%2===0)).join('')}
-    ${sectionHdr('3-SHOW PACKAGES')}${pkgs3.map((p,i)=>pkgBlock(p,i%2===0)).join('')}
+    ${sectionHdr('2-ENTERTAINMENT PACKAGES')}${pkgs2.map((p,i)=>pkgBlock(p,i%2===0)).join('')}
+    ${sectionHdr('3-ENTERTAINMENT PACKAGES')}${pkgs3.map((p,i)=>pkgBlock(p,i%2===0)).join('')}
   </table>`;
 
   const docHtml = `<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
@@ -3534,12 +3539,12 @@ function downloadFairsPackagesDoc(){
     </div>
     <div style="display:flex;justify-content:space-between;align-items:flex-end;">
       <div>
-        <div style="font-size:18pt;font-weight:bold;font-family:Calibri,Arial,sans-serif;letter-spacing:.02em;">MEET THE KEEPERS</div>
+        <div style="font-size:18pt;font-weight:bold;font-family:Calibri,Arial,sans-serif;letter-spacing:.02em;color:#2f6b3a;">MEET THE KEEPERS</div>
         <div style="font-size:10pt;letter-spacing:.1em;color:#444;">FAIRS &amp; FESTIVAL PACKAGES</div>
       </div>
       <div style="text-align:right;">
         <div style="font-size:11pt;font-weight:bold;">Prices for ${priceYear}</div>
-        <div style="font-size:7pt;color:#666;">All prices in CAD · Subject to change</div>
+        <div style="font-size:10pt;font-weight:bold;color:#1f4d2b;">All prices in CAD · Plus HST</div>
       </div>
     </div>
   </div>
@@ -3547,8 +3552,8 @@ function downloadFairsPackagesDoc(){
   ${indivTable}
 
   <!-- Bundle & Save teaser at bottom of page 1 -->
-  <div style="text-align:center;margin-top:16px;padding:12px 0 10px;border:2px solid #111;">
-    <div style="font-size:16pt;font-weight:bold;font-family:Calibri,Arial,sans-serif;letter-spacing:.06em;">BUNDLE &amp; SAVE!</div>
+  <div style="text-align:center;margin-top:16px;padding:12px 0 10px;border:2px solid #2f6b3a;background:#e3f0e3;">
+    <div style="font-size:16pt;font-weight:bold;font-family:Calibri,Arial,sans-serif;letter-spacing:.06em;color:#2f6b3a;">BUNDLE &amp; SAVE!</div>
     <div style="font-size:9pt;color:#333;margin-top:4px;">Check out the next page for multi-show discounts!</div>
   </div>
 
@@ -3561,12 +3566,12 @@ function downloadFairsPackagesDoc(){
   <!-- Page 2 header -->
   <div style="border-bottom:2px solid #111;padding-bottom:6px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:flex-end;">
     <div>
-      <div style="font-size:18pt;font-weight:bold;font-family:Calibri,Arial,sans-serif;letter-spacing:.02em;">MEET THE KEEPERS</div>
+      <div style="font-size:18pt;font-weight:bold;font-family:Calibri,Arial,sans-serif;letter-spacing:.02em;color:#2f6b3a;">MEET THE KEEPERS</div>
       <div style="font-size:10pt;letter-spacing:.1em;color:#444;">FAIRS &amp; FESTIVAL PACKAGES — BUNDLES</div>
     </div>
     <div style="text-align:right;">
       <div style="font-size:11pt;font-weight:bold;">Prices for ${priceYear}</div>
-      <div style="font-size:7pt;color:#666;">All prices in CAD · Subject to change</div>
+      <div style="font-size:10pt;font-weight:bold;color:#1f4d2b;">All prices in CAD · Plus HST</div>
     </div>
   </div>
 
