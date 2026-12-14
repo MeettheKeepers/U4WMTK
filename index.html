@@ -4243,7 +4243,7 @@ function openSponsorModal(id){
        </select>
        <input type="text" id="sp-item-custom" placeholder="Custom item (optional)" value="${!(selCat&&selCat.items&&selCat.items.includes(sp.item))&&sp.item?esc(sp.item):''}" style="width:100%;box-sizing:border-box;margin-top:6px;padding:9px 12px;border:1.5px solid #ccc;border-radius:8px;font-size:14px;">`
     : `<input type="text" id="sp-item-custom" placeholder="Specific detail (optional)" value="${esc(sp.item||'')}" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1.5px solid #ccc;border-radius:8px;font-size:14px;">`;
-  const tierBtns = U4W_TIERS.map(t=>`<button type="button" onclick="document.querySelectorAll('.sp-tier-btn').forEach(b=>b.style.background=b.style.color='');this.style.background='#1a6b35';this.style.color='#fff';document.getElementById('sp-tier-val').value='${t}'" class="sp-tier-btn" style="padding:8px 16px;border:1.5px solid #1a6b35;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;background:${sp.tier===t?'#1a6b35':'#fff'};color:${sp.tier===t?'#fff':'#1a6b35'};">$${t}/mo</button>`).join('');
+  const tierBtns = U4W_TIERS.map(t=>`<button type="button" onclick="document.querySelectorAll('.sp-tier-btn').forEach(b=>b.style.background=b.style.color='');this.style.background='#1a6b35';this.style.color='#fff';document.getElementById('sp-tier-val').value='${t}';document.getElementById('sp-tier-custom').value=''" class="sp-tier-btn" style="padding:8px 16px;border:1.5px solid #1a6b35;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;background:${sp.tier===t?'#1a6b35':'#fff'};color:${sp.tier===t?'#fff':'#1a6b35'};">$${t}/mo</button>`).join('');
   const modal = document.createElement('div');
   modal.id = 'sp-modal';
   modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9000;display:flex;align-items:center;justify-content:center;padding:16px;';
@@ -4273,7 +4273,9 @@ function openSponsorModal(id){
     <div style="margin-bottom:14px;">
       <label style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#666;display:block;margin-bottom:8px;">Monthly Tier</label>
       <input type="hidden" id="sp-tier-val" value="${sp.tier||10}">
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">${tierBtns}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">${tierBtns}
+        <span style="display:inline-flex;align-items:center;gap:4px;font-size:14px;font-weight:700;color:#1a6b35;">Custom $<input type="number" min="0" step="0.01" id="sp-tier-custom" placeholder="amount" value="${sp.tier&&!U4W_TIERS.includes(sp.tier)?sp.tier:''}" oninput="document.querySelectorAll('.sp-tier-btn').forEach(b=>{b.style.background='#fff';b.style.color='#1a6b35'});if(this.value!=='')document.getElementById('sp-tier-val').value=this.value" style="width:90px;padding:8px 10px;border:1.5px solid #1a6b35;border-radius:8px;font-size:14px;">/mo</span>
+      </div>
     </div>
     <div style="display:flex;gap:12px;margin-bottom:14px;">
       <div style="flex:1;"><label style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:#666;display:block;margin-bottom:5px;">Category</label>
@@ -4309,7 +4311,8 @@ function openSponsorModal(id){
 function saveSponsor(id){
   const name = (document.getElementById('sp-name')||{}).value?.trim();
   if(!name){ alert('Name is required.'); return; }
-  const tierVal = parseInt(document.getElementById('sp-tier-val').value)||10;
+  const customTier = parseFloat((document.getElementById('sp-tier-custom')||{}).value);
+  const tierVal = customTier>0 ? customTier : (parseFloat(document.getElementById('sp-tier-val').value)||10);
   const catVal = document.getElementById('sp-cat').value;
   const catId = catVal ? parseInt(catVal) : null;
   const itemSelect = document.getElementById('sp-item-select');
