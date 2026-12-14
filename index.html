@@ -3402,12 +3402,7 @@ function renderFairsPackages(){
       <button class="btn" style="background:var(--green-dark,#2f4a2f);color:#fff;font-size:13px;" onclick="downloadFairsPackagesDoc()">⬇ Download Word Doc</button>
     </div>
     <div class="sub" style="margin-bottom:20px;">Pricing for client distribution. Edit pricing under Analytics → Average Cost per Show.</div>
-    <div style="border:1.5px solid var(--border);border-radius:10px;padding:12px 14px;margin-bottom:20px;background:#fffdf8;">
-      <div style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text-light);margin-bottom:6px;">Additional Discounts for Longer Than 5 Days</div>
-      ${isMgrFairs
-        ? `<textarea rows="3" placeholder="e.g. Bookings of 6 days or more receive an additional ... off. Contact us for a custom quote." onchange="saveFairsLongNote(this.value)" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--border);border-radius:6px;font-size:13px;">${esc(DATA.fairsLongStayNote||'')}</textarea>`
-        : `<div style="font-size:13px;white-space:pre-wrap;">${DATA.fairsLongStayNote ? esc(DATA.fairsLongStayNote) : '<span style="color:#999;">Contact us for longer bookings.</span>'}</div>`}
-    </div>
+    <div style="font-size:14px;font-weight:700;margin-bottom:20px;">Additional discounts available for bookings of 6 or more days.</div>
     ${indivHtml}
     ${sep}
     ${pkgSections}
@@ -3494,11 +3489,20 @@ function downloadFairsPackagesDoc(){
     }).join('');
   }
 
+  function needsRow(text){
+    return `<tr><td colspan="6" style="padding:5px 8px;font-size:8.5pt;font-weight:bold;color:#1f4d2b;background:#f1f8f1;border:1.5pt solid #2f6b3a;"><span style="text-transform:uppercase;letter-spacing:.04em;">What we need from you:</span> <span style="font-weight:normal;color:#111;">${text}</span></td></tr>
+    <tr><td colspan="6" style="padding:0;height:8px;line-height:8px;font-size:2pt;border:none;">&nbsp;</td></tr>`;
+  }
+
   const indivTable = `<table style="border-collapse:collapse;width:100%;font-family:Calibri,Arial,sans-serif;">
     ${sectionHdr('WILD PRESENTATIONS','(Includes up to 3x30 minute presentations per day with hands on opportunities after the presentations)')}${wildCat?stdRows(wildCat.cols):''}
+    ${needsRow('A spot near the show area for a 16-foot trailer or a branded 10x10 tent to house the animals, plus access to a 120V power outlet.')}
     ${sectionHdr('MTK RACING','(Includes up to 8 hours on site with 2x30 minute breaks to repair and recharge cars.)')}${mtkCat?stdRows(mtkCat.cols):''}
+    ${needsRow('A 40 x 25 foot space, room to park a trailer, and access to a 120V power outlet (indoor or covered area only).')}
     ${sectionHdr('DISPLAY','(Includes WILD PRESENTATIONS and includes animals on display for up to 8 hours per day with a team answering questions and doing hands on throughout the day)')}${dispCat?stdRows(dispCat.cols):''}
+    ${needsRow('Space for up to 2,000 square feet and three (3) 120V power outlets (indoor or covered area only).')}
     ${sectionHdr('CHARACTER WALKAROUND','(Includes 3x30 minute meet and greets per day per character. Subject to change if weather exceeds 30 degrees Celsius.)')}${charRows()}
+    ${needsRow('Space to store costumes and get dressed, or space for a 16-foot trailer or a branded 10x10 tent, with access to a 120V power outlet.')}
   </table>`;
 
   function pkgBlock(pkg, shade){
@@ -3579,11 +3583,13 @@ function downloadFairsPackagesDoc(){
 
   ${pkgTable}
 
-  ${(DATA.fairsLongStayNote||'').trim() ? `<div style="margin-top:10px;border:1px solid #222;padding:6px 10px;font-size:9pt;"><strong>Longer than 5 days:</strong> ${esc(DATA.fairsLongStayNote).replace(/\n/g,'<br>')}</div>` : ''}
+  <div style="margin-top:8px;padding:5px 8px;font-size:8.5pt;border:1.5pt solid #2f6b3a;background:#f1f8f1;"><strong style="color:#1f4d2b;">WHAT WE NEED FROM YOU:</strong> Each package requires the space and power listed for every show included (see page 1).</div>
 
   <div style="margin-top:8px;text-align:center;font-size:7pt;color:#888;border-top:1px solid #ccc;padding-top:4px;">
     Meet The Keepers Wildlife Rescue · meetthekeepers@gmail.com
   </div>
+
+  <div style="margin-top:6px;padding:6px 8px;text-align:center;font-size:11pt;font-weight:bold;color:#fff;background:#2f6b3a;">Additional discounts available for bookings of 6 or more days.</div>
 </body></html>`;
 
   const blob = new Blob([docHtml], {type:'application/msword'});
