@@ -1057,6 +1057,7 @@ function normalizeData(d){
   if(!Array.isArray(d.personal.events)) d.personal.events = [];
   if(!Array.isArray(d.personal.sharedToday)) d.personal.sharedToday = [];
   if(!Array.isArray(d.personal.mainCalEvents)) d.personal.mainCalEvents = [];
+  if(!Array.isArray(d.otherEvents)) d.otherEvents = [];
   (d.personal.events||[]).forEach(ev=>{ if(ev.includeJanie===undefined) ev.includeJanie=false; });
   if(!Array.isArray(d.personal.yearlyBirthdays)) d.personal.yearlyBirthdays = [
     {id:1,name:'Leo',mmdd:'02-28',birthYear:2023},
@@ -1314,6 +1315,8 @@ function normalizeData(d){
     if(s.requiresVSC===undefined) s.requiresVSC=false;
     if(s.presentationCount===undefined) s.presentationCount=1;
     if(s.discountPrice===undefined) s.discountPrice=null;
+    if(s.isFree===undefined) s.isFree=false;
+    if(s.freeType===undefined) s.freeType='';
     if(s.depositAmount===undefined) s.depositAmount=null;
     if(s.depositPaid===undefined) s.depositPaid=false;
     if(s.balanceAmount===undefined) s.balanceAmount=null;
@@ -6032,9 +6035,10 @@ function _keepersSongContentFr(){
       </div>
 
       <div style="margin-bottom:28px;">
-        <div style="font-size:14px;font-weight:700;color:var(--green-dark);margin-bottom:8px;">&#127925; Version complète (avec voix)</div>
+        <div style="font-size:14px;font-weight:700;color:var(--green-dark);margin-bottom:8px;">&#127925; Version complète (avec voix) — « La scène s'éveille »</div>
         <audio id="keepers-vocals" controls style="width:100%;border-radius:8px;" preload="none">
-          <source src="./The Keepers.mp3" type="audio/mpeg">
+          <source src="./La scène s'éveille.mp3" type="audio/mpeg">
+          <source src="https://cdn1.suno.ai/e2e51b9c-4619-42a3-b916-a3c67d0e5f26.mp3" type="audio/mpeg">
         </audio>
         <div style="display:flex;align-items:center;gap:10px;margin-top:8px;">
           <label style="font-size:12px;color:#888;white-space:nowrap;">Volume</label>
@@ -8092,6 +8096,7 @@ function renderDashboard(){
       </div>
     </div>
     ${isOwnerLogin() ? renderPersonalDashCard() : ''}
+    ${renderOtherEventsDashCard()}
     ${weatherProtocolCard()}
     ${accountantReminderCard()}
     ${paydayReminderCard()}
@@ -9529,6 +9534,7 @@ const MULTI_PRICES = {
 function travelKm(mins){ return Math.round((Number(mins)||0) / 60 * 80 * 10) / 10; }
 // Get the effective revenue for a show (respects presentationCount and discountPrice)
 function outreachShowRevenue(s){
+  if(s.isFree) return 0;
   const outreachTypes = (s.showTypes||[]).filter(t=>OUTREACH_PRICES[t]);
   if(!outreachTypes.length) return 0;
   if(s.discountPrice != null && s.discountPrice !== '') return parseFloat(s.discountPrice)||0;
@@ -9561,6 +9567,7 @@ function showStdPrice(s){
 }
 // Effective revenue for any show type (discount overrides std price)
 function showRevenue(s){
+  if(s.isFree) return 0;
   // For Fairs/Festivals shows use deposit + balance total when set
   const isFairs = (s.showTypes||[]).some(t=>FAIRS_SHOW_TYPES.includes(t));
   if(isFairs && (s.depositAmount!=null || s.balanceAmount!=null)){
@@ -10309,7 +10316,7 @@ function showCardHtml(s, staffName, idx, total, dayShows, viewDate, dayNum, tota
       <div class="task-tags" style="margin-bottom:10px;">
         ${staffName ? `<span class="tag freq">${staffName}: Show ${idx} of ${total}</span>` : ''}
         ${isMultiDay && dayNum ? `<span class="tag" style="background:#e8f4ff;color:#1a5fa8;font-weight:700;">Day ${dayNum} of ${totalDays}</span>` : ''}
-        <span class="tag category">${isMultiDay ? fmtShortDate(s.date)+' – '+fmtShortDate(s.endDate) : fmtShortDate(s.date)}</span>
+        <span class="tag category">${isMultiDay ? fmtShortDate(s.date)+' – '+fmtShortDate(s.endDate) : fmtShortDate(s.date)}</span>${s.isFree?`<span class="tag" style="background:#e8f5ed;color:#1a6b35;">${s.freeType==='Exchange of service'?'Exchange of Service':'Free'}</span>`:''}
         <span class="tag category">${es.startTime} – ${es.endTime}${dayOverrideActive?' ':''}</span>
         <span class="tag freq">${s.language}</span>
         <span class="tag ${s.paid?'paid':'unpaid'}">${s.paid?'Paid':'Unpaid'}</span>
@@ -10720,7 +10727,7 @@ function renderCalMonthView(){
     const personalBlocks=renderPersonalCalBlocks(ds);
     cells+=`<div onclick="calGoDay('${ds}')" style="cursor:pointer;min-height:90px;padding:4px;border-right:1px solid var(--border);border-bottom:1px solid var(--border);vertical-align:top;overflow:hidden;">
       <div style="width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:${isToday?700:400};background:${isToday?'#e67e22':'transparent'};color:${isToday?'#fff':'inherit'};margin-bottom:3px;${isToday?'box-shadow:0 0 0 2px #fff,0 0 0 4px #e67e22;':''};">${d}</div>
-      ${evts}${more}${staffRow}${offDots}${birthdayPillsForDate(ds)}${personalBlocks}
+      ${evts}${more}${staffRow}${offDots}${birthdayPillsForDate(ds)}${oePillsForDate(ds)}${personalBlocks}
     </div>`;
   }
   const filled=(firstDow+daysInMonth)%7;
@@ -10838,7 +10845,7 @@ function renderCalDayView(){
     </div>`;
   }).join('');
   const personalDayHtml = renderPersonalDayBlocks(ds);
-  return personalDayHtml+timeOffHtml+staffHtml+noTimeHtml+`<div style="border:1px solid var(--border);border-radius:8px;overflow:hidden;">${hourRows}</div>`;
+  return personalDayHtml+oeDayHtml(ds)+timeOffHtml+staffHtml+noTimeHtml+`<div style="border:1px solid var(--border);border-radius:8px;overflow:hidden;">${hourRows}</div>`;
 }
 
 function renderShowCalendar(){
@@ -11553,7 +11560,7 @@ function renderPersonal(){
       });
     });
   });
-  const allEvtsForViews = [...allPersonalEvts, ...myShowVirtualEvts];
+  const allEvtsForViews = [...allPersonalEvts, ...myShowVirtualEvts, ...oePersonalVirtualEvents()];
 
   const allOwnerColors = Object.assign({[myName]:myCol,'__show__':{bg:'#1a6b35',text:'#fff'}}, Object.fromEntries(
     otherOwnerNames.map(n=>[n, colorMap[n]||{bg:'#c2185b',text:'#fff'}])
@@ -13751,6 +13758,13 @@ function saveShowCharacterCount(id, count){
   s.charCount = count;
   saveData(); showTab('manager');
 }
+function saveShowFree(id, freeType){
+  const s = DATA.shows.find(x=>x.id===id);
+  if(!s) return;
+  if(freeType){ s.isFree = true; s.freeType = freeType; s.discountPrice = null; }
+  else { s.isFree = false; s.freeType = ''; }
+  saveData(); showTab('manager');
+}
 function saveShowDiscountPrice(id, val){
   const s = DATA.shows.find(x=>x.id===id);
   if(!s) return;
@@ -14954,6 +14968,221 @@ function updateExpenseField(id, field, val){
 function setFinancialsSubTab(t){ FINANCIALS_SUB_TAB=t; showTab(CURRENT_TAB||'analytics'); }
 function setFinancialsYear(y){ FINANCIALS_YEAR=y; showTab(CURRENT_TAB||'analytics'); }
 // ---- End expenses helpers ----
+
+// ---- Other Events (conventions etc. — NOT shows, no revenue) ----
+const OTHER_EVENT_TYPES = ['Convention','Training','Meeting','Community Event','Other'];
+let OE_OPEN = null;
+function _oeList(){ if(!DATA.otherEvents) DATA.otherEvents = []; return DATA.otherEvents; }
+function oeDays(ev){
+  const out = []; if(!ev.startDate) return out;
+  const end = (ev.endDate && ev.endDate >= ev.startDate) ? ev.endDate : ev.startDate;
+  let d = ev.startDate, g = 0;
+  while(d <= end && g < 60){ out.push(d); d = addDays(d,1); g++; }
+  return out;
+}
+function otherEventsOnDate(ds){ return _oeList().filter(ev=>oeDays(ev).includes(ds)); }
+function oeLineTotal(c){ return (parseFloat(c.qty)||0) * (parseFloat(c.unit)||0); }
+function oeTotal(ev){ return (ev.costs||[]).reduce((s,c)=>s+oeLineTotal(c),0); }
+function _oeMoney(n){ const v=parseFloat(n)||0; return (v<0?'-':'')+'$'+Math.abs(v).toLocaleString('en-CA',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function oeRangeLabel(ev){
+  return (ev.endDate && ev.endDate > ev.startDate) ? fmtShortDate(ev.startDate)+' – '+fmtShortDate(ev.endDate) : fmtShortDate(ev.startDate);
+}
+// Pills for the main calendar month cell
+function oePillsForDate(ds){
+  return otherEventsOnDate(ds).map(ev=>{
+    const days = oeDays(ev);
+    const dayNo = days.indexOf(ds)+1;
+    const multi = days.length>1 ? ` (Day ${dayNo}/${days.length})` : '';
+    return `<div title="${esc(ev.type||'Event')}: ${esc(ev.title)}${ev.location?' — '+esc(ev.location):''}" style="background:#0e7c86;color:#fff;border-radius:3px;padding:1px 5px;font-size:11px;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(ev.title)}${multi}</div>`;
+  }).join('');
+}
+// Cards for the main calendar day view
+function oeDayHtml(ds){
+  const evs = otherEventsOnDate(ds);
+  if(!evs.length) return '';
+  return evs.map(ev=>`<div style="background:#e3f4f5;border:1px solid #0e7c86;border-radius:8px;padding:9px 14px;margin-bottom:12px;font-size:13px;">
+    <strong style="color:#0e7c86;">${esc(ev.type||'Event')}:</strong> ${esc(ev.title)} <span style="color:#555;">(${oeRangeLabel(ev)})</span>
+    ${ev.location?`<div style="color:#555;margin-top:2px;">${esc(ev.location)}</div>`:''}
+    ${(ev.assignedTo||[]).length?`<div style="color:#555;margin-top:2px;">Going: ${ev.assignedTo.map(esc).join(', ')}</div>`:''}
+    ${ev.notes?`<div style="color:#555;margin-top:2px;white-space:pre-wrap;">${esc(ev.notes)}</div>`:''}
+  </div>`).join('');
+}
+// Dashboard card: upcoming / ongoing events in the next 60 days
+function renderOtherEventsDashCard(){
+  const today = todayStr();
+  const horizon = addDays(today, 60);
+  const evs = _oeList().filter(ev=>ev.startDate && (ev.endDate||ev.startDate) >= today && ev.startDate <= horizon)
+    .sort((a,b)=>a.startDate.localeCompare(b.startDate));
+  if(!evs.length) return '';
+  return `<div class="card" style="border-left:5px solid #0e7c86;">
+    <h3 style="margin:0 0 8px;color:#0e7c86;">Upcoming Events</h3>
+    ${evs.map(ev=>{
+      const start = new Date(ev.startDate+'T00:00:00'), t = new Date(today+'T00:00:00');
+      const diff = Math.round((start-t)/86400000);
+      const when = diff>0 ? `in ${diff} day${diff===1?'':'s'}` : 'happening now';
+      return `<div style="padding:8px 0;border-top:1px solid var(--border);">
+        <div style="font-weight:700;">${esc(ev.title)} <span style="font-size:11px;font-weight:600;padding:1px 8px;border-radius:10px;background:#e3f4f5;color:#0e7c86;">${esc(ev.type||'Event')}</span></div>
+        <div style="font-size:13px;color:#555;">${oeRangeLabel(ev)} · ${when}${ev.location?' · '+esc(ev.location):''}</div>
+        ${(ev.assignedTo||[]).length?`<div style="font-size:12px;color:#777;">Going: ${ev.assignedTo.map(esc).join(', ')}</div>`:''}
+      </div>`;
+    }).join('')}
+  </div>`;
+}
+// Virtual personal-calendar entries for events an owner is assigned to
+function oePersonalVirtualEvents(){
+  const owners = (DATA.logins||[]).filter(l=>(l.role||'').toLowerCase()==='owner').map(l=>l.name);
+  const out = [];
+  _oeList().forEach(ev=>{
+    (ev.assignedTo||[]).filter(n=>owners.includes(n)).forEach(n=>{
+      oeDays(ev).forEach(ds=>{
+        out.push({ id:'oe-'+ev.id+'-'+n+'-'+ds, title:ev.title, ownerName:n, date:ds, startTime:'', endTime:'', recurring:false, eventType:'event', isOtherEvent:true });
+      });
+    });
+  });
+  return out;
+}
+// ---- Analytics → Events tab (managers/owners) ----
+function addOtherEvent(){
+  const title = (document.getElementById('oe-add-title')||{}).value||'';
+  const start = (document.getElementById('oe-add-start')||{}).value||'';
+  if(!title.trim() || !start){ alert('Event name and start date are required.'); return; }
+  const end = (document.getElementById('oe-add-end')||{}).value||start;
+  const list = _oeList();
+  const id = list.length ? Math.max(...list.map(e=>e.id||0))+1 : 1;
+  list.push({ id, title:title.trim(), type:(document.getElementById('oe-add-type')||{}).value||'Convention',
+    startDate:start, endDate:end<start?start:end, location:(document.getElementById('oe-add-loc')||{}).value||'',
+    assignedTo:[], notes:'', costs:[] });
+  OE_OPEN = id;
+  saveData(); showTab('manager');
+}
+function saveOEField(id, field, value){
+  const ev = _oeList().find(e=>e.id===id); if(!ev) return;
+  ev[field] = value;
+  if(field==='startDate' && ev.endDate && ev.endDate < value) ev.endDate = value;
+  saveData(); showTab('manager');
+}
+function toggleOEAssigned(id, name, on){
+  const ev = _oeList().find(e=>e.id===id); if(!ev) return;
+  const set = new Set(ev.assignedTo||[]);
+  if(on) set.add(name); else set.delete(name);
+  ev.assignedTo = [...set];
+  saveData(); showTab('manager');
+}
+function addOECost(id, preset){
+  const ev = _oeList().find(e=>e.id===id); if(!ev) return;
+  if(!ev.costs) ev.costs = [];
+  const days = oeDays(ev).length || 1;
+  const people = (ev.assignedTo||[]).length || 1;
+  const P = {
+    booth:  {label:'Booth / registration fee', qty:1},
+    hotel:  {label:'Hotel (nights x rate)', qty:Math.max(1,days-1)},
+    travel: {label:'Travel (fuel / mileage)', qty:1},
+    meals:  {label:'Meals / per diems (people x days x rate)', qty:people*days},
+    staff:  {label:'Staff pay (hours x rate)', qty:0},
+    other:  {label:'Other', qty:1}
+  }[preset] || {label:'Other', qty:1};
+  ev.costs.push({ id:Date.now()+Math.floor(Math.random()*1000), label:P.label, qty:P.qty, unit:0 });
+  saveData(); showTab('manager');
+}
+function saveOECost(id, costId, field, value){
+  const ev = _oeList().find(e=>e.id===id); if(!ev) return;
+  const c = (ev.costs||[]).find(x=>x.id===costId); if(!c) return;
+  c[field] = (field==='label') ? value : (parseFloat(value)||0);
+  saveData(); showTab('manager');
+}
+function removeOECost(id, costId){
+  const ev = _oeList().find(e=>e.id===id); if(!ev) return;
+  ev.costs = (ev.costs||[]).filter(x=>x.id!==costId);
+  saveData(); showTab('manager');
+}
+function deleteOtherEvent(id){
+  if(!confirm('Delete this event and its cost breakdown?')) return;
+  DATA.otherEvents = _oeList().filter(e=>e.id!==id);
+  if(OE_OPEN===id) OE_OPEN = null;
+  saveData(); showTab('manager');
+}
+function toggleOEOpen(id){ OE_OPEN = OE_OPEN===id ? null : id; showTab('manager'); }
+function renderOtherEventsTab(){
+  const list = _oeList().slice().sort((a,b)=>(a.startDate||'').localeCompare(b.startDate||''));
+  const team = (DATA.team||[]).filter(m=>!m.archived).map(m=>m.name);
+  const inp = 'padding:5px 8px;border:1px solid var(--border);border-radius:6px;font-size:13px;';
+  const cards = list.map(ev=>{
+    const open = OE_OPEN===ev.id;
+    const days = oeDays(ev).length || 1;
+    const total = oeTotal(ev);
+    const head = `<div onclick="toggleOEOpen(${ev.id})" style="cursor:pointer;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;background:#f4fafa;border-radius:10px;">
+      <div style="flex:1;min-width:180px;"><div style="font-weight:700;">${esc(ev.title)} <span style="font-size:11px;font-weight:600;padding:1px 8px;border-radius:10px;background:#e3f4f5;color:#0e7c86;">${esc(ev.type||'Event')}</span></div>
+        <div style="font-size:12px;color:#666;">${oeRangeLabel(ev)} · ${days} day${days===1?'':'s'}${ev.location?' · '+esc(ev.location):''}</div></div>
+      <div style="text-align:right;"><div style="font-size:11px;color:#888;">Total cost</div><div style="font-weight:800;color:#c0392b;">${_oeMoney(total)}</div></div>
+      <span style="color:#888;">${open?'▲':'▼'}</span></div>`;
+    if(!open) return `<div style="border:1px solid var(--border);border-radius:10px;margin-bottom:10px;">${head}</div>`;
+    const costRows = (ev.costs||[]).map(c=>`<tr style="border-bottom:1px solid var(--border);">
+      <td style="padding:5px 6px;"><input type="text" value="${esc(c.label)}" onchange="saveOECost(${ev.id},${c.id},'label',this.value)" style="${inp}width:100%;box-sizing:border-box;"></td>
+      <td style="padding:5px 6px;"><input type="number" step="0.01" value="${c.qty}" onchange="saveOECost(${ev.id},${c.id},'qty',this.value)" style="${inp}width:70px;text-align:right;"></td>
+      <td style="padding:5px 6px;"><input type="number" step="0.01" value="${c.unit}" onchange="saveOECost(${ev.id},${c.id},'unit',this.value)" style="${inp}width:90px;text-align:right;"></td>
+      <td style="padding:5px 8px;text-align:right;font-weight:600;">${_oeMoney(oeLineTotal(c))}</td>
+      <td style="padding:5px 4px;"><button class="btn-ghost" style="color:var(--red);font-size:12px;padding:2px 8px;" onclick="removeOECost(${ev.id},${c.id})">×</button></td></tr>`).join('');
+    const presetBtn = (k,l)=>`<button class="btn-ghost" style="font-size:12px;padding:3px 10px;border:1px solid var(--border);" onclick="addOECost(${ev.id},'${k}')">+ ${l}</button>`;
+    const people = (ev.assignedTo||[]).length;
+    return `<div style="border:2px solid #0e7c86;border-radius:10px;margin-bottom:12px;">
+      ${head}
+      <div style="padding:14px;">
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+          <label style="font-size:12px;color:#666;">Name<br><input type="text" value="${esc(ev.title)}" onchange="saveOEField(${ev.id},'title',this.value)" style="${inp}width:200px;"></label>
+          <label style="font-size:12px;color:#666;">Type<br><select onchange="saveOEField(${ev.id},'type',this.value)" style="${inp}">${OTHER_EVENT_TYPES.map(t=>`<option${ev.type===t?' selected':''}>${t}</option>`).join('')}</select></label>
+          <label style="font-size:12px;color:#666;">Start<br><input type="date" value="${esc(ev.startDate||'')}" onchange="saveOEField(${ev.id},'startDate',this.value)" style="${inp}"></label>
+          <label style="font-size:12px;color:#666;">End<br><input type="date" value="${esc(ev.endDate||'')}" onchange="saveOEField(${ev.id},'endDate',this.value)" style="${inp}"></label>
+          <label style="font-size:12px;color:#666;">Location<br><input type="text" value="${esc(ev.location||'')}" onchange="saveOEField(${ev.id},'location',this.value)" style="${inp}width:200px;"></label>
+        </div>
+        <div style="font-size:12px;font-weight:700;color:#666;margin-bottom:4px;">Who is going <span style="font-weight:400;">(owners assigned see it on their Personal calendar)</span></div>
+        <div style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:14px;">
+          ${team.map(n=>`<label style="display:flex;align-items:center;gap:5px;font-size:13px;"><input type="checkbox" ${(ev.assignedTo||[]).includes(n)?'checked':''} onchange="toggleOEAssigned(${ev.id},'${esc(n)}',this.checked)">${esc(n)}</label>`).join('')}
+        </div>
+        <div style="font-size:12px;font-weight:700;color:#666;margin-bottom:4px;">Cost breakdown</div>
+        <div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;min-width:520px;">
+          <thead><tr style="background:#f4f6f9;"><th style="text-align:left;padding:6px;font-size:12px;">Item</th><th style="text-align:right;padding:6px;font-size:12px;">Qty</th><th style="text-align:right;padding:6px;font-size:12px;">Rate ($)</th><th style="text-align:right;padding:6px 8px;font-size:12px;">Total</th><th></th></tr></thead>
+          <tbody>${costRows || '<tr><td colspan="5" style="padding:10px;color:#999;font-size:13px;">No costs yet — add lines below.</td></tr>'}</tbody>
+          <tfoot><tr style="border-top:2px solid var(--border);font-weight:800;"><td colspan="3" style="padding:8px 6px;">Total cost</td><td style="padding:8px;text-align:right;color:#c0392b;">${_oeMoney(total)}</td><td></td></tr>
+          <tr style="color:#555;"><td colspan="3" style="padding:4px 6px;font-size:13px;">Per day (${days} day${days===1?'':'s'})</td><td style="padding:4px 8px;text-align:right;font-size:13px;">${_oeMoney(total/days)}</td><td></td></tr>
+          ${people?`<tr style="color:#555;"><td colspan="3" style="padding:4px 6px;font-size:13px;">Per person (${people})</td><td style="padding:4px 8px;text-align:right;font-size:13px;">${_oeMoney(total/people)}</td><td></td></tr>`:''}</tfoot>
+        </table></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">
+          ${presetBtn('booth','Booth / registration')}${presetBtn('hotel','Hotel')}${presetBtn('travel','Travel')}${presetBtn('meals','Meals / per diems')}${presetBtn('staff','Staff pay')}${presetBtn('other','Other')}
+        </div>
+        <div style="margin-top:14px;"><label style="font-size:12px;font-weight:700;color:#666;">Notes</label>
+          <textarea rows="2" onchange="saveOEField(${ev.id},'notes',this.value)" style="width:100%;box-sizing:border-box;margin-top:4px;${inp}">${esc(ev.notes||'')}</textarea></div>
+        <div style="text-align:right;margin-top:10px;"><button class="btn-ghost" style="color:var(--red);" onclick="deleteOtherEvent(${ev.id})">Delete event</button></div>
+      </div>
+    </div>`;
+  }).join('');
+  const byYear = {};
+  list.forEach(ev=>{ const y=(ev.startDate||'').slice(0,4)||'—'; const b=byYear[y]=byYear[y]||{n:0,cost:0,days:0,types:{}}; b.n++; b.cost+=oeTotal(ev); b.days+=oeDays(ev).length; b.types[ev.type||'Other']=(b.types[ev.type||'Other']||0)+1; });
+  const yrs = Object.keys(byYear).sort().reverse();
+  const allCost = list.reduce((s,e)=>s+oeTotal(e),0);
+  const summary = list.length ? `<div style="margin-bottom:18px;">
+      <div class="stat-row" style="margin-bottom:12px;">
+        <div class="stat-box"><div class="num">${list.length}</div><div class="lbl">Events (all time)</div></div>
+        <div class="stat-box"><div class="num">${_oeMoney(allCost)}</div><div class="lbl">Total cost</div></div>
+        <div class="stat-box"><div class="num">${_oeMoney(allCost/list.length)}</div><div class="lbl">Average per event</div></div>
+      </div>
+      <table style="border-collapse:collapse;font-size:13px;"><thead><tr style="background:#f4f6f9;"><th style="padding:6px 14px;text-align:left;">Year</th><th style="padding:6px 14px;text-align:right;">Events</th><th style="padding:6px 14px;text-align:right;">Event days</th><th style="padding:6px 14px;text-align:right;">Total cost</th><th style="padding:6px 14px;text-align:left;">By type</th></tr></thead><tbody>
+      ${yrs.map(y=>`<tr style="border-bottom:1px solid var(--border);"><td style="padding:6px 14px;font-weight:700;">${y}</td><td style="padding:6px 14px;text-align:right;">${byYear[y].n}</td><td style="padding:6px 14px;text-align:right;">${byYear[y].days}</td><td style="padding:6px 14px;text-align:right;color:#c0392b;font-weight:600;">${_oeMoney(byYear[y].cost)}</td><td style="padding:6px 14px;color:#555;">${Object.entries(byYear[y].types).map(([t,n])=>n+' '+t).join(', ')}</td></tr>`).join('')}
+      </tbody></table></div>` : '';
+  return `
+    <h2 style="margin-bottom:4px;">Events</h2>
+    <div style="font-size:13px;color:var(--text-light);margin-bottom:16px;">Conventions, training and other events that are not shows. They appear on the calendar and dashboard, on the Personal calendar of any owner who is assigned, and are tracked here — never counted in show analytics.</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;padding:14px;background:#f9f9f9;border:1px solid var(--border);border-radius:10px;margin-bottom:18px;">
+      <label style="font-size:12px;color:#666;">Event name<br><input type="text" id="oe-add-title" placeholder="e.g. February Convention" style="${inp}width:210px;"></label>
+      <label style="font-size:12px;color:#666;">Type<br><select id="oe-add-type" style="${inp}">${OTHER_EVENT_TYPES.map(t=>`<option>${t}</option>`).join('')}</select></label>
+      <label style="font-size:12px;color:#666;">Start<br><input type="date" id="oe-add-start" style="${inp}"></label>
+      <label style="font-size:12px;color:#666;">End<br><input type="date" id="oe-add-end" style="${inp}"></label>
+      <label style="font-size:12px;color:#666;">Location<br><input type="text" id="oe-add-loc" style="${inp}width:170px;"></label>
+      <button class="btn-small" onclick="addOtherEvent()">Add Event</button>
+    </div>
+    ${summary}
+    ${cards || '<div class="empty">No events yet.</div>'}`;
+}
+// ---- End Other Events ----
 
 // ---- Credit Cards ----
 function nextCreditCardId(){ return Math.max(0,...(DATA.creditCards||[]).map(c=>c.id||0))+1; }
@@ -16576,10 +16805,18 @@ function renderShowManagerCard(s, viewDate, dayNum, totalDays){
             <div style="flex:1;min-width:200px;">
               <div style="font-size:12px;font-weight:700;color:#1a3a6a;margin-bottom:6px;text-transform:uppercase;letter-spacing:.05em;">Show Price</div>
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                <span style="font-size:15px;font-weight:700;color:${hasDiscount?'#c08000':'#1a3a6a'};">${hasDiscount?'Discounted: ':'Standard: '}$${dispPrice.toFixed(2)}+HST</span>
-                ${hasDiscount
+                <span style="font-size:15px;font-weight:700;color:${s.isFree?'#1a6b35':hasDiscount?'#c08000':'#1a3a6a'};">${s.isFree?('FREE — '+(s.freeType==='Exchange of service'?'Exchange of service':'Free show')+' ($0.00)'):((hasDiscount?'Discounted: ':'Standard: ')+'$'+dispPrice.toFixed(2)+'+HST')}</span>
+                ${s.isFree
+                  ? `<button onclick="saveShowFree(${s.id},null)" style="padding:3px 8px;border-radius:6px;border:1px solid #c0392b;background:#fff5f5;color:#c0392b;font-size:12px;cursor:pointer;">✕ Clear Free</button>`
+                  : hasDiscount
                   ? `<button onclick="saveShowDiscountPrice(${s.id},null)" style="padding:3px 8px;border-radius:6px;border:1px solid #c0392b;background:#fff5f5;color:#c0392b;font-size:12px;cursor:pointer;">✕ Clear</button>`
-                  : `<button onclick="document.getElementById('discount-box-${s.id}').style.display='flex'" style="padding:3px 10px;border-radius:6px;border:1px solid #b8d0f0;background:#fff;color:#2a5fa8;font-size:12px;cursor:pointer;">Apply Discount</button>`}
+                  : `<button onclick="document.getElementById('discount-box-${s.id}').style.display='flex'" style="padding:3px 10px;border-radius:6px;border:1px solid #b8d0f0;background:#fff;color:#2a5fa8;font-size:12px;cursor:pointer;">Apply Discount</button>
+                     <button onclick="document.getElementById('free-box-${s.id}').style.display='flex'" style="padding:3px 10px;border-radius:6px;border:1px solid #1a6b35;background:#fff;color:#1a6b35;font-size:12px;cursor:pointer;">Free</button>`}
+              </div>
+              <div id="free-box-${s.id}" style="display:none;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap;">
+                <button onclick="saveShowFree(${s.id},'Free show')" style="padding:4px 10px;border-radius:6px;border:1px solid #1a6b35;background:#e8f5ed;color:#1a6b35;font-size:12px;font-weight:700;cursor:pointer;">Free Show</button>
+                <button onclick="saveShowFree(${s.id},'Exchange of service')" style="padding:4px 10px;border-radius:6px;border:1px solid #1a6b35;background:#e8f5ed;color:#1a6b35;font-size:12px;font-weight:700;cursor:pointer;">Exchange of Service</button>
+                <button onclick="document.getElementById('free-box-${s.id}').style.display='none'" style="padding:3px 8px;border-radius:6px;border:1px solid #ccc;background:#f5f5f5;color:#666;font-size:12px;cursor:pointer;">Cancel</button>
               </div>
               <div id="discount-box-${s.id}" style="display:${hasDiscount?'flex':'none'};align-items:center;gap:6px;margin-top:8px;">
                 <span style="font-size:13px;color:#555;">Custom price $</span>
@@ -19377,7 +19614,7 @@ function renderManager(){
     body = renderClientsTab();
 
   } else if(MANAGER_TAB === 'analytics'){
-    const analyticsTabs = [{id:'shows',label:'Shows'},{id:'animals',label:'Animals'},{id:'financials',label:'Financials'},{id:'history',label:'Totals'},...(isOwnerLogin()?[{id:'creditcards',label:'Credit Cards'},{id:'ongoingbills',label:'Cashflow Forecast'}]:[])];
+    const analyticsTabs = [{id:'shows',label:'Shows'},{id:'animals',label:'Animals'},{id:'financials',label:'Financials'},{id:'history',label:'Totals'},...(isManagerLogin()?[{id:'events',label:'Events'}]:[]),...(isOwnerLogin()?[{id:'creditcards',label:'Credit Cards'},{id:'ongoingbills',label:'Cashflow Forecast'}]:[])];
     const analyticsTabsHtml = analyticsTabs.map(t=>`<button class="detail-tab-btn ${ANALYTICS_TAB===t.id?'active':''}" onclick="ANALYTICS_TAB='${t.id}';showTab('manager')">${t.label}</button>`).join('');
     let analyticsBody = '';
 
@@ -19395,6 +19632,8 @@ function renderManager(){
       const typeCounts = {};
       SHOW_TYPES_LIST.forEach(t => { typeCounts[t] = 0; });
       completedShows.forEach(s => { (s.showTypes||[]).forEach(t => { if(typeCounts[t] !== undefined) typeCounts[t]++; }); });
+      typeCounts['Free Show'] = completedShows.filter(s=>s.isFree && s.freeType!=='Exchange of service').length;
+      typeCounts['Exchange of Service'] = completedShows.filter(s=>s.isFree && s.freeType==='Exchange of service').length;
       const fffEventCount = SHOWS_YEAR_DRILL ? 0 : fffGetEvents().length;
       if(fffEventCount > 0) typeCounts['Family Fun Fest'] = fffEventCount;
       const maxCount = Math.max(1, ...Object.values(typeCounts));
@@ -21211,6 +21450,8 @@ function renderManager(){
         <div style="margin-top:16px;padding:12px 16px;background:var(--hover);border-radius:8px;font-size:12px;color:var(--text-light);">
            Income and expense figures are from your Excel records. Show counts and package breakdowns are from the outreach tracking sheets. 2021 expenses were not recorded. 2025 outreach shows reflect Jan–Mar only.
         </div>`;
+    } else if(ANALYTICS_TAB === 'events'){
+      analyticsBody = isManagerLogin() ? renderOtherEventsTab() : '<p>Manager access only.</p>';
     } else if(ANALYTICS_TAB === 'creditcards'){
       analyticsBody = isOwnerLogin() ? renderCreditCardsTab() : '<p>Owner access only.</p>';
     } else if(ANALYTICS_TAB === 'ongoingbills'){
