@@ -5473,7 +5473,9 @@ function renderScripts(){
 
         // ── NORMAL VIEW ──
         const open = SCRIPT_OPEN_IDS.has(s.id);
-        const tab = SCRIPT_TAB[s.id] || 'script';
+        // Introduction and Outro are script-only: no Animal Information / General Facts tabs
+        const scriptOnly = ['introduction','outro'].includes((s.species||'').trim().toLowerCase());
+        const tab = scriptOnly ? 'script' : (SCRIPT_TAB[s.id] || 'script');
         let tabContent = '';
         if(open){
           if(tab === 'script'){
@@ -5516,9 +5518,9 @@ function renderScripts(){
             <span style="font-size:14px;color:var(--text-light);">${open?'▾':'▸'}</span>
           </div>
           ${open ? `
-          <div style="display:flex;border-top:1px solid var(--border);border-bottom:1px solid var(--border);">
+          ${scriptOnly ? '<div style="border-top:1px solid var(--border);"></div>' : `<div style="display:flex;border-top:1px solid var(--border);border-bottom:1px solid var(--border);">
             ${['script','info','facts'].map(t=>`<button onclick="event.stopPropagation();setScriptTab(${s.id},'${t}')" style="flex:1;padding:9px 4px;border:none;border-right:1px solid var(--border);background:${tab===t?'var(--surface)':'var(--bg)'};font-size:13px;font-weight:${tab===t?'700':'400'};color:${tab===t?'var(--green-dark)':'var(--text-light)'};cursor:pointer;">${t==='script'?'Script':t==='info'?'Animal Information':'General Facts'}</button>`).join('')}
-          </div>
+          </div>`}
           <div style="padding:14px 16px;font-size:15px;line-height:1.7;color:var(--text);">
             ${tabContent}
           </div>` : ''}
