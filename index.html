@@ -5341,6 +5341,16 @@ function renderWelcomeOrgChart(editable){
 let SCRIPT_SEARCH = '';
 const SCRIPT_OPEN_IDS = new Set();
 let SCRIPT_TAB = {}; // id -> 'script'|'info'|'facts'
+// Recorded read-aloud audio for scripts, keyed by lowercase script name. Add more here as files are made.
+const SCRIPT_AUDIO = { 'introduction': './Script Introduction English.mp3' };
+function _scriptAudioHtml(s){
+  const src = SCRIPT_AUDIO[(s.species||'').trim().toLowerCase()];
+  if(!src) return '';
+  return `<div onclick="event.stopPropagation()" style="margin-bottom:14px;background:#f9f9f6;border:1px solid var(--border);border-radius:10px;padding:10px 14px;">
+    <div style="font-size:12px;font-weight:700;color:var(--green-dark);margin-bottom:6px;">Listen to this script</div>
+    <audio controls style="width:100%;border-radius:6px;" preload="none"><source src="${src}" type="audio/mpeg"></audio>
+  </div>`;
+}
 let SCRIPT_PRACTICE_MODE = false;  // show checkboxes + order controls
 let SCRIPT_PRACTICE_ORDER = [];    // array of script ids in chosen order
 let SCRIPT_PRACTICE_VIEW = false;  // showing the combined reading view
@@ -5467,7 +5477,7 @@ function renderScripts(){
         let tabContent = '';
         if(open){
           if(tab === 'script'){
-            tabContent = s.content && s.content.trim() ? s.content : '<span style="color:var(--text-light);font-style:italic;">No script content yet.</span>';
+            tabContent = _scriptAudioHtml(s) + (s.content && s.content.trim() ? s.content : '<span style="color:var(--text-light);font-style:italic;">No script content yet.</span>');
           } else if(tab === 'info'){
             const assigned = (DATA.animals||[]).filter(a=>!a.archived && a.scriptId===s.id);
             if(!assigned.length){
@@ -5744,6 +5754,19 @@ function stopOutro(){
   if(btn){ btn.textContent = '▶ Start Outro'; btn.style.background = '#8e44ad'; btn.onclick = startOutro; }
 }
 let KEEPERS_LANG = 'en'; // 'en', 'fr', 'both'
+// Bilingual order: 'qc' = French first (Quebec, default), 'on' = English first (Ontario)
+let KEEPERS_REGION = (function(){ try{ return localStorage.getItem('keepersRegion')==='on' ? 'on' : 'qc'; }catch(e){ return 'qc'; } })();
+function setKeeperRegion(r){
+  KEEPERS_REGION = (r==='on') ? 'on' : 'qc';
+  try{ localStorage.setItem('keepersRegion', KEEPERS_REGION); }catch(e){}
+  showTab('keepers-song');
+}
+function _bilingualAnnFile(mark){
+  return KEEPERS_REGION==='on' ? `./announcement-${mark}-bilingual.mp3` : `./announcement-${mark}-bilingual-fr-first.mp3`;
+}
+function _bilingualWelcomeFile(){
+  return KEEPERS_REGION==='on' ? './Welcome The Keepers (Bilingual English First).mp3' : './Welcome The Keepers (Bilingual).mp3';
+}
 function setKeeperLang(lang){
   KEEPERS_LANG = lang;
   showTab('keepers-song');
@@ -5854,8 +5877,8 @@ function playAnnouncement(mark, duck){
   } else if(lang === 'fr'){
     playFile(frFile, restoreMusic);
   } else {
-    // Bilingual: single recorded announcement (English then French)
-    playFile(`./announcement-${mark}-bilingual.mp3`, restoreMusic);
+    // Bilingual: single recorded announcement (French first for Quebec, English first for Ontario)
+    playFile(_bilingualAnnFile(mark), restoreMusic);
   }
 }
 function getBestVoice(){
@@ -6083,7 +6106,7 @@ function _keepersSongContentBoth(){
       <ol style="margin:0 0 20px;padding-left:20px;font-size:14px;color:var(--text-light);line-height:2;">
         <li>Connect your phone to <strong>J33 Bluetooth</strong> or <strong>Aux Cord</strong>.</li>
         <li>Set your show time below and hit <strong>Start Pre-Show</strong>.</li>
-        <li>Announcements at <strong>15, 10, 5 and 3 minutes</strong> will play automatically in English then French.</li>
+        <li>Announcements at <strong>15, 10, 5 and 3 minutes</strong> will play automatically in the order chosen below (Quebec: French then English; Ontario: English then French).</li>
         <li>When you hear <strong>"And now please welcome The Keepers"</strong> — come out from behind the backdrop!</li>
       </ol>
 
@@ -6126,19 +6149,23 @@ function _keepersSongContentBoth(){
       <hr style="margin:24px 0;border:none;border-top:1px solid var(--border);">
       <div style="font-size:15px;font-weight:700;color:var(--green-dark);margin-bottom:4px;">&#128266; Manual Announcements</div>
       <div style="font-size:13px;color:#888;margin-bottom:16px;">Play alongside the instrumental as a backup.</div>
+      <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
+        <button onclick="setKeeperRegion('qc')" style="padding:7px 16px;border-radius:20px;border:2px solid var(--green-dark);font-size:13px;font-weight:700;cursor:pointer;background:${KEEPERS_REGION==='qc'?'var(--green-dark)':'#fff'};color:${KEEPERS_REGION==='qc'?'#fff':'var(--green-dark)'};">Quebec (French first)</button>
+        <button onclick="setKeeperRegion('on')" style="padding:7px 16px;border-radius:20px;border:2px solid var(--green-dark);font-size:13px;font-weight:700;cursor:pointer;background:${KEEPERS_REGION==='on'?'var(--green-dark)':'#fff'};color:${KEEPERS_REGION==='on'?'#fff':'var(--green-dark)'};">Ontario (English first)</button>
+      </div>
       ${[15,10,5,3].map(mark=>`
       <div style="margin-bottom:14px;background:#f9f9f6;border:1px solid var(--border);border-radius:10px;padding:12px 16px;">
         <div style="font-size:13px;font-weight:700;color:var(--green-dark);margin-bottom:8px;">${mark} Min${mark===3?' <span style="font-size:11px;font-weight:400;color:#888;">(auto at 3:30)</span>':''}</div>
-        <div style="font-size:11px;font-weight:600;color:#777;margin-bottom:4px;">&#127468;&#127463; English + &#127467;&#127479; Français</div>
+        <div style="font-size:11px;font-weight:600;color:#777;margin-bottom:4px;">${KEEPERS_REGION==='on'?'English + Français':'Français + English'}</div>
         <audio controls style="width:100%;border-radius:6px;" preload="none">
-          <source src="./announcement-${mark}-bilingual.mp3" type="audio/mpeg">
+          <source src="${_bilingualAnnFile(mark)}" type="audio/mpeg">
         </audio>
       </div>`).join('')}
       <div style="margin-bottom:14px;background:#f9f9f6;border:1px solid var(--border);border-radius:10px;padding:12px 16px;">
         <div style="font-size:13px;font-weight:700;color:var(--green-dark);margin-bottom:8px;">Welcome The Keepers</div>
-        <div style="font-size:11px;font-weight:600;color:#777;margin-bottom:4px;">&#127468;&#127463; English + &#127467;&#127479; Français</div>
+        <div style="font-size:11px;font-weight:600;color:#777;margin-bottom:4px;">${KEEPERS_REGION==='on'?'English + Français':'Français + English'}</div>
         <audio controls style="width:100%;border-radius:6px;" preload="none">
-          <source src="./Welcome The Keepers (Bilingual).mp3" type="audio/mpeg">
+          <source src="${_bilingualWelcomeFile()}" type="audio/mpeg">
         </audio>
       </div>
   `;
