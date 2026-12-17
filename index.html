@@ -2425,6 +2425,8 @@ let U4W_SUBTAB     = 'nonprofit'; // 'nonprofit' | 'foundation'
 
 function showTab(id){
   if(typeof closeSpecialtyDropdown==='function') closeSpecialtyDropdown();
+  // Animal profile search resets only when switching to a different tab
+  if(typeof CURRENT_TAB!=='undefined' && id!==CURRENT_TAB) ANIMAL_SEARCH='';
   // Diets and Scripts live inside the Animals tab
   if(id==='diets')   { ANIMALS_SUBTAB='diets';   id='animals'; }
   if(id==='scripts') { ANIMALS_SUBTAB='scripts';  id='animals'; }
@@ -13173,7 +13175,9 @@ function toggleAnimalProfiles(){
   else { ANIMAL_EXPANDED.clear(); }
   showTab('manager');
 }
+let ANIMAL_SEARCH = '';
 function filterAnimals(q){
+  ANIMAL_SEARCH = q||'';
   const query = (q||'').toLowerCase().trim();
   document.querySelectorAll('.animal-card[data-search]').forEach(card=>{
     card.style.display = !query || card.dataset.search.includes(query) ? '' : 'none';
@@ -13548,7 +13552,7 @@ function renderAnimalManagerCard(a){
   const expanded = ANIMAL_EXPANDED.has(a.id);
   const searchText = [a.name, a.species, a.cardTitle, a.scientificName, a.birthday, a.range, a.overviewNotes].filter(Boolean).join(' ').toLowerCase();
   return `
-    <div class="animal-card" data-search="${esc(searchText)}">
+    <div class="animal-card" data-search="${esc(searchText)}"${ANIMAL_SEARCH.trim() && !searchText.includes(ANIMAL_SEARCH.toLowerCase().trim()) ? ' style="display:none"' : ''}>
       <div class="animal-card-top">
         <div>
           <h3 style="margin:0;">${a.name}</h3>
@@ -19194,7 +19198,7 @@ function renderManager(){
         <div class="sub">Manager-only editing. Everything about an animal lives here — overview, rescue story, scripts, fun facts, medical notes &amp; documents, diet, and habitat. Staff see the non-diet info on the Animals tab (read only) and the diet info on the Diets tab (read only).</div>
         <div style="margin-top:10px;position:relative;">
           <span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:15px;pointer-events:none;"></span>
-          <input type="text" id="animal-search-input" placeholder="Search by name, species, habitat…" oninput="filterAnimals(this.value)" style="width:100%;padding:9px 12px 9px 34px;border:1.5px solid var(--border);border-radius:10px;font-size:14px;background:var(--surface,#fff);color:var(--text,#1a1a1a);box-sizing:border-box;">
+          <input type="text" id="animal-search-input" value="${esc(ANIMAL_SEARCH)}" placeholder="Search by name, species, habitat…" oninput="filterAnimals(this.value)" style="width:100%;padding:9px 12px 9px 34px;border:1.5px solid var(--border);border-radius:10px;font-size:14px;background:var(--surface,#fff);color:var(--text,#1a1a1a);box-sizing:border-box;">
         </div>
         <button class="collapsible-toggle" onclick="toggleAddAnimalForm()">${SHOW_ADD_ANIMAL_FORM ? '▾' : '▸'} Add an Animal</button>
         ${SHOW_ADD_ANIMAL_FORM ? `
