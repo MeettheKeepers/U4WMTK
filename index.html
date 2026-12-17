@@ -8972,7 +8972,14 @@ function cardCompositionLabel(a){
   });
   return order.map(sp=>`${sp} (${bySpecies[sp].join('/')})`).join(' / ');
 }
+// Other active animals assigned the same bowl code ("No dish" / blank = nothing shared)
+function bowlSharers(a){
+  const code = String(a.bowlCode||'').trim().toLowerCase();
+  if(!code || /^(no dish|no bowl|bowl not set|none|n\/a|-|—)$/.test(code)) return [];
+  return (DATA.animals||[]).filter(x=>x.id!==a.id && !x.archived && String(x.bowlCode||'').trim().toLowerCase()===code).map(x=>x.name);
+}
 function renderDietCard(a){
+  const sharers = bowlSharers(a);
   return `
     <div class="animal-card">
       <div class="animal-card-top">
@@ -8982,6 +8989,7 @@ function renderDietCard(a){
         </div>
         <span class="bowl-pill">${a.bowlCode ? a.bowlCode : 'Bowl not set'}</span>
       </div>
+      ${sharers.length ? `<div style="margin:-4px 0 10px;padding:6px 10px;background:#eef5ee;border-left:4px solid var(--green-dark);border-radius:6px;font-size:13px;font-weight:600;color:var(--green-dark);">Shares bowl with ${sharers.map(n=>esc(n)).join(', ')}</div>` : ''}
       <div class="diet-field-block">
         <div class="diet-field-label">Area / Habitat</div>
         <div class="detail-section-body">${a.habitat || defaultHabitatLabel(a)}</div>
