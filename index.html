@@ -5342,7 +5342,7 @@ let SCRIPT_SEARCH = '';
 const SCRIPT_OPEN_IDS = new Set();
 let SCRIPT_TAB = {}; // id -> 'script'|'info'|'facts'
 // Recorded read-aloud audio for scripts, keyed by lowercase script name. Add more here as files are made.
-const SCRIPT_AUDIO = { 'introduction': './Script Introduction English.mp3' };
+const SCRIPT_AUDIO = { 'introduction': './Script Introduction English.mp3', 'outro': './Script Outro English.mp3' };
 function _scriptAudioHtml(s){
   const src = SCRIPT_AUDIO[(s.species||'').trim().toLowerCase()];
   if(!src) return '';
