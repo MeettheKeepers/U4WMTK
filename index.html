@@ -5424,8 +5424,23 @@ function _scriptAudioHtml(s){
   if(!src) return '';
   return `<div onclick="event.stopPropagation()" style="margin-bottom:14px;background:#f9f9f6;border:1px solid var(--border);border-radius:10px;padding:10px 14px;">
     <div style="font-size:12px;font-weight:700;color:var(--green-dark);margin-bottom:6px;">Listen to this script</div>
-    <audio controls style="width:100%;border-radius:6px;" preload="none"><source src="${src}" type="audio/mpeg"></audio>
+    <audio class="script-audio" controls style="width:100%;border-radius:6px;" preload="none" onplay="_scriptAudioSolo(this)" onended="_scriptAudioNext(this)"><source src="${src}" type="audio/mpeg"></audio>
   </div>`;
+}
+// Only one script recording plays at a time; in Practice Run they play back to back in the chosen order.
+function _scriptAudioSolo(a){ document.querySelectorAll('audio.script-audio').forEach(x=>{ if(x!==a && !x.paused) x.pause(); }); }
+function _scriptAudioNext(a){
+  if(!SCRIPT_PRACTICE_VIEW) return;
+  const all = [...document.querySelectorAll('audio.script-audio')];
+  const n = all[all.indexOf(a)+1];
+  if(n){ try{ n.scrollIntoView({behavior:'smooth',block:'center'}); }catch(e){} n.currentTime = 0; n.play().catch(()=>{}); }
+}
+function playScriptAudioInOrder(){
+  const all = [...document.querySelectorAll('audio.script-audio')];
+  if(!all.length) return;
+  all.forEach(x=>{ x.pause(); x.currentTime = 0; });
+  try{ all[0].scrollIntoView({behavior:'smooth',block:'center'}); }catch(e){}
+  all[0].play().catch(()=>{});
 }
 let SCRIPT_PRACTICE_MODE = false;  // show checkboxes + order controls
 let SCRIPT_PRACTICE_ORDER = [];    // array of script ids in chosen order
@@ -5476,6 +5491,7 @@ function renderScripts(){
           <button class="btn-ghost" onclick="exitScriptPractice()">✕ Exit Practice</button>
         </div>
         <div class="sub">Read through in order. Tap Exit Practice when done.</div>
+        ${ordered.some(s=>_scriptAudioHtml(s)) ? `<button class="btn" style="margin-top:10px;" onclick="playScriptAudioInOrder()">&#9654; Listen to all in order</button><div class="sub" style="margin-top:6px;">Plays each recorded script back to back, in the order below. Scripts without a recording are skipped.</div>` : ''}
       </div>
       ${scriptTimingGuideHtml()}
       ${ordered.map((s,i)=>`
@@ -5485,7 +5501,7 @@ function renderScripts(){
             <span style="font-size:17px;font-weight:700;">${_scTitle(s)}</span>
           </div>
           <div style="padding:16px;font-size:15px;line-height:1.75;color:var(--text);">
-            ${_scContent(s).trim() ? _scContent(s) : _scEmpty('script')}
+            ${_scriptAudioHtml(s)}${_scContent(s).trim() ? _scContent(s) : _scEmpty('script')}
           </div>
         </div>`).join('')}
       <div class="card" style="text-align:center;">
