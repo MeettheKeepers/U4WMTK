@@ -5357,6 +5357,54 @@ function saveScriptSpeciesFr(id, val){
   const s = (DATA.animalScripts||[]).find(x=>x.id===id); if(!s) return;
   s.speciesFr = (val||'').trim(); s.updatedAt = todayStr(); saveData(); showTab('manager');
 }
+// Show timing + delivery guide shown in Practice Mode
+let SCRIPT_GUIDE_OPEN = true;
+function scriptTimingGuideHtml(){
+  const col = (title, rows, total) => `
+    <div style="background:#fff;border:1px solid var(--border);border-radius:10px;padding:10px 14px;">
+      <div style="font-weight:800;font-size:14px;color:var(--green-dark);margin-bottom:6px;">${title}</div>
+      ${rows.map(([m,n])=>`<div style="display:flex;justify-content:space-between;gap:10px;padding:3px 0;font-size:14px;border-bottom:1px solid #f0f0ea;"><span>${n}</span><span style="font-weight:700;color:var(--green-dark);white-space:nowrap;">${m} min</span></div>`).join('')}
+      <div style="display:flex;justify-content:space-between;padding-top:6px;font-size:14px;font-weight:800;"><span>Total</span><span>${total} min</span></div>
+    </div>`;
+  const grid = '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-bottom:6px;">';
+  const h = t => `<div style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;color:var(--text-light);margin:14px 0 6px;">${t}</div>`;
+  return `
+  <details ${SCRIPT_GUIDE_OPEN?'open':''} ontoggle="SCRIPT_GUIDE_OPEN=this.open" class="card" style="border-left:4px solid var(--green-dark);">
+    <summary style="cursor:pointer;font-size:17px;font-weight:800;">Showtimes &amp; Delivery Guide</summary>
+
+    ${h('60-minute shows (7 animals)')}
+    ${grid}
+      ${col('Country',[[8,'Intro'],[10,'Tarantula'],[6,'Chinchilla'],[5,'Lizard'],[7,'Ferret'],[8,'Tortoise'],[5,'Rabbit'],[8,'Snake'],[3,'Outro']],60)}
+      ${col('Continent',[[8,'Intro'],[10,'Tarantula'],[5,'Parrot'],[8,'Tortoise'],[7,'Rabbit'],[5,'Lizard'],[6,'Skunk'],[8,'Snake'],[3,'Outro']],60)}
+    </div>
+
+    ${h('30-minute shows (4 animals)')}
+    ${grid}
+      ${col('Set 1',[[5,'Intro'],[7,'Tarantula'],[5,'Tortoise'],[5,'Rabbit'],[5,'Lizard'],[3,'Outro']],30)}
+      ${col('Set 2',[[5,'Intro'],[5,'Chinchilla'],[5,'Frog'],[5,'Ferret'],[7,'Snake'],[3,'Outro']],30)}
+    </div>
+
+    ${h('Display (4 animals)')}
+    <div style="background:#fff;border:1px solid var(--border);border-radius:10px;padding:10px 14px;font-size:14px;font-weight:600;">Chameleon &middot; Tarantula &middot; Frog &middot; Hedgehog</div>
+
+    ${h('How long each animal should take')}
+    <div style="font-size:14px;line-height:1.7;">Intro 5&ndash;8 min &middot; Tarantula 7&ndash;10 &middot; Tortoise 5&ndash;8 &middot; Snake 7&ndash;8 &middot; Ferret 5&ndash;7 &middot; Rabbit 5&ndash;7 &middot; Chinchilla 5&ndash;6 &middot; Skunk 6 &middot; Lizard 5 &middot; Parrot 5 &middot; Frog 5 &middot; Outro 3</div>
+
+    ${h('Pacing the show')}
+    <div style="font-size:14px;line-height:1.7;">
+      <p style="margin:0 0 8px;">Open strong. At the start of the show you have the crowd's full attention, so this is the time to talk longer and go deeper. The Intro and the first animals can take the most time.</p>
+      <p style="margin:0;">As the show goes on, shorten the time you spend on each animal. Quicker changes between animals keep the audience's attention right through to the end. The last animals should be your shortest, followed by a 3-minute Outro.</p>
+    </div>
+
+    ${h('Delivery')}
+    <ul style="margin:0;padding-left:20px;font-size:14px;line-height:1.8;">
+      <li><strong>Project your voice.</strong> Speak so the people in the back row can hear you clearly.</li>
+      <li><strong>Avoid filler words.</strong> Don't say "uh," "um," or "like" throughout the show. Pause instead.</li>
+      <li><strong>Keep moving.</strong> Don't stand still. Move with purpose and use the whole stage.</li>
+      <li><strong>Vary your tone.</strong> Avoid speaking in a monotone. Use energy and expression to keep the crowd engaged.</li>
+    </ul>
+  </details>`;
+}
 function _scContent(s){ return SCRIPT_LANG==='fr' ? (s.contentFr||'') : (s.content||''); }
 function _scFacts(s){ return SCRIPT_LANG==='fr' ? (s.factsFr||'') : (s.facts||''); }
 function _scEmpty(kind){
@@ -5429,6 +5477,7 @@ function renderScripts(){
         </div>
         <div class="sub">Read through in order. Tap Exit Practice when done.</div>
       </div>
+      ${scriptTimingGuideHtml()}
       ${ordered.map((s,i)=>`
         <div class="card" style="padding:0;overflow:hidden;">
           <div style="background:var(--green-dark);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:10px;">
@@ -5482,6 +5531,7 @@ function renderScripts(){
         : `<input type="text" id="script-search-input" placeholder="Search species…" value="${esc(SCRIPT_SEARCH)}" oninput="SCRIPT_SEARCH=this.value;showTab('animals');setTimeout(()=>{const e=document.getElementById('script-search-input');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length);}},0)" style="width:100%;padding:7px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px;box-sizing:border-box;margin-bottom:4px;">`
       }
     </div>
+    ${SCRIPT_PRACTICE_MODE ? scriptTimingGuideHtml() : ''}
     ${queueCard}
     ${filtered.length === 0 ? `<div class="card"><div class="empty">${scripts.length===0?'No scripts have been added yet. Managers can add them under Manager → Animals → Scripts.':'No scripts match your search.'}</div></div>` :
       filtered.map(s=>{
