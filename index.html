@@ -1096,7 +1096,7 @@ function normalizeData(d){
   if(!Array.isArray(d.mileagePayments)) d.mileagePayments = [];
   if(!Array.isArray(d.mileageArchivedPayments)) d.mileageArchivedPayments = [];
   if(!Array.isArray(d.animalScripts)) d.animalScripts = [];
-  d.animalScripts.forEach(s=>{ if(s.archived===undefined) s.archived=false; if(s.facts===undefined) s.facts=''; if(s.contentFr===undefined) s.contentFr=''; if(s.factsFr===undefined) s.factsFr=''; });
+  d.animalScripts.forEach(s=>{ if(s.archived===undefined) s.archived=false; if(s.facts===undefined) s.facts=''; if(s.speciesFr===undefined) s.speciesFr=''; if(s.contentFr===undefined) s.contentFr=''; if(s.factsFr===undefined) s.factsFr=''; });
   d.animals.forEach(a=>{ if(a.scriptId===undefined) a.scriptId=null; });
   if(!Array.isArray(d.timeOffRequests)) d.timeOffRequests = [];
   d.timeOffRequests.forEach(r=>{ if(r.notificationDismissed===undefined) r.notificationDismissed=false; });
@@ -5346,6 +5346,17 @@ let SCRIPT_TAB = {}; // id -> 'script'|'info'|'facts'
 // Script language: 'en' (current list) or 'fr' (same list, French text). Animals assigned to a script show in both.
 let SCRIPT_LANG = 'en';
 function setScriptLang(l, tab){ SCRIPT_LANG = (l==='fr') ? 'fr' : 'en'; EDITING_SCRIPT_ID = null; showTab(tab||'animals'); }
+// Script title: in French mode, "English name (Nom français)" when a French name is set; English mode unchanged.
+function _scTitle(s){
+  const en = esc(s.species||'');
+  const fr = (s.speciesFr||'').trim();
+  if(SCRIPT_LANG==='fr' && fr && fr.toLowerCase()!==(s.species||'').trim().toLowerCase()) return `${en} (${esc(fr)})`;
+  return en;
+}
+function saveScriptSpeciesFr(id, val){
+  const s = (DATA.animalScripts||[]).find(x=>x.id===id); if(!s) return;
+  s.speciesFr = (val||'').trim(); s.updatedAt = todayStr(); saveData(); showTab('manager');
+}
 function _scContent(s){ return SCRIPT_LANG==='fr' ? (s.contentFr||'') : (s.content||''); }
 function _scFacts(s){ return SCRIPT_LANG==='fr' ? (s.factsFr||'') : (s.facts||''); }
 function _scEmpty(kind){
@@ -5422,7 +5433,7 @@ function renderScripts(){
         <div class="card" style="padding:0;overflow:hidden;">
           <div style="background:var(--green-dark);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:10px;">
             <span style="font-size:12px;font-weight:700;background:rgba(255,255,255,0.2);border-radius:50%;width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">${i+1}</span>
-            <span style="font-size:17px;font-weight:700;">${esc(s.species)}</span>
+            <span style="font-size:17px;font-weight:700;">${_scTitle(s)}</span>
           </div>
           <div style="padding:16px;font-size:15px;line-height:1.75;color:var(--text);">
             ${_scContent(s).trim() ? _scContent(s) : _scEmpty('script')}
@@ -5435,7 +5446,7 @@ function renderScripts(){
 
   // ── NORMAL / PRACTICE-SELECTION VIEW ────────────────────────────────────
   const search = SCRIPT_SEARCH.toLowerCase().trim();
-  const filtered = search ? scripts.filter(s=>s.species.toLowerCase().includes(search)) : scripts;
+  const filtered = search ? scripts.filter(s=>(s.species||'').toLowerCase().includes(search) || (s.speciesFr||'').toLowerCase().includes(search)) : scripts;
 
   // Practice selection queue card (shown when in practice mode and something selected)
   const queueCard = SCRIPT_PRACTICE_MODE && SCRIPT_PRACTICE_ORDER.length ? `
@@ -5446,7 +5457,7 @@ function renderScripts(){
         if(!s) return '';
         return `<div style="display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid var(--border);">
           <span style="font-size:12px;font-weight:700;color:var(--green-dark);width:18px;text-align:right;">${i+1}.</span>
-          <span style="flex:1;font-size:14px;">${esc(s.species)}</span>
+          <span style="flex:1;font-size:14px;">${_scTitle(s)}</span>
           <button onclick="moveScriptPractice(${id},-1)" ${i===0?'disabled':''} style="font-size:12px;background:none;border:1px solid var(--border);border-radius:4px;padding:1px 6px;cursor:pointer;color:var(--text-light);">▲</button>
           <button onclick="moveScriptPractice(${id},1)" ${i===SCRIPT_PRACTICE_ORDER.length-1?'disabled':''} style="font-size:12px;background:none;border:1px solid var(--border);border-radius:4px;padding:1px 6px;cursor:pointer;color:var(--text-light);">▼</button>
           <button onclick="toggleScriptPracticeSelect(${id})" style="font-size:11px;background:rgba(200,50,50,0.1);color:#c0392b;border:1px solid rgba(200,50,50,0.3);border-radius:4px;padding:1px 7px;cursor:pointer;">✕</button>
@@ -5483,7 +5494,7 @@ function renderScripts(){
               <div style="width:22px;height:22px;border-radius:50%;border:2px solid ${selected?'var(--green-dark)':'var(--border)'};background:${selected?'var(--green-dark)':'transparent'};display:flex;align-items:center;justify-content:center;flex-shrink:0;">
                 ${selected?`<span style="color:#fff;font-size:12px;font-weight:700;">${selIdx+1}</span>`:''}
               </div>
-              <span style="font-size:16px;font-weight:700;flex:1;">${esc(s.species)}</span>
+              <span style="font-size:16px;font-weight:700;flex:1;">${_scTitle(s)}</span>
               ${selected?`<span style="font-size:12px;color:var(--green-dark);font-weight:600;">Selected</span>`:''}
             </div>
           </div>`;
@@ -5532,7 +5543,7 @@ function renderScripts(){
         }
         return `<div class="card" style="padding:0;overflow:hidden;">
           <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;cursor:pointer;" onclick="toggleScriptOpen(${s.id})">
-            <span style="font-size:16px;font-weight:700;">${esc(s.species)}</span>
+            <span style="font-size:16px;font-weight:700;">${_scTitle(s)}</span>
             <span style="font-size:14px;color:var(--text-light);">${open?'▾':'▸'}</span>
           </div>
           ${open ? `
@@ -8412,6 +8423,14 @@ function renderDashboard(){
       <div class="stat-row">
         <div class="stat-box"><div class="num">${completedShowsTotal()}</div><div class="lbl">Total completed (all time)</div></div>
         <div class="stat-box"><div class="num">${completedShowsLast3Months()}</div><div class="lbl">Completed in last 3 months</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Contact</h2>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:8px;">
+        <div><div style="font-size:12px;font-weight:700;color:var(--text-light);text-transform:uppercase;letter-spacing:.5px;margin-bottom:2px;">Kyle</div><a href="tel:+16135812240" style="font-size:17px;font-weight:700;color:var(--green-dark);text-decoration:none;">613-581-2240</a></div>
+        <div><div style="font-size:12px;font-weight:700;color:var(--text-light);text-transform:uppercase;letter-spacing:.5px;margin-bottom:2px;">Janie</div><a href="tel:+16138945637" style="font-size:17px;font-weight:700;color:var(--green-dark);text-decoration:none;">613-894-5637</a></div>
+        <div><div style="font-size:12px;font-weight:700;color:var(--text-light);text-transform:uppercase;letter-spacing:.5px;margin-bottom:2px;">Address</div><a href="https://maps.google.com/?q=19799+County+Road+24+Dunvegan+Ontario+K0C+1J0" target="_blank" rel="noopener" style="font-size:15px;font-weight:600;color:var(--green-dark);text-decoration:none;line-height:1.4;display:block;">19799 County Road 24<br>Dunvegan (North Glengarry)<br>Ontario, Canada K0C 1J0</a></div>
       </div>
     </div>
   `;
@@ -13386,7 +13405,7 @@ function renderMgrAnimalScripts(){
             <button class="btn-ghost" style="font-size:11px;padding:0 4px;line-height:1.4;" onclick="event.stopPropagation();moveAnimalScript(${s.id},-1)" ${idx===0?'disabled':''}>▲</button>
             <button class="btn-ghost" style="font-size:11px;padding:0 4px;line-height:1.4;" onclick="event.stopPropagation();moveAnimalScript(${s.id},1)" ${idx===scripts.length-1?'disabled':''}>▼</button>
           </div>
-          <span style="font-weight:700;font-size:15px;">${esc(s.species)}</span>
+          <span style="font-weight:700;font-size:15px;">${_scTitle(s)}</span>
         </div>
         <div style="display:flex;gap:8px;align-items:center;">
           <span style="font-size:12px;color:var(--text-light);">Updated ${s.updatedAt||''}</span>
@@ -13397,6 +13416,11 @@ function renderMgrAnimalScripts(){
       </div>
       ${isEditing ? `
       <div style="padding:14px;">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+          <span style="font-size:12px;font-weight:700;color:var(--text-light);">French name:</span>
+          <input type="text" value="${esc(s.speciesFr||'')}" placeholder="e.g. Furet" onchange="saveScriptSpeciesFr(${s.id},this.value)" style="padding:6px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:14px;min-width:220px;">
+          <span style="font-size:11px;color:var(--text-light);">Shown in brackets beside the English name on the French scripts only.</span>
+        </div>
         <div style="font-weight:700;font-size:13px;color:var(--green-dark);margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px;">Script</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;align-items:center;">
           <span style="font-size:12px;font-weight:600;color:var(--text-light);">Format:</span>
