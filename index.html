@@ -15121,7 +15121,7 @@ const DEFAULT_EXPENSES = [
   {id:30, company:'Van Payment',               amount:236.06,  account:'RBC (Auto)',           dueDate:'Bi Weekly',               category:'Vehicles'},
   {id:31, company:'Kubota Canada (Tractor)',   amount:610.48,  account:'RBC (Auto)',           dueDate:'Monthly',                 category:'Vehicles'},
 ];
-const EXPENSE_CATEGORIES = ['Insurance','Mortgage','Utilities','Fuel','Vehicles','Phone/Internet','Groceries/Meds (Human)','Animals Food','CRA','Payroll','Entertainment','Personal','Other'];
+const EXPENSE_CATEGORIES = ['Insurance','Mortgage','House','Utilities','Fuel','Vehicles','Phone/Internet','Groceries/Meds (Human)','Animals Food','CRA','Payroll','Entertainment','Personal','Other'];
 function getExpenses(){ if(!DATA.expenses){ DATA.expenses=JSON.parse(JSON.stringify(DEFAULT_EXPENSES)); } return DATA.expenses; }
 function addExpenseRow(){
   const expenses = getExpenses();
@@ -21170,7 +21170,7 @@ function renderManager(){
         // Bar chart data
         const maxCat = Math.max(1,...sortedCats.map(c=>catTotals[c]));
         const catColors = {
-          'Insurance':'#1a5a8a','Mortgage':'#7c3fad','Utilities':'#2a7a8a',
+          'Insurance':'#1a5a8a','Mortgage':'#7c3fad','House':'#a0522d','Utilities':'#2a7a8a',
           'Fuel':'#c0392b','Vehicles':'#e67e22','Phone/Internet':'#16a085',
           'Groceries/Meds (Human)':'#27ae60','Animals Food':'#2980b9',
           'CRA':'#8e44ad','Entertainment':'#d4900f','Other':'#7f8c8d'
@@ -21189,8 +21189,13 @@ function renderManager(){
             </div>
           </div>`;
         }).join('');
+        // Rows sorted by category (category list order), original order kept within a category
+        const sortedExpenses = expenses.map((e,i)=>({e,i})).sort((x,y)=>{
+          const ax = EXPENSE_CATEGORIES.indexOf(x.e.category||'Other'), ay = EXPENSE_CATEGORIES.indexOf(y.e.category||'Other');
+          return ((ax<0?999:ax)-(ay<0?999:ay)) || (x.i-y.i);
+        }).map(o=>o.e);
         // Rows table (view mode)
-        const tableRows = expenses.map(e=>`
+        const tableRows = sortedExpenses.map(e=>`
           <tr style="border-bottom:1px solid var(--border);">
             <td style="padding:7px 10px;">${esc(e.company||'')}</td>
             <td style="padding:7px 10px;font-weight:600;">${fmtE(parseFloat(e.amount)||0)}</td>
@@ -21199,7 +21204,7 @@ function renderManager(){
             <td style="padding:7px 10px;"><span style="background:${catColors[e.category]||'#eee'};color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700;">${e.category||'Other'}</span></td>
           </tr>`).join('');
         // Edit rows table
-        const editRows = expenses.map(e=>`
+        const editRows = sortedExpenses.map(e=>`
           <tr style="border-bottom:1px solid var(--border);">
             <td style="padding:5px 6px;"><input type="text" value="${esc(e.company||'')}" placeholder="Company" onchange="updateExpenseField(${e.id},'company',this.value)" style="width:100%;font-size:13px;border:1px solid var(--border);border-radius:5px;padding:4px 7px;"></td>
             <td style="padding:5px 6px;"><input type="number" value="${e.amount||0}" step="0.01" onchange="updateExpenseField(${e.id},'amount',this.value)" style="width:90px;font-size:13px;border:1px solid var(--border);border-radius:5px;padding:4px 7px;"></td>
