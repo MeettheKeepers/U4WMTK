@@ -2246,19 +2246,17 @@ const TABS = [
   {id:'shows', label:'Shows'},
   {id:'entertainment', label:'MTK Entertainment'},
   {id:'schedule', label:'Schedule'},
-  {id:'repairs', label:'Supplies & Repairs'},
   {id:'facilities', label:'Facilities & Equipment'},
   {id:'team', label:'Team'},
   {id:'supervisor', label:'Supervisor'},
   {id:'admin', label:'Admin'},
-  {id:'familyfunfest', label:'Family Fun Fest'},
   {id:'u4w', label:'Unite for Wildlife'},
   {id:'manager', label:'Manager'},
   {id:'personal', label:'Personal'}
 ];
 const JOB_ROLES = ['Keeper','Volunteer','Supervisor','Manager','Owner'];
 // Volunteer logins only see these tabs
-const VOLUNTEER_TABS = ['welcome','dashboard','animals','repairs','facilities','admin','team'];
+const VOLUNTEER_TABS = ['welcome','dashboard','animals','facilities','team'];
 const STAFF_SPECIALTIES = ['Manager','Supervisor','MTK Racing','Character Walkaround','Wildlife Educator','Animal Care','Support','Maintenance','MTK Entertainer','Office Administrator','Funding Coordinator','Sales & Marketing'];
 function getLoginLevel(){
   if(!CURRENT_LOGIN) return 'keeper';
@@ -2278,7 +2276,7 @@ function isOwnerLogin(){ return getLoginLevel()==='owner'; }
 function canAccessTab(tabId){
   const l = getLoginLevel();
   if(l==='owner' || l==='manager') return true;
-  if(l==='supervisor') return !['analytics','staff','logins','incidents','data','u4w'].includes(tabId);
+  if(l==='supervisor') return !['analytics','staff','logins','incidents','data','u4w','familyfunfest'].includes(tabId);
   return false;
 }
 function isFundingCoordinator(){
@@ -2380,9 +2378,8 @@ function visibleTabs(){
   return TABS.filter(t=>{
     if(getLoginLevel()==='volunteer') return VOLUNTEER_TABS.includes(t.id);
     if(t.id === 'manager') return isManagerLogin();
-    if(t.id === 'familyfunfest') return isManagerLogin() || getLoginLevel()==='supervisor';
     if(t.id === 'supervisor') return !isManagerLogin() && hasSupervisorAccess();
-    if(t.id === 'admin') return true; // everyone: Incidents lives here
+    if(t.id === 'admin') return hasAdminAccess();
     if(t.id === 'u4w') return isOwnerOrManager() || (getLoginLevel()!=='supervisor' && (isFundingCoordinator() || hasNonProfitAccess() || hasFoundationAccess()));
     if(t.id === 'personal') return isOwnerLogin(); // owners only
     // Supervisor: block the restricted tabs
@@ -2433,14 +2430,18 @@ function showTab(id){
   if(id==='tasks')   { ANIMALS_SUBTAB='tasks';   id='animals'; }
   // Calendar lives inside Schedule
   if(id==='showcalendar'){ SCHEDULE_SUBTAB='calendar'; id='schedule'; }
-  // Incidents live inside Admin
-  if(id==='incidents'){ ADMIN_TAB='incidents'; id='admin'; }
+  // Incidents live inside Team (Team - Incidents - Pay Stubs - Evaluations)
+  if(id==='incidents'){ TEAM_SUBTAB='incidents'; id='team'; }
+  // Supplies & Repairs lives inside Facilities & Equipment
+  if(id==='repairs'){ FAC_SUBTAB='repairs'; id='facilities'; }
   // Inventory and Vehicles live inside Facilities & Equipment
   if(id==='inventory'||id==='vehicles'){ FAC_SUBTAB=id; id='facilities'; }
   // Wildlife Show, MTK Racing, Characters, World of Adventures live inside MTK Entertainment
   if(['wildlife-show','wildlife-book','mtk-racing','characters','world-adventures'].includes(id)){ ENT_SUBTAB=id; id='entertainment'; }
   // Keepers Song lives in a collapsed menu at the top of Shows
   if(id==='keepers-song'){ KEEPERS_SONG_OPEN=true; id='shows'; }
+  // Family Fun Fest lives in the Owner/Manager tab (owners and managers only)
+  if(id==='familyfunfest'){ if(isOwnerOrManager()){ MANAGER_TAB='familyfunfest'; id='manager'; } else id='dashboard'; }
   // Paystubs lives inside the Team tab
   if(id==='paystubs'){ TEAM_SUBTAB='paystubs';   id='team'; }
   // Nonprofit, Foundation, and Sponsorship live inside Unite for Wildlife
@@ -2450,11 +2451,12 @@ function showTab(id){
   // Volunteers can only open their allowed tabs
   if(getLoginLevel()==='volunteer'){
     if(!VOLUNTEER_TABS.includes(id)) id = 'dashboard';
-    if(id==='team') TEAM_SUBTAB = 'team';
+    if(id==='team' && TEAM_SUBTAB!=='incidents') TEAM_SUBTAB = 'team';
   }
   // Ensure sub-tab state is valid
   if(id==='animals' && !['animals','tasks','diets','scripts'].includes(ANIMALS_SUBTAB)) ANIMALS_SUBTAB='animals';
-  if(id==='team'    && !['team','paystubs','evaluations'].includes(TEAM_SUBTAB)) TEAM_SUBTAB='team';
+  if(id==='team'    && !['team','incidents','paystubs','evaluations'].includes(TEAM_SUBTAB)) TEAM_SUBTAB='team';
+  if(id==='team' && TEAM_SUBTAB==='incidents' && getLoginLevel()==='supervisor') TEAM_SUBTAB='team';
   // Manager tab: redirect non-managers to supervisor if eligible, else dashboard
   if(id==='manager' && !isManagerLogin()){
     id = hasSupervisorAccess() ? 'supervisor' : 'dashboard';
@@ -2478,7 +2480,6 @@ function showTab(id){
     animals: renderAnimals,
     shows: renderShows,
     schedule: renderSchedule,
-    repairs: renderRepairs,
     facilities: renderFacilities,
     entertainment: renderEntertainment,
     welcome: renderWelcome,
@@ -2489,7 +2490,6 @@ function showTab(id){
     nonprofit: renderNonProfit,
     foundation: renderFoundation,
     u4w: renderU4W,
-    familyfunfest: renderFamilyFunFest,
     manager: renderManager,
     personal: renderPersonal
   }[id];
@@ -3137,18 +3137,16 @@ function renderAdmin(){
   const hiringEnabled = DATA.admin.hiringEnabled !== false;
   const isMgr = isManagerLogin();
   const loggedIn = CURRENT_LOGIN ? CURRENT_LOGIN.name : '';
-  const incLimited = getLoginLevel()==='volunteer' || !hasAdminAccess();
   const allSubTabs = [
     {id:'training', label:'Training'},
     ...(hiringEnabled ? [{id:'hiring', label:'Hiring'}] : []),
     ...(isMgr ? [{id:'mileage', label:'Mileage'}] : []),
     {id:'fairs', label:'Fairs & Festival Packages'},
     {id:'campaigns', label:'Email Campaigns'},
-    ...customTabs.map(ct=>({id:'custom_'+ct.id, label:ct.title})),
-    ...(getLoginLevel()!=='supervisor' ? [{id:'incidents', label:'Incidents'}] : [])
+    ...customTabs.map(ct=>({id:'custom_'+ct.id, label:ct.title}))
   ];
   // Mileage is manager-only; campaigns + fairs visible to all logged-in users; others check access list
-  const visibleSubTabs = allSubTabs.filter(t => incLimited ? t.id==='incidents' : t.id==='incidents' ? true : t.id==='mileage' ? isMgr : (t.id==='fairs'||t.id==='campaigns') ? true : hasAdminTabAccess(t.id));
+  const visibleSubTabs = allSubTabs.filter(t => t.id==='mileage' ? isMgr : (t.id==='fairs'||t.id==='campaigns') ? true : hasAdminTabAccess(t.id));
   if(!visibleSubTabs.length) return '<div class="card"><div class="empty">No admin sections available.</div></div>';
   // Reset active tab if it's no longer visible
   if(!visibleSubTabs.find(t=>t.id===ADMIN_TAB)) ADMIN_TAB = visibleSubTabs[0].id;
@@ -3173,8 +3171,6 @@ function renderAdmin(){
       ${tabNav}
       <div class="welcome-content" style="font-size:14px;line-height:1.75;">${content}</div>
     </div>`;
-  } else if(ADMIN_TAB === 'incidents'){
-    body = renderIncidents();
   } else if(ADMIN_TAB === 'mileage'){
     body = renderMileageAdmin();
   } else if(ADMIN_TAB === 'campaigns'){
@@ -7539,10 +7535,15 @@ function renderStaffEvalView(m){
   </div>`;
 }
 function renderTeamSubNav(){
-  if(getLoginLevel()==='volunteer') return '';
+  const incTab = getLoginLevel()!=='supervisor' ? [{id:'incidents',label:'Incidents'}] : [];
+  if(getLoginLevel()==='volunteer'){
+    return `<div style="display:flex;gap:0;border-bottom:2px solid var(--border);margin-bottom:14px;">
+    ${[{id:'team',label:'Team'},...incTab].map(t=>`<button onclick="TEAM_SUBTAB='${t.id}';showTab('team')" style="padding:7px 18px;background:none;border:none;cursor:pointer;font-size:14px;font-weight:600;border-bottom:${TEAM_SUBTAB===t.id?'2px solid var(--accent)':'2px solid transparent'};color:${TEAM_SUBTAB===t.id?'var(--accent)':'var(--text-light)'};">${t.label}</button>`).join('')}
+  </div>`;
+  }
   const isMgr = isManagerLogin();
   const myName = getWelcomeStaffName();
-  const tabs=[{id:'team',label:'Team'},{id:'paystubs',label:'Pay Stubs'}];
+  const tabs=[{id:'team',label:'Team'},...incTab,{id:'paystubs',label:'Pay Stubs'}];
   if(isMgr){
     tabs.push({id:'evaluations',label:'Evaluations'});
   } else {
@@ -7557,6 +7558,7 @@ function renderTeamSubNav(){
   </div>`;
 }
 function renderTeam(){
+  if(TEAM_SUBTAB==='incidents') return renderTeamSubNav() + renderIncidents();
   if(TEAM_SUBTAB==='paystubs') return renderTeamSubNav() + renderPayStubs();
   if(TEAM_SUBTAB==='evaluations'){
     if(isManagerLogin()) return renderTeamSubNav() + renderEvaluations();
@@ -13128,9 +13130,10 @@ function saveInventoryNotes(id, notes){
 function renderFacilities(){
   const tabs = [{id:'inventory',label:'Inventory'}];
   if(getLoginLevel()!=='volunteer') tabs.push({id:'vehicles',label:'Vehicles'});
+  tabs.push({id:'repairs',label:'Supplies & Repairs'});
   if(!tabs.find(t=>t.id===FAC_SUBTAB)) FAC_SUBTAB = 'inventory';
   const nav = `<div style="display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap;">${tabs.map(t=>`<button onclick="FAC_SUBTAB='${t.id}';showTab('facilities')" style="padding:9px 22px;background:${FAC_SUBTAB===t.id?'#2d4a2d':'#e8ede8'};color:${FAC_SUBTAB===t.id?'#fff':'#444'};border:none;border-radius:8px;cursor:pointer;font-size:14px;font-weight:600;">${t.label}</button>`).join('')}</div>`;
-  return nav + (FAC_SUBTAB==='vehicles' ? renderVehicles() : renderInventory());
+  return nav + (FAC_SUBTAB==='vehicles' ? renderVehicles() : FAC_SUBTAB==='repairs' ? renderRepairs() : renderInventory());
 }
 /* ---------- MTK ENTERTAINMENT (Wildlife Show, Racing, Characters, World of Adventures) ---------- */
 function _entPageGet(key){
@@ -18663,6 +18666,7 @@ const MANAGER_TABS = [
   {id:'incidents', label:'Incidents'},
   {id:'staff', label:'Team'},
   {id:'admin', label:'Admin'},
+  {id:'familyfunfest', label:'Family Fun Fest'},
   {id:'u4w', label:'Unite for Wildlife'},
   {id:'mtk-racing', label:'MTK Racing'},
   {id:'analytics', label:'Analytics'},
@@ -22382,6 +22386,8 @@ function renderManager(){
       <div class="detail-tabs" style="margin-bottom:16px;">${analyticsTabsHtml}</div>
       <div class="card">${analyticsBody}</div>
     `;
+  } else if(MANAGER_TAB === 'familyfunfest'){
+    body = isOwnerOrManager() ? renderFamilyFunFest() : '';
   } else if(MANAGER_TAB === 'admin'){
     const customTabs = (DATA.admin && DATA.admin.customTabs) || [];
     const tabAccess = (DATA.admin && DATA.admin.tabAccess) || {};
