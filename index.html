@@ -8457,7 +8457,7 @@ function renderDashboard(){
     if(!c.acknowledged || (c.pendingChanges && c.pendingChanges.length > 0)) return { contract: c, memberId: me.id, hasChanges: c.acknowledged && c.pendingChanges && c.pendingChanges.length > 0 };
     return null;
   })();
-  const managerContractNotices = isManagerLogin() ? (() => {
+  const managerContractNotices = isOwnerOrManager() ? (() => {
     return DATA.team.filter(m=>!m.archived).map(m=>({m, c:getContractForMember(m.id)})).filter(({c})=>c && (!c.acknowledged || (c.pendingChanges && c.pendingChanges.length > 0)));
   })() : [];
   const myProgressAck = (() => {
@@ -8486,7 +8486,7 @@ function renderDashboard(){
     if(dl <= 30) return { daysLeft: dl, expiryDate: renewal };
     return null;
   })();
-  const managerVscExpiring = isManagerLogin() ? DATA.team.filter(m=>{
+  const managerVscExpiring = isOwnerOrManager() ? DATA.team.filter(m=>{
     if(m.archived) return false;
     const v = m.vsc||{}; if(!v.hasVSC) return false;
     const renewal = vscRenewalDate(v); if(!renewal) return false;
