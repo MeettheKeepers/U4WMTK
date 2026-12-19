@@ -16088,6 +16088,29 @@ function _renderOngoingBillsContent(org){
       isPaid: !!(s.paid)
     })) : [];
 
+  // ---- Virtual credit card minimum payments (MTK forecast): monthly on each card's due day ----
+  const cardVirtual = [];
+  if(isMTK){
+    (DATA.creditCards||[]).forEach(c=>{
+      const minPay = parseFloat(c.minPayment)||0;
+      if(minPay<=0 || !c.dueDate || !/^\d{4}-\d{2}-\d{2}$/.test(c.dueDate)) return;
+      const dueDay = parseInt(c.dueDate.slice(8,10),10);
+      let cur = new Date(c.dueDate+'T00:00:00');
+      let guard = 0;
+      // roll a past due date forward to its next monthly occurrence
+      while(cur.toISOString().slice(0,10) < todayStr && guard++ < 600){
+        cur.setDate(1); cur.setMonth(cur.getMonth()+1);
+        cur.setDate(Math.min(dueDay, new Date(cur.getFullYear(), cur.getMonth()+1, 0).getDate()));
+      }
+      while(cur.toISOString().slice(0,10) <= horizonStr && guard++ < 1200){
+        const ds = cur.toISOString().slice(0,10);
+        cardVirtual.push({ id:'card-'+c.id+'-'+ds, name:(c.name||'Credit card')+(c.owner?' ('+c.owner+')':'')+' \u2014 minimum payment', amount:-minPay, date:ds, isCard:true });
+        cur.setDate(1); cur.setMonth(cur.getMonth()+1);
+        cur.setDate(Math.min(dueDay, new Date(cur.getFullYear(), cur.getMonth()+1, 0).getDate()));
+      }
+    });
+  }
+
   // ---- Expand recurring manual items, filter to future only ----
 
   function expandItem(item){
@@ -16120,7 +16143,7 @@ function _renderOngoingBillsContent(org){
   const manualExpanded = (ob.items||[]).flatMap(expandItem);
   const manualPastCount = (ob.items||[]).filter(x => !x.date || x.date < todayStr).length;
 
-  const allItems = [...manualExpanded, ...showVirtual].sort((a,b)=>{
+  const allItems = [...manualExpanded, ...showVirtual, ...cardVirtual].sort((a,b)=>{
     const da = new Date(a.date||'9999-12-31');
     const db = new Date(b.date||'9999-12-31');
     return da-db;
@@ -16136,6 +16159,17 @@ function _renderOngoingBillsContent(org){
     const runColor = running < 0 ? '#c0392b' : running < 500 ? '#e67e22' : '#1a6b35';
     const runBg    = running < 0 ? '#fff0f0' : running < 500 ? '#fffbe6' : '';
 
+    if(item.isCard){
+      return `<tr style="border-bottom:1px solid var(--border);background:#fff8f0;">
+        <td style="padding:7px 10px;font-size:13px;">
+          <span style="display:inline-block;font-size:10px;padding:1px 5px;border-radius:3px;background:#d4700f;color:#fff;margin-right:6px;vertical-align:middle;">CARD MIN</span>${esc(item.name)}
+        </td>
+        <td style="padding:7px 10px;text-align:right;font-size:13px;font-weight:600;color:#c0392b;">${fmtD(amt)}</td>
+        <td style="padding:7px 10px;font-size:13px;color:#666;">${item.date}</td>
+        <td style="padding:7px 14px;text-align:right;font-weight:700;font-size:13px;color:${runColor};background:${runBg};">${fmtD(running)}</td>
+        <td style="padding:7px 10px;text-align:center;font-size:11px;color:#aaa;">auto</td>
+      </tr>`;
+    }
     if(item.isShow){
       return `<tr style="border-bottom:1px solid var(--border);background:#f7fcf7;">
         <td style="padding:7px 10px;font-size:13px;">
@@ -16192,7 +16226,7 @@ function _renderOngoingBillsContent(org){
 
   return `
     <h2 style="margin-bottom:4px;">Cashflow Forecast — ${org==='u4w'?'Unite for Wildlife':org==='joint'?'Joint Account':'Meet the Keepers'}</h2>
-    <div style="font-size:13px;color:var(--text-light);margin-bottom:16px;">Past items are removed automatically.${isMTK?' Shows pull in from your show list — when a show is marked paid it drops to $0.':''} Positive = income, negative = expense.</div>
+    <div style="font-size:13px;color:var(--text-light);margin-bottom:16px;">Past items are removed automatically.${isMTK?' Shows pull in from your show list — when a show is marked paid it drops to $0. Credit card minimum payments repeat monthly on each card\'s due date (from the Credit Cards tab).':''} Positive = income, negative = expense.</div>
 
     <!-- Summary strip -->
     <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:20px;align-items:flex-start;">
