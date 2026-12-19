@@ -4787,14 +4787,14 @@ function toggleFoundationAccess(name, checked){
 /* ---------- U4W VOLUNTEERS (managers/owners only) ---------- */
 const VOL_DAYS = [{n:1,l:'Mon'},{n:2,l:'Tue'},{n:3,l:'Wed'},{n:4,l:'Thu'},{n:5,l:'Fri'},{n:6,l:'Sat'},{n:0,l:'Sun'}];
 let VOL_OPEN = new Set();
-const VOL_CONTACT_FIELDS = ['phone','email','address','emergencyName','emergencyPhone','emergencyRelation'];
+const VOL_CONTACT_FIELDS = ['phone','email','address','emergencyName','emergencyPhone','emergencyRelation','birthday','startDate'];
 // Create (or fill in) the Volunteers-tab record for a staff member whose role is Volunteer.
 function syncVolunteerFromTeam(m){
   if(!Array.isArray(DATA.u4wVolunteers)) DATA.u4wVolunteers = [];
   let v = DATA.u4wVolunteers.find(x=>x.teamId===m.id) || DATA.u4wVolunteers.find(x=>!x.teamId && (x.name||'').trim().toLowerCase()===(m.name||'').trim().toLowerCase());
   if(!v){
     const id = Math.max(0,...DATA.u4wVolunteers.map(x=>x.id||0)) + 1;
-    v = { id, name:m.name, phone:'', email:'', address:'', emergencyName:'', emergencyPhone:'', emergencyRelation:'', days:[], notes:'' };
+    v = { id, name:m.name, phone:'', email:'', address:'', emergencyName:'', emergencyPhone:'', emergencyRelation:'', birthday:'', startDate:'', days:[], notes:'' };
     DATA.u4wVolunteers.push(v);
   }
   v.teamId = m.id;
@@ -4835,7 +4835,7 @@ function addVolunteer(){
   if(!name){ alert('Enter the volunteer\'s name.'); return; }
   if(!Array.isArray(DATA.u4wVolunteers)) DATA.u4wVolunteers = [];
   const id = Math.max(0,...DATA.u4wVolunteers.map(v=>v.id||0)) + 1;
-  DATA.u4wVolunteers.push({ id, name, phone:'', email:'', address:'', emergencyName:'', emergencyPhone:'', emergencyRelation:'', days:[], notes:'' });
+  DATA.u4wVolunteers.push({ id, name, phone:'', email:'', address:'', emergencyName:'', emergencyPhone:'', emergencyRelation:'', birthday:'', startDate:'', days:[], notes:'' });
   VOL_OPEN.add(id);
   saveData(); showTab('u4w');
 }
@@ -4915,6 +4915,8 @@ function renderVolunteers(){
           ${field(v,'Phone','phone','tel','613-555-1234')}
           ${field(v,'Email','email','email','name@example.com')}
           ${field(v,'Home address','address','text','Street, town, postal code')}
+          ${field(v,'Birthday','birthday','date','')}
+          ${field(v,'Volunteer start date','startDate','date','')}
         </div>
         <div style="font-size:12px;font-weight:800;color:#1a3a5c;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;">Emergency contact</div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-bottom:14px;">
@@ -6754,10 +6756,48 @@ function saveContractFields(contractId){
   const flag = document.getElementById('contract-saved-'+contractId);
   if(flag){ flag.style.display='inline'; setTimeout(()=>flag.style.display='none',2000); }
 }
-function acknowledgeContract(contractId){
+/* ---- Contract signature pad (finger on phone, mouse on laptop) ---- */
+let _SIG_DRAWING = false;
+function _sigPos(e, cv){
+  const r = cv.getBoundingClientRect();
+  return { x:(e.clientX - r.left) * (cv.width / r.width), y:(e.clientY - r.top) * (cv.height / r.height) };
+}
+function sigStart(e){
+  const cv = e.currentTarget; e.preventDefault();
+  try{ cv.setPointerCapture(e.pointerId); }catch(_){}
+  _SIG_DRAWING = true;
+  const ctx = cv.getContext('2d'); const p = _sigPos(e, cv);
+  ctx.lineWidth = 2.5; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#111';
+  ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x+0.1, p.y+0.1); ctx.stroke();
+  cv.dataset.inked = '1';
+  const ph = document.getElementById(cv.id+'-ph'); if(ph) ph.style.display = 'none';
+}
+function sigMove(e){
+  if(!_SIG_DRAWING) return;
+  const cv = e.currentTarget; e.preventDefault();
+  const ctx = cv.getContext('2d'); const p = _sigPos(e, cv);
+  ctx.lineTo(p.x, p.y); ctx.stroke(); ctx.beginPath(); ctx.moveTo(p.x, p.y);
+}
+function sigEnd(e){ _SIG_DRAWING = false; }
+function sigClear(cid){
+  const cv = document.getElementById('sig-'+cid); if(!cv) return;
+  cv.getContext('2d').clearRect(0,0,cv.width,cv.height); cv.dataset.inked = '';
+  const ph = document.getElementById(cv.id+'-ph'); if(ph) ph.style.display = '';
+}
+function signContract(contractId){
   const c=(DATA.contracts||[]).find(x=>x.id===contractId); if(!c) return;
-  c.acknowledged=true; c.acknowledgedAt=new Date().toISOString(); c.pendingChanges=[];
+  const cv = document.getElementById('sig-'+contractId);
+  if(!cv || cv.dataset.inked !== '1'){ alert('Please sign in the box first, using your finger or your mouse.'); return; }
+  const at = new Date().toISOString();
+  const image = cv.toDataURL('image/png');
+  if(!Array.isArray(c.signatureHistory)) c.signatureHistory = [];
+  c.signatureHistory.push({ image, at });
+  c.signature = image;
+  c.acknowledged = true; c.acknowledgedAt = at; c.pendingChanges = [];
   saveData(); showTab('team');
+}
+function _sigStamp(iso){
+  return new Date(iso).toLocaleString('en-CA',{year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
 }
 function deleteContract(contractId){
   if(!confirm('Delete this contract? This cannot be undone.')) return;
@@ -6831,7 +6871,9 @@ function renderContractDocument(contract, editable){
     <div style="${P}"><strong>Sick leave and missed shifts.</strong> Notify your supervisor before the shift when possible, or as soon as possible afterward. Eligible employees have up to three unpaid, job-protected ESA sick days per calendar year after two consecutive weeks of employment, plus any other applicable leaves. Missing a shift without notifying the Employer may lead to discipline, up to dismissal, after considering the circumstances, protected leave and any duty to accommodate.</div>
     <div style="${H}">Signatures</div>
     <div style="${P}"><strong>Employee name</strong> ${esc(empName)} &nbsp;&nbsp;&nbsp; <strong>Employer representative</strong> ${CF('employerRepName','Name','160px')}</div>
-    <div style="${P}"><strong>Employee signature</strong> ${contract.acknowledged ? `<span style="color:var(--green-dark,#1e6b2e);font-style:italic;"> Acknowledged digitally on ${new Date(contract.acknowledgedAt).toLocaleDateString('en-CA')}</span>` : '<span style="color:#aaa;font-style:italic;">Not yet acknowledged</span>'} &nbsp;&nbsp;&nbsp; <strong>Employer signature / date</strong> ${CF('signatureDate','Signed by / Date','160px')}</div>
+    <div style="${P}"><strong>Employee signature</strong> ${contract.acknowledged ? (contract.signature
+        ? `<div style="display:inline-block;vertical-align:top;"><img src="${contract.signature}" alt="Employee signature" style="height:70px;max-width:260px;border-bottom:1px solid #444;display:block;"><div style="font-size:12px;color:var(--green-dark,#1e6b2e);font-style:italic;">Signed digitally ${_sigStamp(contract.acknowledgedAt)}</div></div>`
+        : `<span style="color:var(--green-dark,#1e6b2e);font-style:italic;"> Acknowledged digitally on ${_sigStamp(contract.acknowledgedAt)}</span>`) : '<span style="color:#aaa;font-style:italic;">Not yet signed</span>'} &nbsp;&nbsp;&nbsp; <strong>Employer signature / date</strong> ${CF('signatureDate','Signed by / Date','160px')}</div>
     ${contract.assignedAt?`<div style="font-size:12px;color:#888;margin-top:10px;">Contract issued ${contract.assignedAt}</div>`:''}
   </div>`;
 }
@@ -6890,8 +6932,16 @@ function renderContractStaffCard(memberId){
       </div>` : ''}
       ${renderContractDocument(contract, false)}
       ${needsAck ? `<div style="margin-top:16px;border-top:1px solid var(--border);padding-top:14px;">
-        <div style="font-size:13px;color:var(--text-light);margin-bottom:10px;">By clicking Acknowledge, you confirm you have read and understood${contract.acknowledged?' the changes to':''} this employment agreement.</div>
-        <button class="btn" style="background:#c0392b;border-color:#c0392b;" onclick="acknowledgeContract(${contract.id})"> Acknowledge</button>
+        <div style="font-size:13px;color:var(--text-light);margin-bottom:10px;">By signing below, you confirm you have read and understood${contract.acknowledged?' the changes to':''} this employment agreement. Your signature is saved with the date and time.</div>
+        <div style="position:relative;max-width:520px;">
+          <canvas id="sig-${contract.id}" width="600" height="180" style="width:100%;height:auto;aspect-ratio:10/3;border:2px dashed #888;border-radius:8px;background:#fff;touch-action:none;cursor:crosshair;display:block;"
+            onpointerdown="sigStart(event)" onpointermove="sigMove(event)" onpointerup="sigEnd(event)" onpointercancel="sigEnd(event)" onpointerleave="sigEnd(event)"></canvas>
+          <div id="sig-${contract.id}-ph" style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#bbb;font-size:15px;pointer-events:none;">Sign here with your finger or mouse</div>
+        </div>
+        <div style="margin-top:10px;display:flex;gap:10px;flex-wrap:wrap;">
+          <button class="btn" style="background:#c0392b;border-color:#c0392b;" onclick="signContract(${contract.id})">Sign &amp; Acknowledge</button>
+          <button class="btn-ghost" onclick="sigClear(${contract.id})">Clear</button>
+        </div>
       </div>` : ''}
     </div>` : ''}
   </div>`;
@@ -6928,6 +6978,7 @@ function renderStaffFileReadOnly(m){
       <div class="field-block"><label>Relationship</label><div>${m.emergencyRelation || '—'}</div></div>
       ${m.role==='Volunteer' ? '' : `<div class="field-block"><label>Social Insurance Number (SIN)</label><div>${sinFieldHtml(m.id, m.sin||'')}</div></div>`}
     </div>
+    ${m.role==='Volunteer' ? '' : `
     <div class="card">
       <h2>Vulnerable Sector Check (VSC)</h2>
       <div class="sub" style="margin-bottom:10px;">Visible to managers and owners only.</div>
@@ -6946,7 +6997,7 @@ function renderStaffFileReadOnly(m){
         <button class="btn-ghost" onclick="closeStaffFilePreview();openEmployeeFile(${m.id});showTab('manager')">Edit VSC in Employee File →</button>
         <button class="btn-ghost" onclick="downloadVSCLetter()">Download VSC Letter</button>
       </div>
-    </div>
+    </div>`}
     <div class="card">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
         <h2>Hours</h2>
@@ -6996,7 +7047,7 @@ function renderStaffFileReadOnly(m){
       ${APPROVED_ANIMALS_OPEN[m.id] ? approvedAnimalsHtml(m, false) : ''}
     </div>
     ${renderStaffMileageCard(m.name, false)}
-    ${renderContractManagerCard(m.id)}`;
+    ${m.role==='Volunteer' ? '' : renderContractManagerCard(m.id)}`;
 }
 function saveEvalTraining(memberId, field, value){
   const m = DATA.team.find(x=>x.id===memberId); if(!m) return;
@@ -7701,7 +7752,7 @@ function renderTeam(){
       </table>
     </div>
     ${staffChartHtml}
-    ${me ? renderContractStaffCard(me.id) : ''}
+    ${me && me.role!=='Volunteer' ? renderContractStaffCard(me.id) : ''}
   `;
 }
 function sortedTeamMembers(){
@@ -8495,7 +8546,7 @@ function renderDashboard(){
     <div class="card" style="border-left:5px solid #c0392b;">
       <h2 style="margin-bottom:6px;"> ${myContractAck.hasChanges ? 'Your Employment Contract Has Been Updated' : 'Employment Contract Ready to Review'}</h2>
       <div class="sub" style="margin-bottom:12px;">${myContractAck.hasChanges ? 'Your employer has made changes to your employment contract. Items changed are highlighted in red — please review and acknowledge.' : 'Your employment contract has been issued. Please read it carefully and acknowledge below.'}</div>
-      <button class="btn" style="background:#c0392b;border-color:#c0392b;" onclick="TEAM_SUBTAB='team';showTab('team')">View &amp; Acknowledge Contract →</button>
+      <button class="btn" style="background:#c0392b;border-color:#c0392b;" onclick="TEAM_SUBTAB='team';showTab('team')">View &amp; Sign Contract →</button>
     </div>` : ''}
     ${managerContractNotices.length ? `
     <div class="card" style="border-left:5px solid #c0392b;">
@@ -18123,6 +18174,7 @@ function renderEmployeeFile(m){
       </div>
     </div>
     `}
+    ${m.role==='Volunteer' ? '' : `
     <div class="card">
       <h2>Vulnerable Sector Check (VSC)</h2>
       <div class="sub" style="margin-bottom:12px;">Visible to managers and owners only. Staff members do not see this section.</div>
@@ -18160,8 +18212,8 @@ function renderEmployeeFile(m){
         </div>
         <div class="sub" style="margin-top:6px;">Upload a scan or photo of the VSC document. The link can be copied and sent directly to clients who require it.</div>
       </div>` : ''}
-    </div>
-    ${renderContractManagerCard(m.id)}
+    </div>`}
+    ${m.role==='Volunteer' ? '' : renderContractManagerCard(m.id)}
     ${m.role==='Volunteer' ? '' : `
     <div class="card">
       <h2>Driver's Licence</h2>
