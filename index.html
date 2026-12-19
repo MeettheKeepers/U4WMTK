@@ -6799,6 +6799,12 @@ function signContract(contractId){
 function _sigStamp(iso){
   return new Date(iso).toLocaleString('en-CA',{year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
 }
+function resetContractSignature(contractId){
+  const c=(DATA.contracts||[]).find(x=>x.id===contractId); if(!c) return;
+  if(!confirm('Clear the signature and acknowledgment on this contract? The contract details stay as they are and the employee will need to sign again.')) return;
+  c.acknowledged=false; c.acknowledgedAt=null; c.signature=null; c.signatureHistory=[]; c.pendingChanges=[];
+  saveData(); showTab(CURRENT_TAB);
+}
 function deleteContract(contractId){
   if(!confirm('Delete this contract? This cannot be undone.')) return;
   DATA.contracts=(DATA.contracts||[]).filter(c=>c.id!==contractId);
@@ -6882,6 +6888,8 @@ function toggleContractExpanded(memberId){ CONTRACT_EXPANDED.has(memberId)?CONTR
 
 function renderContractManagerCard(memberId){
   const m = DATA.team.find(x=>x.id===memberId); if(!m) return '';
+  // Your own contract is always the employee view (so you can sign it), never the editor
+  if(m.name && m.name===getWelcomeStaffName()) return renderContractStaffCard(memberId);
   const contract = getContractForMember(memberId);
   if(!contract){
     return `<div class="card">
@@ -6908,7 +6916,8 @@ function renderContractManagerCard(memberId){
       <div style="margin-top:14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
         <button class="btn" onclick="saveContractFields(${contract.id})">Save Contract</button>
         <span class="sub" id="contract-saved-${contract.id}" style="display:none;"> Saved.</span>
-        <button class="btn-ghost" style="color:var(--red);font-size:12px;margin-left:auto;" onclick="deleteContract(${contract.id})">Delete Contract</button>
+        ${(contract.acknowledged||contract.signature)?`<button class="btn-ghost" style="font-size:12px;margin-left:auto;" onclick="resetContractSignature(${contract.id})">Reset Signature</button>`:''}
+        <button class="btn-ghost" style="color:var(--red);font-size:12px;${(contract.acknowledged||contract.signature)?'':'margin-left:auto;'}" onclick="deleteContract(${contract.id})">Delete Contract</button>
       </div>
     </div>` : ''}
   </div>`;
