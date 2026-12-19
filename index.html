@@ -1234,8 +1234,7 @@ function normalizeData(d){
         {id:3,name:'Alan',title:'Operations Manager',responsibilities:['Enforce Policies & Procedures','Staff Accountability','Inspections & Work Quality','Injury & Incident Compliance','Corrective Action Follow-Up'],color:'#3d4873',tier:1,assignedMember:'Alan'},
         {id:4,name:'Office',title:'Office Administrator',responsibilities:['Answer Emails & Inquiries','Social Media Content','Administrative Records'],color:'#5a3d75',tier:2,assignedMembers:[]},
         {id:5,name:'Supervisor',title:'Supervisor',responsibilities:['Staff Oversight','Daily Operations','On-Site Lead','Team Accountability'],color:'#3d4873',tier:2,assignedMembers:[]},
-        {id:6,name:'Funding',title:'Funding Coordinator',responsibilities:['Grant Applications','Leading Fundraisers','Community Partnerships','Sponsorship Coordination'],color:'#2d6b5a',tier:2,assignedMembers:[]},
-        {id:7,name:'Sales',title:'Sales',responsibilities:['Sales','Lead Generation','Marketing Strategies'],color:'#7a3d3d',tier:2,assignedMembers:[]}
+        {id:6,name:'Funding',title:'Funding Coordinator',responsibilities:['Grant Applications','Leading Fundraisers','Community Partnerships','Sponsorship Coordination'],color:'#2d6b5a',tier:2,assignedMembers:[]}
       ],
       bottomBox:{title:'ALL OPERATIONAL EMPLOYEES',subtitle:'Animal Care • Wildlife Educators • Events & Entertainment • Support Staff',description:'Alan oversees compliance with established procedures; Kyle and Janie direct their respective departments'}
     };
@@ -1274,12 +1273,6 @@ function normalizeData(d){
       if(!hasFunding){
         const maxId = Math.max(0, ...nodes.map(n=>typeof n.id==='number'?n.id:0));
         nodes.push({id:maxId+1,name:'Funding',title:'Funding Coordinator',responsibilities:['Grant Applications','Leading Fundraisers','Community Partnerships','Sponsorship Coordination'],color:'#2d6b5a',tier:2,assignedMembers:[],hidden:false,interests:{}});
-      }
-      // Add Sales if missing
-      const hasSales = nodes.some(n=>(n.name||'').toLowerCase()==='sales'||(n.title||'').toLowerCase()==='sales');
-      if(!hasSales){
-        const maxId = Math.max(0, ...nodes.map(n=>typeof n.id==='number'?n.id:0));
-        nodes.push({id:maxId+1,name:'Sales',title:'Sales',responsibilities:['Sales','Lead Generation','Marketing Strategies'],color:'#7a3d3d',tier:2,assignedMembers:[],hidden:false,interests:{}});
       }
       // Point all tier-3 nodes' connector lines to Supervisor only
       const supNode = nodes.find(n=>(n.name||'').toLowerCase()==='supervisor');
