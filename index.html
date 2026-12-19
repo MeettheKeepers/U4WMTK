@@ -2417,6 +2417,7 @@ let U4W_SUBTAB     = 'nonprofit';
 let SCHEDULE_SUBTAB = 'schedule';   // 'schedule' | 'calendar'
 let ENT_SUBTAB = 'mtk-racing';      // 'wildlife-show' | 'mtk-racing' | 'characters' | 'world-adventures'
 let FAC_SUBTAB = 'inventory';       // 'inventory' | 'vehicles'
+let SCRIPTS_OPEN = false;           // collapsed Scripts menu in Shows
 let KEEPERS_SONG_OPEN = false;      // collapsed menu at the top of Shows // 'nonprofit' | 'foundation'
 
 function showTab(id){
@@ -2425,7 +2426,7 @@ function showTab(id){
   if(typeof CURRENT_TAB!=='undefined' && id!==CURRENT_TAB) ANIMAL_SEARCH='';
   // Diets and Scripts live inside the Animals tab
   if(id==='diets')   { ANIMALS_SUBTAB='diets';   id='animals'; }
-  if(id==='scripts') { ANIMALS_SUBTAB='scripts';  id='animals'; }
+  if(id==='scripts') { SCRIPTS_OPEN=true; id='shows'; }
   // Tasks live inside Animals (Animals - Tasks - Diets - Scripts)
   if(id==='tasks')   { ANIMALS_SUBTAB='tasks';   id='animals'; }
   // Calendar lives inside Schedule
@@ -2454,7 +2455,7 @@ function showTab(id){
     if(id==='team' && TEAM_SUBTAB!=='incidents') TEAM_SUBTAB = 'team';
   }
   // Ensure sub-tab state is valid
-  if(id==='animals' && !['animals','tasks','diets','scripts'].includes(ANIMALS_SUBTAB)) ANIMALS_SUBTAB='animals';
+  if(id==='animals' && !['animals','tasks','diets'].includes(ANIMALS_SUBTAB)) ANIMALS_SUBTAB='animals';
   if(id==='team'    && !['team','incidents','paystubs','evaluations'].includes(TEAM_SUBTAB)) TEAM_SUBTAB='team';
   // Manager tab: redirect non-managers to supervisor if eligible, else dashboard
   if(id==='manager' && !isManagerLogin()){
@@ -5516,7 +5517,7 @@ const SCRIPT_OPEN_IDS = new Set();
 let SCRIPT_TAB = {}; // id -> 'script'|'info'|'facts'
 // Script language: 'en' (current list) or 'fr' (same list, French text). Animals assigned to a script show in both.
 let SCRIPT_LANG = 'en';
-function setScriptLang(l, tab){ SCRIPT_LANG = (l==='fr') ? 'fr' : 'en'; EDITING_SCRIPT_ID = null; showTab(tab||'animals'); }
+function setScriptLang(l, tab){ SCRIPT_LANG = (l==='fr') ? 'fr' : 'en'; EDITING_SCRIPT_ID = null; showTab((!tab||tab==='animals')?'scripts':tab); }
 // Script title: in French mode, "English name (Nom français)" when a French name is set; English mode unchanged.
 function _scTitle(s){
   const en = esc(s.species||'');
@@ -5616,19 +5617,19 @@ function playScriptAudioInOrder(){
 let SCRIPT_PRACTICE_MODE = false;  // show checkboxes + order controls
 let SCRIPT_PRACTICE_ORDER = [];    // array of script ids in chosen order
 let SCRIPT_PRACTICE_VIEW = false;  // showing the combined reading view
-function toggleScriptOpen(id){ if(SCRIPT_OPEN_IDS.has(id)) SCRIPT_OPEN_IDS.delete(id); else SCRIPT_OPEN_IDS.add(id); showTab('animals'); }
-function setScriptTab(id, tab){ SCRIPT_TAB[id]=tab; showTab('animals'); }
+function toggleScriptOpen(id){ if(SCRIPT_OPEN_IDS.has(id)) SCRIPT_OPEN_IDS.delete(id); else SCRIPT_OPEN_IDS.add(id); showTab('scripts'); }
+function setScriptTab(id, tab){ SCRIPT_TAB[id]=tab; showTab('scripts'); }
 function toggleScriptPracticeMode(){
   SCRIPT_PRACTICE_MODE = !SCRIPT_PRACTICE_MODE;
   SCRIPT_PRACTICE_ORDER = [];
   SCRIPT_PRACTICE_VIEW = false;
-  showTab('animals');
+  showTab('scripts');
 }
 function toggleScriptPracticeSelect(id){
   const idx = SCRIPT_PRACTICE_ORDER.indexOf(id);
   if(idx === -1) SCRIPT_PRACTICE_ORDER.push(id);
   else SCRIPT_PRACTICE_ORDER.splice(idx,1);
-  showTab('animals');
+  showTab('scripts');
 }
 function moveScriptPractice(id, dir){
   const idx = SCRIPT_PRACTICE_ORDER.indexOf(id);
@@ -5637,17 +5638,17 @@ function moveScriptPractice(id, dir){
   if(newIdx < 0 || newIdx >= SCRIPT_PRACTICE_ORDER.length) return;
   SCRIPT_PRACTICE_ORDER.splice(idx,1);
   SCRIPT_PRACTICE_ORDER.splice(newIdx,0,id);
-  showTab('animals');
+  showTab('scripts');
 }
 function startScriptPractice(){
   if(!SCRIPT_PRACTICE_ORDER.length){ alert('Select at least one script to practice.'); return; }
   SCRIPT_PRACTICE_VIEW = true;
-  showTab('animals');
+  showTab('scripts');
   window.scrollTo(0,0);
 }
 function exitScriptPractice(){
   SCRIPT_PRACTICE_VIEW = false;
-  showTab('animals');
+  showTab('scripts');
 }
 function renderScripts(){
   const scripts = (DATA.animalScripts||[]).filter(s=>!s.archived);
@@ -5708,14 +5709,14 @@ function renderScripts(){
     <div class="card">
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
         <h2 style="margin:0;">Scripts</h2>
-        ${_scLangToggle('animals')}
+        ${_scLangToggle('scripts')}
         <button class="btn${SCRIPT_PRACTICE_MODE?'':'-ghost'}" onclick="toggleScriptPracticeMode()" style="${SCRIPT_PRACTICE_MODE?'background:var(--green-dark);':''}">
           ${SCRIPT_PRACTICE_MODE ? '✕ Cancel Practice' : 'Practice Mode'}
         </button>
       </div>
       ${SCRIPT_PRACTICE_MODE
         ? `<div class="sub" style="margin-bottom:10px;">Check off the scripts you want to practice, set the order, then tap <strong>Start Practice</strong>.</div>`
-        : `<input type="text" id="script-search-input" placeholder="Search species…" value="${esc(SCRIPT_SEARCH)}" oninput="SCRIPT_SEARCH=this.value;showTab('animals');setTimeout(()=>{const e=document.getElementById('script-search-input');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length);}},0)" style="width:100%;padding:7px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px;box-sizing:border-box;margin-bottom:4px;">`
+        : `<input type="text" id="script-search-input" placeholder="Search species…" value="${esc(SCRIPT_SEARCH)}" oninput="SCRIPT_SEARCH=this.value;showTab('scripts');setTimeout(()=>{const e=document.getElementById('script-search-input');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length);}},0)" style="width:100%;padding:7px 12px;border:1px solid var(--border);border-radius:8px;font-size:14px;box-sizing:border-box;margin-bottom:4px;">`
       }
     </div>
     ${SCRIPT_PRACTICE_MODE ? scriptTimingGuideHtml() : ''}
@@ -9920,7 +9921,7 @@ function renderAnimalCard(card){
   `;
 }
 function renderAnimalsSubNav(){
-  const tabs=[{id:'animals',label:'Animals'},{id:'tasks',label:'Tasks'},{id:'diets',label:'Diets'},{id:'scripts',label:'Scripts'}];
+  const tabs=[{id:'animals',label:'Animals'},{id:'tasks',label:'Tasks'},{id:'diets',label:'Diets'}];
   return `<div style="display:flex;gap:8px;margin-bottom:18px;">
     ${tabs.map(t=>`<button onclick="ANIMALS_SUBTAB='${t.id}';showTab('animals')" style="padding:9px 22px;background:${ANIMALS_SUBTAB===t.id?'#2d4a2d':'#e8ede8'};color:${ANIMALS_SUBTAB===t.id?'#fff':'#444'};border:none;border-radius:8px;cursor:pointer;font-size:14px;font-weight:700;transition:background .15s;">${t.label}</button>`).join('')}
   </div>`;
@@ -9929,7 +9930,6 @@ function renderAnimals(){
   // Sub-tab routing
   if(ANIMALS_SUBTAB==='tasks')   return renderAnimalsSubNav() + renderTasks();
   if(ANIMALS_SUBTAB==='diets')   return renderAnimalsSubNav() + renderDiets();
-  if(ANIMALS_SUBTAB==='scripts') return renderAnimalsSubNav() + renderScripts();
   // Default: Animals sub-tab
   if(VIEWING_ANIMAL_ID){
     const a = DATA.animals.find(x=>x.id===VIEWING_ANIMAL_ID);
@@ -12497,7 +12497,14 @@ function renderShows(){
     </button>
     ${open?`<div style="padding:0 18px 18px;">${renderKeepersSong()}</div>`:''}
   </div>`;
-  return head + _renderShowsCore();
+  const sOpen = SCRIPTS_OPEN || SCRIPT_PRACTICE_VIEW;
+  const scriptsBar = `<div class="card" style="padding:0;overflow:hidden;">
+    <button onclick="SCRIPTS_OPEN=!SCRIPTS_OPEN;if(!SCRIPTS_OPEN)SCRIPT_PRACTICE_VIEW=false;showTab('shows')" style="width:100%;display:flex;justify-content:space-between;align-items:center;padding:14px 18px;background:none;border:none;cursor:pointer;font-size:16px;font-weight:700;color:var(--text);">
+      <span>Scripts</span><span>${sOpen?'&#9650;':'&#9660;'}</span>
+    </button>
+    ${sOpen?`<div style="padding:0 18px 18px;">${renderScripts()}</div>`:''}
+  </div>`;
+  return head + scriptsBar + _renderShowsCore();
 }
 function _renderShowsCore(){
   const today = todayStr();
@@ -12524,7 +12531,6 @@ function _renderShowsCore(){
     <div class="card">
       <h2>Shows</h2>
       <div class="sub">Read-only staff hub for upcoming shows over the next 7 days. Managers add and edit shows in the Manager tab.</div>
-      <div class="notice">Next 7 days: shows are grouped by date, then by staff member. Each staff member sees Show 1 of 2, Show 2 of 2, etc. Green means paid, red means it has not been paid.</div>
     </div>
     <div class="card">
       <div class="animal-card-top">
