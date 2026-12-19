@@ -701,7 +701,7 @@
    DATA  (persisted to localStorage so changes survive reloads)
    ========================================================= */
 const STORAGE_KEY = "ufw_app_data_v8";
-function getShowStaffRoster(){ return DATA.team.filter(m=>!m.archived).map(m=>m.name); }
+function getShowStaffRoster(){ return DATA.team.filter(m=>!m.archived && m.role!=='Volunteer').map(m=>m.name); }
 const SHOW_TYPES_LIST = ["Country","Continent","Battle Match","Character Walkaround","MTK Racing","Archeology","Science","Display","Fairs/Festivals","Wild Presentations","Family Fun Fest"];
 const CHARACTERS_LIST = ["Bee","Dino","Trixie","Spiderman","Spider Gwen","Mario","Ironman","Gorilla","Rescue Pup","Felix The Fox","Snowman"];
 function getCharactersList(){ return (DATA && Array.isArray(DATA.characters) && DATA.characters.length) ? DATA.characters : CHARACTERS_LIST; }
@@ -2266,7 +2266,9 @@ const TABS = [
   {id:'manager', label:'Manager'},
   {id:'personal', label:'Personal'}
 ];
-const JOB_ROLES = ['Keeper','Supervisor','Manager','Owner'];
+const JOB_ROLES = ['Keeper','Volunteer','Supervisor','Manager','Owner'];
+// Volunteer logins only see these tabs
+const VOLUNTEER_TABS = ['welcome','dashboard','tasks','animals','repairs','inventory','incidents','team'];
 const STAFF_SPECIALTIES = ['Manager','Supervisor','MTK Racing','Character Walkaround','Wildlife Educator','Animal Care','Support','Maintenance','MTK Entertainer','Office Administrator','Funding Coordinator','Sales & Marketing'];
 function getLoginLevel(){
   if(!CURRENT_LOGIN) return 'keeper';
@@ -2274,6 +2276,7 @@ function getLoginLevel(){
   if(r==='owner') return 'owner';
   if(r==='manager') return 'manager';
   if(r==='supervisor') return 'supervisor';
+  if(r==='volunteer') return 'volunteer';
   return 'keeper'; // 'staff', 'keeper', anything else
 }
 function isManagerLogin(){
@@ -2385,6 +2388,7 @@ function hasAdminAccess(){
 }
 function visibleTabs(){
   return TABS.filter(t=>{
+    if(getLoginLevel()==='volunteer') return VOLUNTEER_TABS.includes(t.id);
     if(t.id === 'manager') return isManagerLogin();
     if(t.id === 'familyfunfest') return isManagerLogin() || getLoginLevel()==='supervisor';
     if(t.id === 'supervisor') return !isManagerLogin() && hasSupervisorAccess();
@@ -2437,6 +2441,11 @@ function showTab(id){
   if(id==='nonprofit')    { U4W_SUBTAB='nonprofit';    id='u4w'; }
   if(id==='foundation')   { U4W_SUBTAB='foundation';   id='u4w'; }
   if(id==='sponsorship')  { U4W_SUBTAB='sponsorship';  id='u4w'; }
+  // Volunteers can only open their allowed tabs
+  if(getLoginLevel()==='volunteer'){
+    if(!VOLUNTEER_TABS.includes(id)) id = 'dashboard';
+    if(id==='team') TEAM_SUBTAB = 'team';
+  }
   // Ensure sub-tab state is valid
   if(id==='animals' && !['animals','diets','scripts'].includes(ANIMALS_SUBTAB)) ANIMALS_SUBTAB='animals';
   if(id==='team'    && !['team','paystubs','evaluations'].includes(TEAM_SUBTAB)) TEAM_SUBTAB='team';
@@ -4776,6 +4785,47 @@ function toggleFoundationAccess(name, checked){
 /* ---------- U4W VOLUNTEERS (managers/owners only) ---------- */
 const VOL_DAYS = [{n:1,l:'Mon'},{n:2,l:'Tue'},{n:3,l:'Wed'},{n:4,l:'Thu'},{n:5,l:'Fri'},{n:6,l:'Sat'},{n:0,l:'Sun'}];
 let VOL_OPEN = new Set();
+const VOL_CONTACT_FIELDS = ['phone','email','address','emergencyName','emergencyPhone','emergencyRelation'];
+// Create (or fill in) the Volunteers-tab record for a staff member whose role is Volunteer.
+function syncVolunteerFromTeam(m){
+  if(!Array.isArray(DATA.u4wVolunteers)) DATA.u4wVolunteers = [];
+  let v = DATA.u4wVolunteers.find(x=>x.teamId===m.id) || DATA.u4wVolunteers.find(x=>!x.teamId && (x.name||'').trim().toLowerCase()===(m.name||'').trim().toLowerCase());
+  if(!v){
+    const id = Math.max(0,...DATA.u4wVolunteers.map(x=>x.id||0)) + 1;
+    v = { id, name:m.name, phone:'', email:'', address:'', emergencyName:'', emergencyPhone:'', emergencyRelation:'', days:[], notes:'' };
+    DATA.u4wVolunteers.push(v);
+  }
+  v.teamId = m.id;
+  v.name = m.name;
+  VOL_CONTACT_FIELDS.forEach(f=>{ if(!v[f] && m[f]) v[f] = m[f]; });   // staff info fills blanks, never overwrites
+  VOL_CONTACT_FIELDS.forEach(f=>{ if(v[f] && !m[f]) m[f] = v[f]; });   // and the other way around
+  return v;
+}
+function _volTeamMember(v){ return v.teamId ? DATA.team.find(x=>x.id===v.teamId) : null; }
+function _volName(v){ const m=_volTeamMember(v); return m ? m.name : v.name; }
+function _volHours(name){
+  const now = new Date(); now.setHours(0,0,0,0);
+  const dow = (now.getDay()+6)%7; const wkStart = new Date(now); wkStart.setDate(now.getDate()-dow);
+  const wk = wkStart.toISOString().slice(0,10), mo = now.toISOString().slice(0,8)+'01';
+  let week=0, month=0, all=0;
+  (DATA.timeClock||[]).filter(t=>t.staffName===name).forEach(t=>{
+    const h = hoursWorked(t) || 0;
+    all += h; if(t.date>=mo) month += h; if(t.date>=wk) week += h;
+  });
+  return {week, month, all};
+}
+function _fmtVolHrs(h){ const m=Math.round((h||0)*60); return Math.floor(m/60)+'h '+String(m%60).padStart(2,'0')+'m'; }
+function addVolunteerShift(volId){
+  const v = (DATA.u4wVolunteers||[]).find(x=>x.id===volId); if(!v) return;
+  const name = _volName(v);
+  const d = (document.getElementById('vs-date-'+volId)||{}).value, a = (document.getElementById('vs-in-'+volId)||{}).value, b = (document.getElementById('vs-out-'+volId)||{}).value;
+  if(!d || !a || !b){ alert('Enter a date, a start time and an end time.'); return; }
+  if(b <= a){ alert('End time must be after the start time.'); return; }
+  const t = ensureTimeClockEntry(name, d);
+  t.clockIn = new Date(d+'T'+a+':00').toISOString();
+  t.clockOut = new Date(d+'T'+b+':00').toISOString();
+  saveData(); showTab('u4w');
+}
 function _vEsc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function addVolunteer(){
   const inp = document.getElementById('vol-add-name');
@@ -4790,6 +4840,8 @@ function addVolunteer(){
 function saveVolunteerField(id, field, val){
   const v = (DATA.u4wVolunteers||[]).find(x=>x.id===id); if(!v) return;
   v[field] = val;
+  const tm = _volTeamMember(v);
+  if(tm && VOL_CONTACT_FIELDS.includes(field)) tm[field] = val;   // keep the staff profile in step
   saveData();
   if(field==='name') showTab('u4w');
 }
@@ -4807,6 +4859,32 @@ function deleteVolunteer(id){
   DATA.u4wVolunteers = DATA.u4wVolunteers.filter(x=>x.id!==id);
   VOL_OPEN.delete(id);
   saveData(); showTab('u4w');
+}
+function _isoToHHMM(iso){ if(!iso) return ''; const d=new Date(iso); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }
+function _volHoursBlockHtml(v, inputStyle){
+  const name = _volName(v);
+  const h = _volHours(name);
+  const sessions = (DATA.timeClock||[]).filter(t=>t.staffName===name).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,15);
+  const stat = (lbl,val)=>`<div style="flex:1;min-width:110px;background:#f0f5fb;border-radius:8px;padding:8px 12px;"><div style="font-size:11px;color:#666;font-weight:700;text-transform:uppercase;">${lbl}</div><div style="font-size:18px;font-weight:800;color:#1a3a5c;">${_fmtVolHrs(val)}</div></div>`;
+  const tin = 'padding:3px 6px;border:1px solid var(--border);border-radius:6px;font-size:13px;';
+  const rows = sessions.map(t=>{
+    const hrs = hoursWorked(t);
+    return `<tr style="border-bottom:1px solid var(--border);">
+      <td style="padding:5px 6px;font-size:13px;">${t.date}</td>
+      <td style="padding:5px 6px;"><input type="time" value="${_isoToHHMM(t.clockIn)}" onchange="setTimeClockField(${t.id},'clockIn',this.value)" style="${tin}"></td>
+      <td style="padding:5px 6px;"><input type="time" value="${_isoToHHMM(t.clockOut)}" onchange="setTimeClockField(${t.id},'clockOut',this.value)" style="${tin}">${t.clockIn&&!t.clockOut?' <span style="font-size:11px;color:#c0392b;font-weight:700;">still clocked in</span>':''}</td>
+      <td style="padding:5px 6px;font-size:13px;font-weight:700;">${hrs!=null?_fmtVolHrs(hrs):'—'}</td>
+      <td style="padding:5px 6px;"><button class="btn-ghost" style="color:var(--red);font-size:12px;" onclick="if(confirm('Delete this shift?'))deleteTimeClockEntry(${t.id})">&times;</button></td>
+    </tr>`;
+  }).join('');
+  return `<div style="font-size:12px;font-weight:800;color:#1a3a5c;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;">Volunteer hours</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">${stat('This week',h.week)}${stat('This month',h.month)}${stat('All time',h.all)}</div>
+    ${rows ? `<div style="overflow-x:auto;margin-bottom:8px;"><table style="width:100%;border-collapse:collapse;"><tr style="text-align:left;font-size:11px;color:#888;text-transform:uppercase;"><th style="padding:4px 6px;">Date</th><th style="padding:4px 6px;">In</th><th style="padding:4px 6px;">Out</th><th style="padding:4px 6px;">Hours</th><th></th></tr>${rows}</table></div>` : '<div style="font-size:13px;color:#999;margin-bottom:8px;">No hours recorded yet.</div>'}
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:16px;">
+      <span style="font-size:12px;color:#666;font-weight:600;">Add a shift:</span>
+      <input type="date" id="vs-date-${v.id}" style="${tin}"><input type="time" id="vs-in-${v.id}" style="${tin}"><span style="font-size:12px;color:#888;">to</span><input type="time" id="vs-out-${v.id}" style="${tin}">
+      <button class="btn-small" onclick="addVolunteerShift(${v.id})">Add</button>
+    </div>`;
 }
 function renderVolunteers(){
   const vols = (DATA.u4wVolunteers||[]).slice().sort((a,b)=>(a.name||'').localeCompare(b.name||''));
@@ -4826,12 +4904,12 @@ function renderVolunteers(){
     const open = VOL_OPEN.has(v.id);
     return `<div style="border:1px solid var(--border);border-radius:10px;margin-bottom:10px;overflow:hidden;">
       <div onclick="toggleVolunteerOpen(${v.id})" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 14px;background:var(--surface);cursor:pointer;">
-        <div style="font-weight:700;font-size:16px;">${_vEsc(v.name)}</div>
+        <div style="font-weight:700;font-size:16px;">${_vEsc(_volName(v))}${v.teamId?' <span style="font-size:10px;font-weight:700;background:#2a9aa4;color:#fff;border-radius:8px;padding:1px 7px;vertical-align:middle;">STAFF LOGIN</span>':''}</div>
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">${v.phone?`<span style="font-size:13px;color:#555;">${_vEsc(v.phone)}</span>`:''}<span>${dayChips(v)}</span><span style="font-size:14px;color:var(--text-light);">${open?'▾':'▸'}</span></div>
       </div>
       ${open ? `<div style="padding:14px;">
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-bottom:14px;">
-          ${field(v,'Name','name','text','Full name')}
+          ${v.teamId ? `<div><div style="font-size:11px;font-weight:700;color:#666;text-transform:uppercase;margin-bottom:3px;">Name</div><input type="text" value="${_vEsc(_volName(v))}" disabled title="Linked to their staff profile. Rename them in Manager &rarr; Staff." style="${inputStyle}background:#f3f3f3;"></div>` : field(v,'Name','name','text','Full name')}
           ${field(v,'Phone','phone','tel','613-555-1234')}
           ${field(v,'Email','email','email','name@example.com')}
           ${field(v,'Home address','address','text','Street, town, postal code')}
@@ -4846,6 +4924,7 @@ function renderVolunteers(){
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
           ${VOL_DAYS.map(d=>{ const on=(v.days||[]).includes(d.n); return `<button onclick="toggleVolunteerDay(${v.id},${d.n})" style="padding:8px 16px;border-radius:20px;border:2px solid #1a3a5c;font-size:13px;font-weight:700;cursor:pointer;background:${on?'#1a3a5c':'#fff'};color:${on?'#fff':'#1a3a5c'};">${d.l}</button>`; }).join('')}
         </div>
+        ${_volHoursBlockHtml(v, inputStyle)}
         <div style="font-size:11px;font-weight:700;color:#666;text-transform:uppercase;margin-bottom:3px;">Notes</div>
         <textarea onchange="saveVolunteerField(${v.id},'notes',this.value)" rows="2" placeholder="Hours, tasks, anything useful" style="${inputStyle}">${_vEsc(v.notes)}</textarea>
         <div style="margin-top:12px;"><button class="btn-ghost" style="color:var(--red);font-size:13px;" onclick="deleteVolunteer(${v.id})">Remove volunteer</button></div>
@@ -7396,6 +7475,7 @@ function renderStaffEvalView(m){
   </div>`;
 }
 function renderTeamSubNav(){
+  if(getLoginLevel()==='volunteer') return '';
   const isMgr = isManagerLogin();
   const myName = getWelcomeStaffName();
   const tabs=[{id:'team',label:'Team'},{id:'paystubs',label:'Pay Stubs'}];
@@ -7590,7 +7670,7 @@ function renderTeam(){
       <table>
         <tr><th>Name</th><th>Position</th><th>Phone</th>${isManagerLogin()?'<th>VSC</th><th>Hourly Rate</th><th>Last Login</th>':''}</tr>
         ${(()=>{
-          const roleColors={'Owner':'#1a5a8a','Manager':'#27ae60','Supervisor':'#7c3fad','Keeper':'#e67e22'};
+          const roleColors={'Owner':'#1a5a8a','Manager':'#27ae60','Supervisor':'#7c3fad','Keeper':'#e67e22','Volunteer':'#2a9aa4'};
           return sortedTeamMembers().map(m=>{
             const displayRole = JOB_ROLES.includes(m.role) ? m.role : 'Keeper';
             const rCol = roleColors[displayRole];
@@ -7617,7 +7697,7 @@ function renderTeam(){
   `;
 }
 function sortedTeamMembers(){
-  const order={'Owner':0,'Manager':1,'Supervisor':2,'Keeper':3};
+  const order={'Owner':0,'Manager':1,'Supervisor':2,'Keeper':3,'Volunteer':4};
   return DATA.team.filter(m=>!m.archived).slice().sort((a,b)=>{
     if(a.name.toLowerCase().startsWith('kyle')) return -1;
     if(b.name.toLowerCase().startsWith('kyle')) return 1;
@@ -8213,7 +8293,69 @@ function weatherProtocolCard(){
   </div>`;
 }
 
+function _dashContactCardHtml(){
+  return `
+    <div class="card">
+      <h2>Contact</h2>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:8px;">
+        <div><div style="font-size:12px;font-weight:700;color:var(--text-light);text-transform:uppercase;letter-spacing:.5px;margin-bottom:2px;">Kyle</div><a href="tel:+16135812240" style="font-size:17px;font-weight:700;color:var(--green-dark);text-decoration:none;">613-581-2240</a></div>
+        <div><div style="font-size:12px;font-weight:700;color:var(--text-light);text-transform:uppercase;letter-spacing:.5px;margin-bottom:2px;">Janie</div><a href="tel:+16138945637" style="font-size:17px;font-weight:700;color:var(--green-dark);text-decoration:none;">613-894-5637</a></div>
+        <div><div style="font-size:12px;font-weight:700;color:var(--text-light);text-transform:uppercase;letter-spacing:.5px;margin-bottom:2px;">Address</div><a href="https://maps.google.com/?q=19799+County+Road+24+Dunvegan+Ontario+K0C+1J0" target="_blank" rel="noopener" style="font-size:15px;font-weight:600;color:var(--green-dark);text-decoration:none;line-height:1.4;display:block;">19799 County Road 24<br>Dunvegan (North Glengarry)<br>Ontario, Canada K0C 1J0</a></div>
+      </div>
+  `;
+}
+function renderVolunteerDashboard(){
+  if(typeof fetchWeather==='function') fetchWeather();
+  const myName = (CURRENT_LOGIN && CURRENT_LOGIN.name) ? CURRENT_LOGIN.name : '';
+  const vol = (DATA.u4wVolunteers||[]).find(v=>_volName(v)===myName);
+  const dayLbls = vol ? VOL_DAYS.filter(d=>(vol.days||[]).includes(d.n)).map(d=>d.l) : [];
+  const todayDow = new Date().getDay();
+  const isMyDay = !!(vol && (vol.days||[]).includes(todayDow));
+  const t = findTimeClockEntry(myName, todayStr());
+  const clockedIn = t && t.clockIn, clockedOut = t && t.clockOut;
+  const hrs = _volHours(myName);
+  const esc1 = esc(myName);
+  const clockBody = !clockedIn
+    ? `<button class="btn" style="font-size:16px;padding:12px 28px;" onclick="clockIn('${esc1}')">Clock In</button>`
+    : !clockedOut
+      ? `<div class="sub" style="margin-bottom:8px;">Clocked in at <strong>${fmtClockTime(t.clockIn)}</strong>. <a href="#" onclick="undoClockIn('${esc1}');return false;">Undo</a></div>
+         <button class="btn" style="font-size:16px;padding:12px 28px;background:#c0392b;" onclick="clockOut('${esc1}')">Clock Out</button>`
+      : `<div class="sub">Clocked in ${fmtClockTime(t.clockIn)} &middot; out ${fmtClockTime(t.clockOut)} &middot; <strong>${_fmtVolHrs(hoursWorked(t)||0)}</strong>. <a href="#" onclick="undoClockOut('${esc1}');return false;">Undo clock out</a></div>`;
+  const validGroupIds = new Set((DATA.taskGroups||[]).map(g=>g.id));
+  const todaysTasks = DATA.tasks.filter(x=>!x.archived && isTaskActiveToday(x) && validGroupIds.has(x.group) && x.freq !== 'Deadline');
+  const done = todaysTasks.filter(x=>x.done).length;
+  const _h = new Date().getHours(), _greet = _h<12?'Good morning':_h<17?'Good afternoon':'Good evening';
+  return `
+    <div style="padding:10px 0 4px 2px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+      <span style="font-size:22px;font-weight:600;color:#fff;">${_greet}${myName ? ', '+esc(myName) : ''}!</span>
+      <span style="display:inline-flex;align-items:center;gap:4px;padding:3px 10px;background:var(--bg-card,#fff);border:1px solid var(--border);border-radius:20px;">${weatherChipHtml()}</span>
+    </div>
+    <div class="card" style="border-left:5px solid #2a9aa4;">
+      <h2 style="margin-bottom:4px;">Volunteer Check-In</h2>
+      <div class="sub" style="margin-bottom:12px;">${dayLbls.length ? 'Your volunteer days: <strong>'+dayLbls.join(', ')+'</strong>.' : 'No volunteer days have been set for you yet.'}${isMyDay?' Today is one of your days.':''}</div>
+      ${clockBody}
+    </div>
+    <div class="card">
+      <h2 style="margin-bottom:8px;">Your Volunteer Hours</h2>
+      <div class="stat-row">
+        <div class="stat-box"><div class="num">${_fmtVolHrs(hrs.week)}</div><div class="lbl">This week</div></div>
+        <div class="stat-box"><div class="num">${_fmtVolHrs(hrs.month)}</div><div class="lbl">This month</div></div>
+        <div class="stat-box"><div class="num">${_fmtVolHrs(hrs.all)}</div><div class="lbl">All time</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Tasks Today</h2>
+      <div class="stat-row">
+        <div class="stat-box"><div class="num">${todaysTasks.length-done}</div><div class="lbl">Outstanding</div></div>
+        <div class="stat-box"><div class="num" style="color:#2a9d5c;">${done}</div><div class="lbl">Completed today</div></div>
+      </div>
+      <button class="btn-small" style="margin-top:10px;" onclick="showTab('tasks')">Go to Tasks &rarr;</button>
+    </div>
+    ${_dashContactCardHtml()}
+  `;
+}
 function renderDashboard(){
+  if(getLoginLevel()==='volunteer') return renderVolunteerDashboard();
   const validGroupIds = new Set((DATA.taskGroups||[]).map(g=>g.id));
   const todaysTasks = DATA.tasks.filter(t=>!t.archived && isTaskActiveToday(t) && validGroupIds.has(t.group) && t.freq !== 'Deadline');
   fetchWeather(); // kick off async fetch; re-renders dashboard when data arrives
@@ -8574,7 +8716,7 @@ function renderDashboard(){
       <div class="stat-box"><div class="num">${DATA.animals.filter(a=>!a.archived).length}</div><div class="lbl">Animals in care</div></div>
       <div class="stat-box"><div class="num">${DATA.shows.filter(isShowUpcoming).length}</div><div class="lbl">Upcoming shows</div></div>
       <div class="stat-box"><div class="num">${DATA.repairs.filter(r=>r.status!=='Done').length}</div><div class="lbl">Open repairs</div></div>
-      <div class="stat-box"><div class="num">${DATA.team.filter(m=>!m.archived).length}</div><div class="lbl">Team members</div></div>
+      <div class="stat-box"><div class="num">${DATA.team.filter(m=>!m.archived && m.role!=='Volunteer').length}</div><div class="lbl">Team members</div></div>
     </div>
     <div class="card">
       <h2>Completed Shows</h2>
@@ -8584,13 +8726,7 @@ function renderDashboard(){
         <div class="stat-box"><div class="num">${completedShowsLast3Months()}</div><div class="lbl">Completed in last 3 months</div></div>
       </div>
     </div>
-    <div class="card">
-      <h2>Contact</h2>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:8px;">
-        <div><div style="font-size:12px;font-weight:700;color:var(--text-light);text-transform:uppercase;letter-spacing:.5px;margin-bottom:2px;">Kyle</div><a href="tel:+16135812240" style="font-size:17px;font-weight:700;color:var(--green-dark);text-decoration:none;">613-581-2240</a></div>
-        <div><div style="font-size:12px;font-weight:700;color:var(--text-light);text-transform:uppercase;letter-spacing:.5px;margin-bottom:2px;">Janie</div><a href="tel:+16138945637" style="font-size:17px;font-weight:700;color:var(--green-dark);text-decoration:none;">613-894-5637</a></div>
-        <div><div style="font-size:12px;font-weight:700;color:var(--text-light);text-transform:uppercase;letter-spacing:.5px;margin-bottom:2px;">Address</div><a href="https://maps.google.com/?q=19799+County+Road+24+Dunvegan+Ontario+K0C+1J0" target="_blank" rel="noopener" style="font-size:15px;font-weight:600;color:var(--green-dark);text-decoration:none;line-height:1.4;display:block;">19799 County Road 24<br>Dunvegan (North Glengarry)<br>Ontario, Canada K0C 1J0</a></div>
-      </div>
+    ${_dashContactCardHtml()}
     </div>
   `;
 }
@@ -12642,7 +12778,7 @@ function scheduleTableHtml(periodStart, editable){
         <div style="font-size:10px;color:var(--gray);font-weight:400;margin-top:1px;">${d}</div>
       </th>`;
     }).join('');
-    const rows = DATA.team.filter(m=>!m.archived).map(m=>{
+    const rows = DATA.team.filter(m=>!m.archived && m.role!=='Volunteer').map(m=>{
       const cells = dates.map(d=>{
         const cell = getScheduleCell(m.name, d);
         if(editable){
@@ -17388,6 +17524,10 @@ function saveStaffField(id, field, value){
   const m = DATA.team.find(x=>x.id===id);
   if(!m) return;
   m[field] = value;
+  if(m.role==='Volunteer' && VOL_CONTACT_FIELDS.includes(field)){
+    const v = (DATA.u4wVolunteers||[]).find(x=>x.teamId===m.id);
+    if(v) v[field] = value;
+  }
   saveData();
   showTab(CURRENT_TAB);
 }
@@ -18870,7 +19010,7 @@ function renderManager(){
       <div class="card">
         <h2>Manager Overview</h2>
         <div class="stat-row">
-          <div class="stat-box"><div class="num">${DATA.team.filter(m=>!m.archived).length}</div><div class="lbl">Team members</div></div>
+          <div class="stat-box"><div class="num">${DATA.team.filter(m=>!m.archived && m.role!=='Volunteer').length}</div><div class="lbl">Team members</div></div>
           <div class="stat-box"><div class="num">${openRepairs}</div><div class="lbl">Open repairs</div></div>
           <div class="stat-box"><div class="num">${openIncidents}</div><div class="lbl">Open incidents</div></div>
           <div class="stat-box"><div class="num">${(()=>{const vg=new Set((DATA.taskGroups||[]).map(g=>g.id));return DATA.tasks.filter(t=>!t.done&&!t.archived&&t.freq!=='Deadline'&&isTaskActiveToday(t)&&vg.has(t.group)).length;})()}</div><div class="lbl">Tasks outstanding</div></div>
@@ -19649,6 +19789,7 @@ function renderManager(){
 
           <div class="add-row">
             <input type="text" id="team-name" placeholder="Name">
+            <select id="team-role" title="Role"><option value="Keeper">Keeper</option><option value="Volunteer">Volunteer</option></select>
             <button class="btn-small" onclick="addTeamMember()">Add Team Member</button>
           </div>
         </div>
@@ -19675,6 +19816,7 @@ function renderManager(){
                   <option value="manager"    ${lr==='manager'   ?'selected':''}>Manager</option>
                   <option value="supervisor" ${lr==='supervisor'?'selected':''}>Supervisor</option>
                   <option value="keeper"     ${lr==='keeper'    ?'selected':''}>Keeper</option>
+                  <option value="volunteer"  ${lr==='volunteer' ?'selected':''}>Volunteer</option>
                 </select>`;
               })()}</td>
               <td style="text-align:center;">
@@ -19705,6 +19847,7 @@ function renderManager(){
               </select>
               <select id="new-login-role">
                 <option value="keeper">Keeper</option>
+                <option value="volunteer">Volunteer</option>
                 <option value="supervisor">Supervisor</option>
                 <option value="manager">Manager</option>
                 <option value="owner">Owner</option>
@@ -22273,7 +22416,9 @@ function updateTeamSpecialty(id, specialty, checked){
 function addTeamMember(){
   const name=val('team-name'), role=val('team-role')||'Keeper', biz=val('team-biz');
   if(!name) return;
-  DATA.team.push({id:nextId(DATA.team), name, role, biz, photoOptional:false, welcomeAck:blankWelcomeAck(), ...blankStaffExtras()});
+  const newMember = {id:nextId(DATA.team), name, role, biz, photoOptional:false, welcomeAck:blankWelcomeAck(), ...blankStaffExtras()};
+  DATA.team.push(newMember);
+  if(role==='Volunteer') syncVolunteerFromTeam(newMember);
   saveData(); showTab('manager');
 }
 function togglePayroll(id){
@@ -22298,6 +22443,7 @@ function updateTeamField(id, field, value){
       }
       login.role = value.toLowerCase();
     }
+    if(value==='Volunteer') syncVolunteerFromTeam(m);
   }
   saveData();
 }
