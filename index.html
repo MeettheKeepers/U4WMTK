@@ -13242,20 +13242,23 @@ function renderCharactersPage(){
 /* ---------- WORLD OF ADVENTURES (Large | Small) ---------- */
 let WORLD_SUBTAB = 'large';
 const WORLD_LARGE_SLIDES = 16; // pitch deck pages in world-adventures/large/s-01.jpg ... s-16.jpg
+function _worldDeckHtml(kind, title, subtitle, pdfName){
+  const slides = Array.from({length:WORLD_LARGE_SLIDES},(_,i)=>{
+    const n = String(i+1).padStart(2,'0');
+    return `<a href="world-adventures/${kind}/s-${n}.jpg" target="_blank" style="display:block;margin-bottom:14px;"><img src="world-adventures/${kind}/s-${n}.jpg" alt="Slide ${i+1}" loading="lazy" style="width:100%;display:block;border-radius:10px;border:1px solid var(--border);box-shadow:0 2px 8px rgba(0,0,0,.12);"></a>`;
+  }).join('');
+  return `<div class="card" style="max-width:1100px;">
+    <h2>${title}</h2>
+    <div class="sub">${subtitle} Tap a slide to open it full size.</div>
+    <div style="margin:10px 0 14px;"><a class="btn" href="world-adventures/${kind}/${pdfName}" download="${pdfName}" style="text-decoration:none;display:inline-block;">Download PDF</a></div>
+    ${slides}
+  </div>`;
+}
 function renderWorldAdventures(){
   if(!['large','small'].includes(WORLD_SUBTAB)) WORLD_SUBTAB='large';
   const nav = `<div style="display:flex;gap:8px;margin-bottom:14px;">${[['large','Large'],['small','Small']].map(([k,l])=>`<button onclick="WORLD_SUBTAB='${k}';showTab('entertainment')" style="padding:7px 22px;background:${WORLD_SUBTAB===k?'var(--green-dark)':'#fff'};color:${WORLD_SUBTAB===k?'#fff':'var(--green-dark)'};border:2px solid var(--green-dark);border-radius:20px;cursor:pointer;font-size:14px;font-weight:700;">${l}</button>`).join('')}</div>`;
-  if(WORLD_SUBTAB==='small') return nav + renderEntertainmentNotesPage('worldAdventuresSmall','Small');
-  const slides = Array.from({length:WORLD_LARGE_SLIDES},(_,i)=>{
-    const n = String(i+1).padStart(2,'0');
-    return `<a href="world-adventures/large/s-${n}.jpg" target="_blank" style="display:block;margin-bottom:14px;"><img src="world-adventures/large/s-${n}.jpg" alt="Slide ${i+1}" loading="lazy" style="width:100%;display:block;border-radius:10px;border:1px solid var(--border);box-shadow:0 2px 8px rgba(0,0,0,.12);"></a>`;
-  }).join('');
-  return nav + `<div class="card" style="max-width:1100px;">
-    <h2>World Of Adventures &mdash; Large</h2>
-    <div class="sub">MTK Entertainment Pitch Deck, September 2026. Tap a slide to open it full size.</div>
-    <div style="margin:10px 0 14px;"><a class="btn" href="world-adventures/large/MTK_Entertainment_Pitch_Deck_September_2026.pdf" download="MTK_Entertainment_Pitch_Deck_September_2026.pdf" style="text-decoration:none;display:inline-block;">Download PDF</a></div>
-    ${slides}
-  </div>`;
+  if(WORLD_SUBTAB==='small') return nav + _worldDeckHtml('small','World Of Adventures &mdash; Small','MTK Entertainment Pitch Deck, December 2026.','MTK_Entertainment_Pitch_Deck_December_2026.pdf');
+  return nav + _worldDeckHtml('large','World Of Adventures &mdash; Large','MTK Entertainment Pitch Deck, September 2026.','MTK_Entertainment_Pitch_Deck_September_2026.pdf');
 }
 function renderWildlifeBook(){
   const img = (src, alt, max) => `<img src="wildlife-book/${src}" alt="${alt}" loading="lazy" style="width:100%;max-width:${max}px;display:block;border-radius:12px;border:1px solid var(--border);box-shadow:0 2px 8px rgba(0,0,0,.12);">`;
