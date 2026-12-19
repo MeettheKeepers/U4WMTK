@@ -13179,7 +13179,7 @@ function renderEntertainmentNotesPage(key, title){
   </div>`;
 }
 /* ---------- CHARACTERS gallery (photo + editable name) ---------- */
-const CHARACTER_DEFAULTS = ['character-1.png','character-2.png','character-3.png','character-4.png','character-5.png','character-6.png','character-7.png','character-8.png'];
+const CHARACTER_DEFAULTS = ['character-1.png','character-2.png','character-3.png','character-4.png','character-5.png','character-6.png','character-7.png','character-8.png','character-9.png'];
 function _charItems(){
   const pg = _entPageGet('characters');
   if(!Array.isArray(pg.items)) pg.items = CHARACTER_DEFAULTS.map(f=>({file:f, name:''}));
@@ -13257,6 +13257,21 @@ function renderWorldAdventures(){
     ${slides}
   </div>`;
 }
+function renderWildlifeBook(){
+  const img = (src, alt, max) => `<img src="wildlife-book/${src}" alt="${alt}" loading="lazy" style="width:100%;max-width:${max}px;display:block;border-radius:12px;border:1px solid var(--border);box-shadow:0 2px 8px rgba(0,0,0,.12);">`;
+  const notes = _entPageGet('wildlifeBook').notes;
+  return `<div class="card">
+    <h2>The Keepers Wildlife Adventures &mdash; Published</h2>
+    <div class="sub">Our published book: Hide And Seek.</div>
+    ${img('published-hide-and-seek.jpg','The Keepers Wildlife Adventures: Hide And Seek',500)}
+  </div>
+  <div class="card">
+    <h2>Future Series Plan</h2>
+    <div class="sub">The planned series of books.</div>
+    ${img('future-series-plan.jpg','The Keepers Wildlife Adventures future series plan',700)}
+  </div>
+  ${(isManagerLogin() || notes) ? renderEntertainmentNotesPage('wildlifeBook','Notes') : ''}`;
+}
 function renderAnimalQuest(){
   return `<div class="card" style="max-width:640px;">
     <h2>The Keepers Animal Quest App</h2>
@@ -13273,7 +13288,7 @@ function renderEntertainment(){
   const nav = `<div style="display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap;">${tabs.map(t=>`<button onclick="ENT_SUBTAB='${t.id}';showTab('entertainment')" style="padding:9px 22px;background:${ENT_SUBTAB===t.id?'#2d4a2d':'#e8ede8'};color:${ENT_SUBTAB===t.id?'#fff':'#444'};border:none;border-radius:8px;cursor:pointer;font-size:14px;font-weight:600;">${t.label}</button>`).join('')}</div>`;
   let body;
   if(ENT_SUBTAB==='wildlife-show') body = renderWildlifeShow();
-  else if(ENT_SUBTAB==='wildlife-book') body = renderEntertainmentNotesPage('wildlifeBook','Wildlife Adventures Book');
+  else if(ENT_SUBTAB==='wildlife-book') body = renderWildlifeBook();
   else if(ENT_SUBTAB==='animal-quest') body = renderAnimalQuest();
   else if(ENT_SUBTAB==='characters') body = renderCharactersPage();
   else if(ENT_SUBTAB==='world-adventures') body = renderWorldAdventures();
