@@ -13179,10 +13179,11 @@ function renderEntertainmentNotesPage(key, title){
   </div>`;
 }
 /* ---------- CHARACTERS gallery (photo + editable name) ---------- */
-const CHARACTER_DEFAULTS = ['character-1.png','character-2.png','character-3.png','character-4.png','character-5.png','character-6.png','character-7.jpg','character-8.jpg'];
+const CHARACTER_DEFAULTS = ['character-1.png','character-2.png','character-3.png','character-4.png','character-5.png','character-6.png','character-7.png','character-8.png'];
 function _charItems(){
   const pg = _entPageGet('characters');
   if(!Array.isArray(pg.items)) pg.items = CHARACTER_DEFAULTS.map(f=>({file:f, name:''}));
+  pg.items.forEach(it=>{ if(it.file==='character-7.jpg') it.file='character-7.png'; if(it.file==='character-8.jpg') it.file='character-8.png'; }); // backgrounds removed
   return pg.items;
 }
 function saveCharacterName(i, val){ const it=_charItems()[i]; if(!it) return; it.name = val; saveData(); }
