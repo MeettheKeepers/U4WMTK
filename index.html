@@ -2438,7 +2438,7 @@ function showTab(id){
   // Inventory and Vehicles live inside Facilities & Equipment
   if(id==='inventory'||id==='vehicles'){ FAC_SUBTAB=id; id='facilities'; }
   // Wildlife Show, MTK Racing, Characters, World of Adventures live inside MTK Entertainment
-  if(['wildlife-show','wildlife-book','mtk-racing','characters','world-adventures'].includes(id)){ ENT_SUBTAB=id; id='entertainment'; }
+  if(['wildlife-show','wildlife-book','mtk-racing','characters','world-adventures','animal-quest'].includes(id)){ ENT_SUBTAB=id; id='entertainment'; }
   // Keepers Song lives in a collapsed menu at the top of Shows
   if(id==='keepers-song'){ KEEPERS_SONG_OPEN=true; id='shows'; }
   // Family Fun Fest lives in the Owner/Manager tab (owners and managers only)
@@ -13257,16 +13257,24 @@ function renderWorldAdventures(){
     ${slides}
   </div>`;
 }
+function renderAnimalQuest(){
+  return `<div class="card" style="max-width:640px;">
+    <h2>The Keepers Animal Quest App</h2>
+    <div style="margin:10px 0 16px;"><a class="btn" href="https://meetthekeepers.ca" target="_blank" rel="noopener" style="text-decoration:none;display:inline-block;">Open the Animal Quest App &rarr; meetthekeepers.ca</a></div>
+    <img src="animal-quest/app-home.jpg" alt="The Keepers Animal Quest App home page" loading="lazy" style="width:100%;display:block;border-radius:12px;border:1px solid var(--border);box-shadow:0 2px 8px rgba(0,0,0,.12);">
+  </div>`;
+}
 function renderEntertainment(){
   const tabs = [];
   tabs.push({id:'mtk-racing',label:'MTK Racing'},{id:'characters',label:'Characters'});
   if(isManagerLogin() || hasWildlifeShowAccess()) tabs.push({id:'wildlife-show',label:'Wildlife Adventures Show'});
-  tabs.push({id:'wildlife-book',label:'Wildlife Adventures Book'},{id:'world-adventures',label:'World Of Adventures'});
+  tabs.push({id:'wildlife-book',label:'Wildlife Adventures Book'},{id:'world-adventures',label:'World Of Adventures'},{id:'animal-quest',label:'Animal Quest App'});
   if(!tabs.find(t=>t.id===ENT_SUBTAB)) ENT_SUBTAB = tabs[0].id;
   const nav = `<div style="display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap;">${tabs.map(t=>`<button onclick="ENT_SUBTAB='${t.id}';showTab('entertainment')" style="padding:9px 22px;background:${ENT_SUBTAB===t.id?'#2d4a2d':'#e8ede8'};color:${ENT_SUBTAB===t.id?'#fff':'#444'};border:none;border-radius:8px;cursor:pointer;font-size:14px;font-weight:600;">${t.label}</button>`).join('')}</div>`;
   let body;
   if(ENT_SUBTAB==='wildlife-show') body = renderWildlifeShow();
   else if(ENT_SUBTAB==='wildlife-book') body = renderEntertainmentNotesPage('wildlifeBook','Wildlife Adventures Book');
+  else if(ENT_SUBTAB==='animal-quest') body = renderAnimalQuest();
   else if(ENT_SUBTAB==='characters') body = renderCharactersPage();
   else if(ENT_SUBTAB==='world-adventures') body = renderWorldAdventures();
   else body = renderMtkRacing();
