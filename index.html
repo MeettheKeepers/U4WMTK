@@ -14042,6 +14042,17 @@ function habitatDisplayName(h){
   const code = _habCode(h);
   return code ? `${code} - ${body}` : body;
 }
+// Label for habitat pickers: code + species with each animal's name, e.g. "R13 - Green Iguana (Biggie) / Red Footed Tortoise (Te'Ka)".
+function habitatPickerLabel(h){
+  if(!h) return '';
+  const occ = _habOccupants(h.cardId);
+  if(!occ.length) return (h.cardTitle||h.cardId)+' \u2014 empty';
+  const order = [], by = {};
+  occ.forEach(a=>{ const sp=(a.species||'').trim()||'Animal'; if(!by[sp]){ by[sp]=[]; order.push(sp); } by[sp].push(a.name); });
+  const body = order.map(sp=>`${sp} (${by[sp].join('/')})`).join(' / ');
+  const code = _habCode(h);
+  return code ? `${code} - ${body}` : body;
+}
 function syncHabitatGroupNames(){
   if(!_habLinkOn() || !_habAutoOn() || !DATA || !Array.isArray(DATA.habitats) || !Array.isArray(DATA.taskGroups)) return false;
   let changed = false;
@@ -14254,7 +14265,7 @@ function renderAnimalManagerCard(a){
       <div class="field-block">
         <label>Habitat Card</label>
         <select onchange="reassignAnimalCard(${a.id}, this.value)">
-          ${(DATA.habitats||[]).map(h=>`<option value="${esc(h.cardId)}"${h.cardId===a.cardId?' selected':''}>${esc(h.cardTitle)} (${esc(h.cardId)})</option>`).join('')}
+          ${(DATA.habitats||[]).map(h=>`<option value="${esc(h.cardId)}"${h.cardId===a.cardId?' selected':''}>${esc(habitatPickerLabel(h))}</option>`).join('')}
         </select>
         ${(()=>{ if(!_habLinkOn()) return ''; const hb=(DATA.habitats||[]).find(h=>h.cardId===a.cardId); const lg=_habGroup(hb); if(!lg) return '<div class="sub" style="margin-top:4px;">No task group linked to this habitat yet.</div>'; const n=(DATA.tasks||[]).filter(t=>t.group===lg.id&&!t.archived).length; return `<div class="sub" style="margin-top:4px;">Daily tasks follow this habitat: <strong>${esc(lg.name)}</strong> (${n} task${n!==1?'s':''}). Changing the habitat moves this animal to that task group.</div>`; })()}
       </div>
