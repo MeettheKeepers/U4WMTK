@@ -13256,9 +13256,9 @@ function _worldDeckHtml(kind, title, subtitle, pdfName){
 }
 function renderWorldAdventures(){
   if(!['large','small'].includes(WORLD_SUBTAB)) WORLD_SUBTAB='large';
-  const nav = `<div style="display:flex;gap:8px;margin-bottom:14px;">${[['large','Large'],['small','Small']].map(([k,l])=>`<button onclick="WORLD_SUBTAB='${k}';showTab('entertainment')" style="padding:7px 22px;background:${WORLD_SUBTAB===k?'var(--green-dark)':'#fff'};color:${WORLD_SUBTAB===k?'#fff':'var(--green-dark)'};border:2px solid var(--green-dark);border-radius:20px;cursor:pointer;font-size:14px;font-weight:700;">${l}</button>`).join('')}</div>`;
-  if(WORLD_SUBTAB==='small') return nav + _worldDeckHtml('small','World Of Adventures &mdash; Small','MTK Entertainment Pitch Deck, December 2026.','MTK_Entertainment_Pitch_Deck_December_2026.pdf');
-  return nav + _worldDeckHtml('large','World Of Adventures &mdash; Large','MTK Entertainment Pitch Deck, September 2026.','MTK_Entertainment_Pitch_Deck_September_2026.pdf');
+  const nav = `<div style="display:flex;gap:8px;margin-bottom:14px;">${[['large','100k sq ft'],['small','30k sq ft']].map(([k,l])=>`<button onclick="WORLD_SUBTAB='${k}';showTab('entertainment')" style="padding:7px 22px;background:${WORLD_SUBTAB===k?'var(--green-dark)':'#fff'};color:${WORLD_SUBTAB===k?'#fff':'var(--green-dark)'};border:2px solid var(--green-dark);border-radius:20px;cursor:pointer;font-size:14px;font-weight:700;">${l}</button>`).join('')}</div>`;
+  if(WORLD_SUBTAB==='small') return nav + _worldDeckHtml('small','World Of Adventures &mdash; 30k sq ft','MTK Entertainment Pitch Deck, Canada Expansion.','MTK_Entertainment_Pitch_Deck_Canada_Expansion.pdf');
+  return nav + _worldDeckHtml('large','World Of Adventures &mdash; 100k sq ft','MTK Entertainment Pitch Deck, September 2026.','MTK_Entertainment_Pitch_Deck_September_2026.pdf');
 }
 function renderWildlifeBook(){
   const img = (src, alt, max) => `<img src="wildlife-book/${src}" alt="${alt}" loading="lazy" style="width:100%;max-width:${max}px;display:block;border-radius:12px;border:1px solid var(--border);box-shadow:0 2px 8px rgba(0,0,0,.12);">`;
