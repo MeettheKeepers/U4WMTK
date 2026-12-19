@@ -1059,6 +1059,7 @@ function normalizeData(d){
   if(!Array.isArray(d.personal.mainCalEvents)) d.personal.mainCalEvents = [];
   if(!Array.isArray(d.otherEvents)) d.otherEvents = [];
   if(!Array.isArray(d.u4wVolunteers)) d.u4wVolunteers = [];
+  (d.tasks||[]).forEach(t=>{ if(t.assignedVolunteer===undefined) t.assignedVolunteer=''; });
   (d.personal.events||[]).forEach(ev=>{ if(ev.includeJanie===undefined) ev.includeJanie=false; });
   if(!Array.isArray(d.personal.yearlyBirthdays)) d.personal.yearlyBirthdays = [
     {id:1,name:'Leo',mmdd:'02-28',birthYear:2023},
@@ -6904,7 +6905,7 @@ function renderStaffFileReadOnly(m){
   return `
     <div class="card">
       <button class="btn-ghost" onclick="closeStaffFilePreview()">← Back to Team Directory</button>
-      <h2>${esc(m.name)} — Employee File</h2>
+      <h2>${esc(m.name)} — ${m.role==='Volunteer'?'Volunteer File':'Employee File'}</h2>
       <div class="sub">${esc(m.role)} · ${esc(m.biz)}</div>
       <div class="sub" style="margin-top:6px;font-style:italic;color:var(--gray);">Viewing as ${esc(m.name)} sees it (read-only preview)</div>
     </div>
@@ -6916,15 +6917,15 @@ function renderStaffFileReadOnly(m){
       </table>
     </div>
     <div class="card">
-      <h2>Employee File</h2>
+      <h2>${m.role==='Volunteer'?'Volunteer File':'Employee File'}</h2>
       <div class="sub">This is what ${esc(m.name)} sees — read-only.</div>
-      <div class="field-block"><label>Start Date</label><div>${m.startDate ? fmtShortDate(m.startDate) : '—'}${m.startDate ? (()=>{ const s=new Date(m.startDate),n=new Date(); let y=n.getFullYear()-s.getFullYear(),mo=n.getMonth()-s.getMonth(); if(mo<0){y--;mo+=12;} return ` <span style="color:var(--gray);font-size:13px;">(${y>0?y+' yr'+(y!==1?'s':'')+(mo>0?', ':''):''}${mo>0?mo+' mo':''}${y===0&&mo===0?'< 1 mo':''})</span>`; })() : ''}</div></div>
+      <div class="field-block"><label>${m.role==='Volunteer'?'Volunteer Start Date':'Start Date'}</label><div>${m.startDate ? fmtShortDate(m.startDate) : '—'}${m.startDate ? (()=>{ const s=new Date(m.startDate),n=new Date(); let y=n.getFullYear()-s.getFullYear(),mo=n.getMonth()-s.getMonth(); if(mo<0){y--;mo+=12;} return ` <span style="color:var(--gray);font-size:13px;">(${y>0?y+' yr'+(y!==1?'s':'')+(mo>0?', ':''):''}${mo>0?mo+' mo':''}${y===0&&mo===0?'< 1 mo':''})</span>`; })() : ''}</div></div>
       ${m.endDate ? `<div class="field-block"><label>End Date</label><div>${fmtShortDate(m.endDate)}</div></div>` : ''}
       <div class="field-block"><label>Birthday</label><div>${m.birthday ? fmtShortDate(m.birthday) : '—'}</div></div>
       <div class="field-block"><label>Emergency Contact Name</label><div>${m.emergencyName || '—'}</div></div>
       <div class="field-block"><label>Emergency Contact Phone</label><div>${m.emergencyPhone || '—'}</div></div>
       <div class="field-block"><label>Relationship</label><div>${m.emergencyRelation || '—'}</div></div>
-      <div class="field-block"><label>Social Insurance Number (SIN)</label><div>${sinFieldHtml(m.id, m.sin||'')}</div></div>
+      ${m.role==='Volunteer' ? '' : `<div class="field-block"><label>Social Insurance Number (SIN)</label><div>${sinFieldHtml(m.id, m.sin||'')}</div></div>`}
     </div>
     <div class="card">
       <h2>Vulnerable Sector Check (VSC)</h2>
@@ -6960,6 +6961,7 @@ function renderStaffFileReadOnly(m){
         ${incidents.map(i=>`<tr><td>${i.date}</td><td>${i.desc}</td><td>${i.severity}</td><td>${i.status}</td></tr>`).join('')}
       </table>` : '<div class="empty">No incidents on file.</div>'}
     </div>
+    ${m.role==='Volunteer' ? '' : `
     <div class="card">
       <h2>Quiz</h2>
       ${(()=>{
@@ -6981,6 +6983,7 @@ function renderStaffFileReadOnly(m){
           </table>` : ''}`;
       })()}
     </div>
+    `}
     <div class="card">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
         <div>
@@ -7531,12 +7534,12 @@ function renderTeam(){
       </table>
     </div>
     <div class="card">
-      <h2>My Employee File</h2>
-      <div class="sub" style="margin-bottom:12px;">You can update your contact information, birthday, and emergency contact below. Start date and hourly rate are managed by your employer.</div>
-      <div style="font-weight:600;font-size:13px;color:var(--text-light);margin:10px 0 6px;text-transform:uppercase;letter-spacing:.4px;">Employment</div>
-      <div class="field-block"><label>Start Date</label><div>${me.startDate ? fmtShortDate(me.startDate) : '—'}${me.startDate ? (()=>{ const s=new Date(me.startDate),n=new Date(); let y=n.getFullYear()-s.getFullYear(),m=n.getMonth()-s.getMonth(); if(m<0){y--;m+=12;} return ` <span style="color:var(--gray);font-size:13px;">(${y>0?y+' yr'+(y!==1?'s':'')+(m>0?', ':''):''}${m>0?m+' mo':''}${y===0&&m===0?'< 1 mo':''})</span>`; })() : ''}</div></div>
+      <h2>${me.role==='Volunteer'?'My Volunteer File':'My Employee File'}</h2>
+      <div class="sub" style="margin-bottom:12px;">You can update your contact information, birthday, and emergency contact below. ${me.role==='Volunteer'?'Your volunteer start date is managed by the centre.':'Start date and hourly rate are managed by your employer.'}</div>
+      <div style="font-weight:600;font-size:13px;color:var(--text-light);margin:10px 0 6px;text-transform:uppercase;letter-spacing:.4px;">${me.role==='Volunteer'?'Volunteering':'Employment'}</div>
+      <div class="field-block"><label>${me.role==='Volunteer'?'Volunteer Start Date':'Start Date'}</label><div>${me.startDate ? fmtShortDate(me.startDate) : '—'}${me.startDate ? (()=>{ const s=new Date(me.startDate),n=new Date(); let y=n.getFullYear()-s.getFullYear(),m=n.getMonth()-s.getMonth(); if(m<0){y--;m+=12;} return ` <span style="color:var(--gray);font-size:13px;">(${y>0?y+' yr'+(y!==1?'s':'')+(m>0?', ':''):''}${m>0?m+' mo':''}${y===0&&m===0?'< 1 mo':''})</span>`; })() : ''}</div></div>
       ${me.endDate ? `<div class="field-block"><label>End Date</label><div>${fmtShortDate(me.endDate)}</div></div>` : ''}
-      <div class="field-block"><label>Hourly Rate</label><div>${me.hourlyRate ? '$'+parseFloat(me.hourlyRate).toFixed(2)+'/hr' : '—'}</div></div>
+      ${me.role==='Volunteer' ? '' : `<div class="field-block"><label>Hourly Rate</label><div>${me.hourlyRate ? '$'+parseFloat(me.hourlyRate).toFixed(2)+'/hr' : '—'}</div></div>`}
       <div style="font-weight:600;font-size:13px;color:var(--text-light);margin:14px 0 6px;text-transform:uppercase;letter-spacing:.4px;">Contact Information</div>
       <div class="field-block"><label>Phone</label><input type="tel" value="${esc(me.phone||'')}" placeholder="e.g. 905-555-1234" onchange="saveStaffField(${me.id},'phone',this.value)"></div>
       <div class="field-block"><label>Email</label><input type="email" value="${esc(me.email||'')}" placeholder="your@email.com" onchange="saveStaffField(${me.id},'email',this.value)"></div>
@@ -7546,6 +7549,7 @@ function renderTeam(){
       <div class="field-block"><label>Name</label><input type="text" value="${esc(me.emergencyName||'')}" placeholder="Full name" onchange="saveStaffField(${me.id},'emergencyName',this.value)"></div>
       <div class="field-block"><label>Phone</label><input type="tel" value="${esc(me.emergencyPhone||'')}" placeholder="e.g. 905-555-5678" onchange="saveStaffField(${me.id},'emergencyPhone',this.value)"></div>
       <div class="field-block"><label>Relationship</label><input type="text" value="${esc(me.emergencyRelation||'')}" placeholder="e.g. Parent, Spouse" onchange="saveStaffField(${me.id},'emergencyRelation',this.value)"></div>
+      ${me.role==='Volunteer' ? '' : `
       <div style="font-weight:600;font-size:13px;color:var(--text-light);margin:14px 0 6px;text-transform:uppercase;letter-spacing:.4px;">Payroll</div>
       <div class="field-block">
         <label>Social Insurance Number (SIN)</label>
@@ -7572,6 +7576,7 @@ function renderTeam(){
           <input type="file" id="dl-file-${me.id}-${side}" accept="image/*,application/pdf" style="display:none" onchange="uploadDlFile(${me.id},'${side}')">
         </div>`;
       }).join('')}
+      `}
       <div class="sub" style="margin-top:10px;font-style:italic;">Changes save automatically as you fill them in.</div>
     </div>
     <div class="card">
@@ -7591,6 +7596,7 @@ function renderTeam(){
           <tr><td>${i.date}</td><td>${i.desc}</td><td>${i.severity}</td><td>${i.status}</td></tr>`).join('')}
       </table>` : '<div class="empty">No incidents on file.</div>'}
     </div>
+    ${me.role==='Volunteer' ? '' : `
     <div class="card">
       <h2>My Quiz Results</h2>
       ${(()=>{
@@ -7612,6 +7618,7 @@ function renderTeam(){
           </table>` : ''}`;
       })()}
     </div>
+    `}
     <div class="card">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
         <div>
@@ -8346,6 +8353,7 @@ function renderVolunteerDashboard(){
     <div class="card">
       <h2>Tasks Today</h2>
       <div class="stat-row">
+        <div class="stat-box" style="border-left:4px solid #2a9aa4;"><div class="num" style="color:#0e6a72;">${todaysTasks.filter(x=>!x.done && _isAssignedToMe(x)).length}</div><div class="lbl">Assigned to you</div></div>
         <div class="stat-box"><div class="num">${todaysTasks.length-done}</div><div class="lbl">Outstanding</div></div>
         <div class="stat-box"><div class="num" style="color:#2a9d5c;">${done}</div><div class="lbl">Completed today</div></div>
       </div>
@@ -8841,15 +8849,16 @@ function renderTaskCard(t, num){
         <div style="flex:1;">
           <strong>${esc(t.name)}</strong>
           ${t.assignedTo ? `<span class="tag" style="margin-left:6px;">For ${esc(t.assignedTo)}</span>` : ''}
+          ${_taskVolunteer(t) ? `<span class="tag" style="margin-left:6px;background:#2a9aa4;color:#fff;">${_isAssignedToMe(t) ? 'Assigned to you' : 'Volunteer: '+esc(_taskVolunteer(t))}</span>` : ''}
           ${isCritical ? '<span class="tag" style="margin-left:6px;background:var(--red);color:#fff;">Critical</span>' : ''}
         </div>
       </div>
       <div class="task-row" style="margin-top:8px;gap:8px;flex-wrap:wrap;">
         <div style="display:flex;align-items:center;gap:6px;flex:1;min-width:160px;">
           <span style="font-size:13px;color:#888;white-space:nowrap;">Completed by:</span>
-          <span id="task-person-chip-${t.id}" onclick="toggleTaskPersonPicker(${t.id})"
-            style="cursor:pointer;background:#1a5a8a;color:#fff;border-radius:20px;padding:4px 12px;font-size:13px;font-weight:600;white-space:nowrap;border:2px solid #1a5a8a;">
-            ${TASK_SUBMIT_AS || (CURRENT_LOGIN ? CURRENT_LOGIN.name : '—')}
+          <span id="task-person-chip-${t.id}" ${getLoginLevel()==='volunteer'?'':`onclick="toggleTaskPersonPicker(${t.id})"`}
+            style="${getLoginLevel()==='volunteer'?'':'cursor:pointer;'}background:#1a5a8a;color:#fff;border-radius:20px;padding:4px 12px;font-size:13px;font-weight:600;white-space:nowrap;border:2px solid #1a5a8a;">
+            ${getLoginLevel()==='volunteer' ? esc(CURRENT_LOGIN.name) : (TASK_SUBMIT_AS || (CURRENT_LOGIN ? CURRENT_LOGIN.name : '—'))}
           </span>
           <select id="task-person-${t.id}" onchange="document.getElementById('task-person-chip-${t.id}').textContent=this.value;this.style.display='none';"
             style="display:none;font-size:13px;padding:3px 6px;border:1px solid var(--border);border-radius:6px;">
@@ -8859,6 +8868,7 @@ function renderTaskCard(t, num){
         <button class="btn-small" onclick="submitTask(${t.id})">Submit Task</button>
         <input type="text" id="task-notes-${t.id}" placeholder="Notes (optional)" style="flex:2;min-width:120px;">
       </div>
+      ${(()=>{ const sel=_volAssignSelectHtml(t.assignedVolunteer||'',`assignTaskToVolunteer(${t.id},this.value)`,'t'+t.id,true); return sel?`<div style="margin-top:8px;">${sel}${!t.assignedVolunteer&&_taskVolunteer(t)?' <span style="font-size:11px;color:#888;">(assigned through its group)</span>':''}</div>`:''; })()}
     </div>
   `;
 }
@@ -8933,7 +8943,7 @@ function getGroupStatus(gid){
   return 'grey';
 }
 function renderHabitatGroup(g){
-  const all = getGroupTasks(g.id);
+  const all = getGroupTasks(g.id).filter(t=>!_isAssignedToMe(t));   // volunteers see their own assigned tasks in the top card instead
   if(!all.length) return '';
   const status = getGroupStatus(g.id);
   const hasCritical = status === 'red';
@@ -8973,7 +8983,7 @@ function renderHabitatGroup(g){
     <div class="card" style="${cardStyle}">
       <div class="group-header" style="cursor:pointer;" onclick="toggleTaskGroup('${g.id}')">
         <h2>${isOpen?'▾':'▸'} ${statusIcon}${esc(g.name)}${dangerAnimals.length?` <span style="font-size:12px;font-weight:700;color:#b45309;background:#fef3c7;padding:2px 8px;border-radius:8px;vertical-align:middle;">&#9888; WATCH</span>`:''}</h2>
-        <span class="count-pill">${doneTasks.length}/${all.length}</span>
+        <span style="display:flex;align-items:center;gap:8px;">${g.assignedVolunteer ? `<span class="tag" style="background:#2a9aa4;color:#fff;">Volunteer: ${esc(g.assignedVolunteer)}</span>` : ''}${_volAssignSelectHtml(g.assignedVolunteer||'',`assignGroupToVolunteer('${g.id}',this.value)`,'g'+g.id,false)}<span class="count-pill">${doneTasks.length}/${all.length}</span></span>
       </div>
       ${dangerBanner}
       ${isOpen ? `
@@ -9020,6 +9030,58 @@ function renderMyRoadTasksCard(){
     </div>
   `;
 }
+/* ---------- Assign tasks to volunteers ---------- */
+function _volunteerNames(){
+  return (DATA.u4wVolunteers||[]).filter(v=>v.teamId).map(v=>_volTeamMember(v)).filter(m=>m && !m.archived).map(m=>m.name).sort((a,b)=>a.localeCompare(b));
+}
+function _taskVolunteer(t){
+  if(t.assignedVolunteer) return t.assignedVolunteer;
+  const g = (DATA.taskGroups||[]).find(x=>x.id===t.group);
+  return (g && g.assignedVolunteer) || '';
+}
+function _isAssignedToMe(t){
+  const me = CURRENT_LOGIN && CURRENT_LOGIN.name;
+  return !!me && getLoginLevel()==='volunteer' && _taskVolunteer(t)===me;
+}
+function assignTaskToVolunteer(taskId, name){
+  const t = DATA.tasks.find(x=>x.id===taskId); if(!t) return;
+  t.assignedVolunteer = name || '';
+  saveData(); showTab('tasks');
+}
+function assignGroupToVolunteer(groupId, name){
+  const g = (DATA.taskGroups||[]).find(x=>x.id===groupId); if(!g) return;
+  g.assignedVolunteer = name || '';
+  saveData(); showTab('tasks');
+}
+function _volAssignSelectHtml(current, onchangeFn, id, small){
+  const names = _volunteerNames();
+  if(!names.length || getLoginLevel()==='volunteer') return '';
+  return `<select onclick="event.stopPropagation()" onchange="event.stopPropagation();${onchangeFn}" title="Assign to a volunteer" style="font-size:${small?12:13}px;padding:3px 6px;border:1px solid ${current?'#2a9aa4':'var(--border)'};border-radius:6px;${current?'background:#e6f6f7;color:#0e6a72;font-weight:600;':''}">
+    <option value="">${small?'Assign to volunteer…':'Assign whole group to volunteer…'}</option>
+    ${names.map(n=>`<option value="${esc(n)}"${current===n?' selected':''}>${esc(n)}</option>`).join('')}
+    ${current?'<option value="">— Unassign —</option>':''}
+  </select>`;
+}
+function renderVolunteerAssignedCard(){
+  if(getLoginLevel()!=='volunteer') return '';
+  const mine = (DATA.tasks||[]).filter(t=>!t.archived && isTaskActiveToday(t) && _isAssignedToMe(t));
+  if(!mine.length) return '';
+  const groups = [...(DATA.taskGroups||[])].sort((a,b)=>a.order-b.order);
+  const ord = t=>{ const i=groups.findIndex(g=>g.id===t.group); return i<0?999:i; };
+  const sorted = mine.slice().sort((a,b)=>ord(a)-ord(b)||(a.groupOrder||999)-(b.groupOrder||999));
+  const active = sorted.filter(t=>!t.done), done = sorted.filter(t=>t.done);
+  return `
+    <div class="card" style="border:2px solid #2a9aa4;background:#f2fbfb;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;"><h2 style="margin:0;">Assigned to you</h2><span class="count-pill">${done.length}/${mine.length}</span></div>
+      <div class="sub" style="margin:4px 0 10px;">Tasks the team has asked you to take care of.</div>
+      ${active.map((t,i)=>renderTaskCard(t,i+1)).join('') || '<div class="empty">All your assigned tasks are done. Thank you!</div>'}
+      ${done.map(t=>`
+        <div class="completed-row">
+          <span class="check-icon"></span>
+          <div style="flex:1;"><strong>${esc(t.name)}</strong><div class="task-meta">By ${esc(t.completedBy)}${t.completedAt?' at '+fmtClockTime(t.completedAt):''}${t.notes?' • "'+esc(t.notes)+'"':''}</div></div>
+        </div>`).join('')}
+    </div>`;
+}
 function renderTasks(){
   const groups = [...(DATA.taskGroups||[])].sort((a,b)=>a.order-b.order);
   return `
@@ -9048,6 +9110,7 @@ function renderTasks(){
       </div>
     </div>
     ${renderMyRoadTasksCard()}
+    ${renderVolunteerAssignedCard()}
     ${groups.map(g=>renderHabitatGroup(g)).join('')}
   `;
 }
@@ -17684,17 +17747,17 @@ function renderEmployeeFile(m){
       <div class="sub" style="margin-top:2px;">${esc(m.role)} · ${esc(m.biz)}</div>
       <div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:10px;">
         <div class="field-block" style="flex:1;min-width:140px;">
-          <label>Start Date</label>
+          <label>${m.role==='Volunteer'?'Volunteer Start Date':'Start Date'}</label>
           <input type="date" value="${m.startDate||''}" onchange="updateTeamField(${m.id},'startDate',this.value)">
         </div>
         <div class="field-block" style="flex:1;min-width:140px;">
           <label>End Date <span style="font-weight:400;color:var(--gray);font-size:12px;">(leave blank if ongoing)</span></label>
           <input type="date" value="${m.endDate||''}" onchange="updateTeamField(${m.id},'endDate',this.value)">
         </div>
-        <div class="field-block" style="flex:1;min-width:140px;">
+        ${m.role==='Volunteer' ? '' : `<div class="field-block" style="flex:1;min-width:140px;">
           <label>Hourly Rate ($)</label>
           <input type="number" step="0.01" min="0" value="${m.hourlyRate||''}" placeholder="e.g. 17.00" onchange="updateTeamField(${m.id},'hourlyRate',this.value)">
-        </div>
+        </div>`}
         <div class="field-block" style="flex:1;min-width:140px;">
           <label>Last Login</label>
           <div style="padding-top:6px;color:var(--gray);font-size:13px;">${(()=>{ const lg=(DATA.logins||[]).find(l=>l.name===m.name); if(!lg||!lg.lastLogin) return 'Never'; const d=new Date(lg.lastLogin); return d.toLocaleDateString('en-CA',{month:'short',day:'numeric',year:'numeric'})+' '+d.toLocaleTimeString('en-CA',{hour:'numeric',minute:'2-digit',hour12:true}); })()}</div>
@@ -17767,6 +17830,7 @@ function renderEmployeeFile(m){
       <div class="field-block"><label>Phone</label><input type="text" value="${esc(m.emergencyPhone)}" onchange="saveStaffField(${m.id},'emergencyPhone',this.value)"></div>
       <div class="field-block"><label>Relationship</label><input type="text" value="${esc(m.emergencyRelation)}" onchange="saveStaffField(${m.id},'emergencyRelation',this.value)"></div>
     </div>
+    ${m.role==='Volunteer' ? '' : `
     <div class="card">
       <h2>Payroll</h2>
       <div class="field-block">
@@ -17780,6 +17844,7 @@ function renderEmployeeFile(m){
         <div class="sub" style="margin-top:6px;">Visible to managers and owners only. Never shown to the employee. Re-enters locked state on every page navigation.</div>
       </div>
     </div>
+    `}
     <div class="card">
       <h2>Vulnerable Sector Check (VSC)</h2>
       <div class="sub" style="margin-bottom:12px;">Visible to managers and owners only. Staff members do not see this section.</div>
@@ -17819,6 +17884,7 @@ function renderEmployeeFile(m){
       </div>` : ''}
     </div>
     ${renderContractManagerCard(m.id)}
+    ${m.role==='Volunteer' ? '' : `
     <div class="card">
       <h2>Driver's Licence</h2>
       <div class="sub" style="margin-bottom:16px;">Visible to managers and owners only. Upload front and back photos for insurance records.</div>
@@ -17843,6 +17909,7 @@ function renderEmployeeFile(m){
         </div>`;
       }).join('')}
     </div>
+    `}
     <div class="card">
       <h2>Write-Ups</h2>
       <div class="sub">Disciplinary notes and write-ups on file for ${m.name}.</div>
