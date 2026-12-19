@@ -8966,7 +8966,9 @@ function renderHabitatGroup(g){
   // so we match by checking if the animal's name or habitat card title appears
   // in the task group's display name.
   const _gn = g.name.toLowerCase();
-  const dangerAnimals = (DATA.animals||[]).filter(a=>{
+  const _linkedHab = _habLinkOn() ? _habitatForGroup(g.id) : null;
+  const _linkedAnimals = _linkedHab ? _habOccupants(_linkedHab.cardId) : null;
+  const dangerAnimals = _linkedAnimals ? _linkedAnimals.filter(a=>a.dangerous) : (DATA.animals||[]).filter(a=>{
     if(a.archived || !a.dangerous) return false;
     if(_gn.includes(a.name.toLowerCase())) return true;
     const hab = (DATA.habitats||[]).find(h=>h.cardId===a.cardId);
@@ -8983,6 +8985,7 @@ function renderHabitatGroup(g){
     <div class="card" style="${cardStyle}">
       <div class="group-header" style="cursor:pointer;" onclick="toggleTaskGroup('${g.id}')">
         <h2>${isOpen?'▾':'▸'} ${statusIcon}${esc(g.name)}${dangerAnimals.length?` <span style="font-size:12px;font-weight:700;color:#b45309;background:#fef3c7;padding:2px 8px;border-radius:8px;vertical-align:middle;">&#9888; WATCH</span>`:''}</h2>
+        ${_linkedAnimals && _linkedAnimals.length ? `<span style="font-size:12px;color:var(--text-light);font-weight:500;flex:1;margin-left:10px;">${_linkedAnimals.map(a=>esc(a.name)).join(' · ')}</span>` : ''}
         <span style="display:flex;align-items:center;gap:8px;">${g.assignedVolunteer ? `<span class="tag" style="background:#2a9aa4;color:#fff;">Volunteer: ${esc(g.assignedVolunteer)}</span>` : ''}${_volAssignSelectHtml(g.assignedVolunteer||'',`assignGroupToVolunteer('${g.id}',this.value)`,'g'+g.id,false)}<span class="count-pill">${doneTasks.length}/${all.length}</span></span>
       </div>
       ${dangerBanner}
@@ -9082,14 +9085,80 @@ function renderVolunteerAssignedCard(){
         </div>`).join('')}
     </div>`;
 }
+/* ---------- Tasks: habitat grid view (same look as the Animals tab) ---------- */
+let TASK_VIEW = (function(){ try{ return localStorage.getItem('taskView')==='list' ? 'list' : 'grid'; }catch(e){ return 'grid'; } })();
+let TASK_GRID_SELECTED = null;
+function setTaskView(v){ TASK_VIEW = (v==='list') ? 'list' : 'grid'; TASK_GRID_SELECTED = null; try{ localStorage.setItem('taskView', TASK_VIEW); }catch(e){} showTab('tasks'); }
+function selectTaskGridGroup(gid){
+  TASK_GRID_SELECTED = (TASK_GRID_SELECTED===gid) ? null : gid;
+  if(TASK_GRID_SELECTED) TASK_GROUPS_OPEN[gid] = true;
+  showTab('tasks');
+}
+function _groupDangerAnimals(g){
+  const hab = _habLinkOn() ? _habitatForGroup(g.id) : null;
+  if(hab) return _habOccupants(hab.cardId).filter(a=>a.dangerous);
+  const gn = g.name.toLowerCase();
+  return (DATA.animals||[]).filter(a=>{
+    if(a.archived || !a.dangerous) return false;
+    if(gn.includes(a.name.toLowerCase())) return true;
+    const h2 = (DATA.habitats||[]).find(h=>h.cardId===a.cardId);
+    return !!(h2 && h2.cardTitle && h2.cardTitle.toLowerCase().split(/[\s\/]+/).filter(w=>w.length>=4).some(w=>gn.includes(w)));
+  });
+}
+function renderTaskGrid(groups){
+  const myCards = groups.map(g=>{
+    const all = getGroupTasks(g.id).filter(t=>!_isAssignedToMe(t));
+    if(!all.length) return '';
+    const status = getGroupStatus(g.id);
+    const critical = status==='red';
+    const danger = _groupDangerAnimals(g);
+    const hab = _habLinkOn() ? _habitatForGroup(g.id) : null;
+    const animals = hab ? _habOccupants(hab.cardId) : [];
+    const done = all.filter(t=>t.done).length;
+    // red = critical task, yellow = warning about an animal here, green = all done
+    let bg = '#fff', border = 'var(--border)';
+    if(critical){ bg = '#fde8e8'; border = 'var(--red)'; }
+    else if(danger.length){ bg = '#fff8d6'; border = '#e0b100'; }
+    else if(status==='green'){ bg = '#e6f5ec'; border = '#2a9d5c'; }
+    const sel = TASK_GRID_SELECTED===g.id;
+    const pill = (txt, extra)=>`<span class="animal-count-pill" style="${extra||''}">${txt}</span>`;
+    const taskRows = all.map(t=>{
+      const crit = !t.done && (t.missedDate || t.critical);
+      return `<div style="display:flex;align-items:center;gap:8px;padding:4px 0;font-size:14px;${t.done?'color:#777;text-decoration:line-through;':''}">
+        <span style="width:16px;text-align:center;font-weight:800;color:${t.done?'#2a9d5c':crit?'var(--red)':'#bbb'};">${t.done?'\u2713':crit?'!':'\u25CB'}</span>
+        <span style="flex:1;${crit?'font-weight:700;color:var(--red);':''}">${esc(t.name)}</span>
+        ${_taskVolunteer(t)?`<span style="font-size:10px;background:#2a9aa4;color:#fff;border-radius:8px;padding:1px 6px;white-space:nowrap;">${esc(_taskVolunteer(t))}</span>`:''}
+      </div>`;
+    }).join('');
+    return `<div class="animal-card" onclick="selectTaskGridGroup('${g.id}')" style="cursor:pointer;background:${bg};border:${sel?'3px':'2px'} solid ${sel?'var(--green-dark)':border};">
+      <div class="animal-card-top">
+        <h3>${esc(g.name)}</h3>
+        <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+          ${hab ? pill(animals.length+' animal'+(animals.length!==1?'s':'')) : ''}
+          ${pill(done+'/'+all.length+' task'+(all.length!==1?'s':''), critical?'background:var(--red);color:#fff;':'')}
+        </span>
+      </div>
+      ${animals.length ? `<div style="font-size:13px;color:var(--text-light);margin:-4px 0 8px;">${animals.map(a=>esc(a.name)).join(' \u00B7 ')}</div>` : ''}
+      ${danger.length ? `<div style="font-size:12px;font-weight:700;color:#92400e;margin-bottom:6px;">&#9888; WATCH: ${danger.map(a=>esc(a.name)).join(', ')}</div>` : ''}
+      <div style="border-top:1px solid rgba(0,0,0,.08);padding-top:6px;">${taskRows}</div>
+    </div>`;
+  }).join('');
+  const selGroup = TASK_GRID_SELECTED ? groups.find(g=>g.id===TASK_GRID_SELECTED) : null;
+  const detail = selGroup ? `<div style="margin-top:14px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><span style="font-size:13px;font-weight:700;color:var(--text-light);">Submit tasks for this habitat</span><button class="btn-ghost" onclick="selectTaskGridGroup('${selGroup.id}')">&#10005; Close</button></div>${renderHabitatGroup(selGroup)}</div>` : '';
+  return `${detail}<div class="animal-grid">${myCards || '<div class="empty">No tasks today.</div>'}</div>`;
+}
 function renderTasks(){
   const groups = [...(DATA.taskGroups||[])].sort((a,b)=>a.order-b.order);
   return `
     <div class="card">
       <h2>Tasks</h2>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px;">
-        <button class="btn-ghost" onclick="setAllTaskGroups(true)">Expand All</button>
-        <button class="btn-ghost" onclick="setAllTaskGroups(false)">Collapse All</button>
+        <span style="display:inline-flex;border:2px solid var(--green-dark);border-radius:20px;overflow:hidden;">
+          <button onclick="setTaskView('grid')" style="padding:5px 14px;border:none;cursor:pointer;font-size:13px;font-weight:700;background:${TASK_VIEW==='grid'?'var(--green-dark)':'#fff'};color:${TASK_VIEW==='grid'?'#fff':'var(--green-dark)'};">Grid</button>
+          <button onclick="setTaskView('list')" style="padding:5px 14px;border:none;cursor:pointer;font-size:13px;font-weight:700;background:${TASK_VIEW==='list'?'var(--green-dark)':'#fff'};color:${TASK_VIEW==='list'?'#fff':'var(--green-dark)'};">List</button>
+        </span>
+        ${TASK_VIEW==='list' ? `<button class="btn-ghost" onclick="setAllTaskGroups(true)">Expand All</button>
+        <button class="btn-ghost" onclick="setAllTaskGroups(false)">Collapse All</button>` : ''}
         ${isManagerLogin() ? `
         <div style="display:flex;align-items:center;gap:6px;margin-left:8px;">
           <span style="font-size:13px;color:#888;">Submitting as:</span>
@@ -9111,7 +9180,7 @@ function renderTasks(){
     </div>
     ${renderMyRoadTasksCard()}
     ${renderVolunteerAssignedCard()}
-    ${groups.map(g=>renderHabitatGroup(g)).join('')}
+    ${TASK_VIEW==='grid' ? renderTaskGrid(groups) : groups.map(g=>renderHabitatGroup(g)).join('')}
   `;
 }
 
@@ -13928,10 +13997,72 @@ function saveAnimalCard(id){
   a._updatedAt = Date.now(); // timestamp used by mergeAnimals to protect recent edits during cloud sync
   saveData();
 }
+/* ---------- Habitat <-> Task group link (can be switched off: DATA.habitatTaskLink === false) ---------- */
+function _habLinkOn(){ return DATA.habitatTaskLink !== false; }
+function setHabitatTaskLink(on){ DATA.habitatTaskLink = !!on; saveData(); showTab('manager'); }
+function _habGroup(h){ return (h && h.taskGroupId) ? (DATA.taskGroups||[]).find(g=>g.id===h.taskGroupId) || null : null; }
+function _habitatForGroup(gid){ return (DATA.habitats||[]).find(h=>h.taskGroupId===gid) || null; }
+function _habOccupants(cardId){ return (DATA.animals||[]).filter(a=>!a.archived && a.cardId===cardId); }
+function _normHab(str){ return String(str||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim(); }
+function _newGroupId(){ return 'grp_' + Date.now() + '_' + Math.floor(Math.random()*1000); }
+function _createTaskGroup(name){
+  if(!DATA.taskGroups) DATA.taskGroups = [];
+  const maxOrder = DATA.taskGroups.length ? Math.max(...DATA.taskGroups.map(g=>g.order||0)) : -1;
+  const g = { id:_newGroupId(), name, order:maxOrder+1 };
+  DATA.taskGroups.push(g);
+  return g;
+}
+function _cloneGroupTasks(fromGid, toGid){
+  const src = (DATA.tasks||[]).filter(t=>t.group===fromGid && !t.archived).sort((a,b)=>(a.groupOrder||999)-(b.groupOrder||999));
+  let n = 0;
+  src.forEach(t=>{
+    const c = JSON.parse(JSON.stringify(t));
+    c.id = nextId(DATA.tasks); c.group = toGid; c.groupOrder = ++n;
+    c.done = false; c.completedBy = ''; c.notes = ''; c.completedAt = null; c.completedDate = null; c.missedDate = null; c.lastResetDate = null;
+    DATA.tasks.push(c);
+  });
+  return n;
+}
+function linkHabitatGroup(cardId, gid){
+  const h = (DATA.habitats||[]).find(x=>x.cardId===cardId); if(!h) return;
+  if(gid==='__new__'){
+    const g = _createTaskGroup(h.cardTitle);
+    h.taskGroupId = g.id;
+  } else if(gid){
+    // a group can belong to one habitat only
+    (DATA.habitats||[]).forEach(x=>{ if(x!==h && x.taskGroupId===gid) delete x.taskGroupId; });
+    h.taskGroupId = gid;
+  } else { delete h.taskGroupId; }
+  saveData(); showTab('manager');
+}
+// Suggest matches by name for habitats that have no task group yet.
+function _autoLinkMatches(){
+  const groups = DATA.taskGroups||[];
+  const usedG = new Set((DATA.habitats||[]).filter(h=>h.taskGroupId).map(h=>h.taskGroupId));
+  const out = [];
+  (DATA.habitats||[]).filter(h=>!h.taskGroupId).forEach(h=>{
+    const ht = _normHab(h.cardTitle);
+    const cands = groups.filter(g=>!usedG.has(g.id)).filter(g=>{
+      const gt = _normHab(g.name);
+      return gt && ht && (gt===ht || (gt.length>=4 && ht.includes(gt)) || (ht.length>=4 && gt.includes(ht)));
+    });
+    if(cands.length===1){ out.push({h, g:cands[0]}); usedG.add(cands[0].id); }
+  });
+  return out;
+}
+function autoLinkHabitats(){
+  const m = _autoLinkMatches();
+  if(!m.length){ alert('No confident matches found. You can link each habitat manually with the Tasks dropdown on its row.'); return; }
+  if(!confirm('Link these habitats to their task groups?\n\n' + m.map(x=>x.h.cardTitle+'  \u2192  '+x.g.name).join('\n'))) return;
+  m.forEach(x=>{ x.h.taskGroupId = x.g.id; });
+  saveData(); showTab('manager');
+}
 function renameCardTitle(cardId, newTitle){
   if(!newTitle) return;
   const h = (DATA.habitats||[]).find(x=>x.cardId===cardId);
   if(h) h.cardTitle = newTitle;
+  const lg = _habLinkOn() ? _habGroup(h) : null;
+  if(lg) lg.name = newTitle;   // keep the linked task group's name in step
   DATA.animals.forEach(a=>{ if(a.cardId===cardId) a.cardTitle = newTitle; });
   saveData();
   showTab('manager');
@@ -13945,20 +14076,39 @@ function reassignAnimalCard(animalId, newCardId){
   saveData();
   showTab('manager');
 }
-function addHabitat(name){
+function addHabitat(name, copyFromCardId){
   if(!name) return;
   if(!DATA.habitats) DATA.habitats=[];
   // Find next available cXX id
   let n=1;
   const used = DATA.habitats.map(h=>h.cardId).concat(DATA.animals.map(a=>a.cardId));
   while(used.includes('c'+n)) n++;
-  DATA.habitats.push({cardId:'c'+n, cardTitle:name});
+  const nh = {cardId:'c'+n, cardTitle:name};
+  DATA.habitats.push(nh);
+  if(_habLinkOn()){
+    const g = _createTaskGroup(name);   // every new habitat gets its own task group automatically
+    nh.taskGroupId = g.id;
+    const src = copyFromCardId ? DATA.habitats.find(x=>x.cardId===copyFromCardId) : null;
+    if(src && src.taskGroupId) _cloneGroupTasks(src.taskGroupId, g.id);
+  }
   saveData();
   showTab('manager');
 }
 function deleteHabitat(cardId){
   const occupied = DATA.animals.some(a=>!a.archived && a.cardId===cardId);
   if(occupied){ alert('This habitat still has animals assigned to it. Reassign them first.'); return; }
+  const hab = (DATA.habitats||[]).find(h=>h.cardId===cardId);
+  const lg = _habLinkOn() ? _habGroup(hab) : null;
+  if(lg){
+    const tasks = (DATA.tasks||[]).filter(t=>t.group===lg.id && !t.archived);
+    const msg = tasks.length
+      ? 'This habitat has a linked task group "'+lg.name+'" with '+tasks.length+' task'+(tasks.length!==1?'s':'')+'.\n\nOK = archive those tasks and remove the group too.\nCancel = keep the task group (it just becomes unlinked).'
+      : 'Also remove the empty task group "'+lg.name+'"?\n\nOK = remove it.  Cancel = keep it.';
+    if(confirm(msg)){
+      tasks.forEach(t=>{ t.archived = true; });
+      DATA.taskGroups = (DATA.taskGroups||[]).filter(g=>g.id!==lg.id);
+    }
+  }
   DATA.habitats = (DATA.habitats||[]).filter(h=>h.cardId!==cardId);
   saveData();
   showTab('manager');
@@ -14053,6 +14203,7 @@ function renderAnimalManagerCard(a){
         <select onchange="reassignAnimalCard(${a.id}, this.value)">
           ${(DATA.habitats||[]).map(h=>`<option value="${esc(h.cardId)}"${h.cardId===a.cardId?' selected':''}>${esc(h.cardTitle)} (${esc(h.cardId)})</option>`).join('')}
         </select>
+        ${(()=>{ if(!_habLinkOn()) return ''; const hb=(DATA.habitats||[]).find(h=>h.cardId===a.cardId); const lg=_habGroup(hb); if(!lg) return '<div class="sub" style="margin-top:4px;">No task group linked to this habitat yet.</div>'; const n=(DATA.tasks||[]).filter(t=>t.group===lg.id&&!t.archived).length; return `<div class="sub" style="margin-top:4px;">Daily tasks follow this habitat: <strong>${esc(lg.name)}</strong> (${n} task${n!==1?'s':''}). Changing the habitat moves this animal to that task group.</div>`; })()}
       </div>
       <div class="field-block">
         <label>Script Category</label>
@@ -19101,6 +19252,7 @@ function renderManager(){
           <div class="task-row habitat-drag-row" draggable="true" data-group-id="${g.id}" style="align-items:center;gap:8px;margin-bottom:6px;cursor:default;">
             <span style="cursor:grab;font-size:18px;color:var(--text-light);padding:0 4px;line-height:1;user-select:none;" title="Drag to reorder">⠿</span>
             <input type="text" value="${esc(g.name)}" id="grp-name-${g.id}" style="flex:1;" onclick="event.stopPropagation();" onchange="renameGroup('${g.id}',this.value)">
+            ${(()=>{ const hb=_habLinkOn()?_habitatForGroup(g.id):null; return hb?`<span title="Linked habitat" style="font-size:11px;font-weight:700;background:#2a9aa4;color:#fff;border-radius:8px;padding:2px 8px;white-space:nowrap;">Habitat: ${esc(hb.cardId)}</span>`:''; })()}
             <button class="btn-ghost" onclick="deleteGroup('${g.id}');event.stopPropagation();">Delete</button>
           </div>`).join('')}
         </div>
@@ -19740,6 +19892,12 @@ function renderManager(){
         <button class="collapsible-toggle" onclick="toggleHabitatMgr()">${HABITAT_MGR_OPEN ? '▾' : '▸'} Habitat / Pen Management</button>
         ${HABITAT_MGR_OPEN ? `
         <div class="sub" style="margin-top:8px;">Add and rename habitat pens here. Drag the ⠿ handle to reorder. Rename a pen and it updates everywhere. To move an animal, open its profile and change the Habitat Card dropdown. Empty pens are flagged below.</div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0;padding:8px 12px;background:#f0f7f7;border:1px solid #b9dde0;border-radius:8px;">
+          <strong style="font-size:13px;">Habitat-linked tasks: ${_habLinkOn()?'ON':'OFF'}</strong>
+          <span style="font-size:12px;color:#555;flex:1;min-width:200px;">${_habLinkOn() ? 'Each habitat is tied to a task group. Renaming a habitat renames its tasks, new habitats get a task group automatically, and animals show on their task group.' : 'Off: habitats and task groups are managed separately, as before.'}</span>
+          ${_habLinkOn() && (DATA.habitats||[]).some(h=>!h.taskGroupId) ? `<button class="btn-small" onclick="autoLinkHabitats()">Auto-link by name</button>` : ''}
+          <button class="btn-ghost" onclick="${_habLinkOn() ? "if(confirm('Switch habitat-linked tasks off? Nothing is deleted; links are just ignored until you switch it back on.'))setHabitatTaskLink(false)" : "setHabitatTaskLink(true)"}">${_habLinkOn()?'Turn off':'Turn on'}</button>
+        </div>
         <div id="habitat-drag-list">
         ${(DATA.habitats||[]).map(h=>{
           const occupants = DATA.animals.filter(a=>!a.archived && a.cardId===h.cardId).map(a=>a.name);
@@ -19749,6 +19907,16 @@ function renderManager(){
             <span class="drag-handle" style="cursor:grab;font-size:18px;color:var(--text-light);padding:0 2px;user-select:none;" title="Drag to reorder">⠿</span>
             <span style="font-size:12px;color:var(--text-light);min-width:36px;font-family:monospace;">${esc(h.cardId)}</span>
             <input value="${esc(h.cardTitle)}" style="flex:1;min-width:180px;padding:5px 8px;border:1px solid var(--border);border-radius:6px;font-size:14px;background:var(--surface);color:var(--text);" onchange="renameCardTitle('${h.cardId}', this.value.trim())">
+            ${_habLinkOn() ? (()=>{
+              const lg = _habGroup(h);
+              const nT = lg ? (DATA.tasks||[]).filter(t=>t.group===lg.id && !t.archived).length : 0;
+              const takenIds = new Set((DATA.habitats||[]).filter(x=>x!==h && x.taskGroupId).map(x=>x.taskGroupId));
+              return `<select title="Task group for this habitat" onchange="linkHabitatGroup('${h.cardId}', this.value)" style="font-size:12px;padding:4px 6px;border:1px solid ${lg?'#2a9aa4':'var(--border)'};border-radius:6px;${lg?'background:#e6f6f7;':''}">
+                <option value="">Tasks: not linked</option>
+                ${lg?'':'<option value="__new__">+ Create task group for this habitat</option>'}
+                ${(DATA.taskGroups||[]).filter(g=>!takenIds.has(g.id)).sort((a,b)=>a.order-b.order).map(g=>`<option value="${esc(g.id)}"${lg&&lg.id===g.id?' selected':''}>${lg&&lg.id===g.id?'Tasks: ':''}${esc(g.name)}</option>`).join('')}
+              </select>${lg?`<span style="font-size:11px;color:#0e6a72;">${nT} task${nT!==1?'s':''}</span>`:''}`;
+            })() : ''}
             ${isEmpty
               ? `<span style="font-size:12px;color:var(--red);font-style:italic;">Empty habitat</span><button class="btn-ghost" style="color:var(--red);" onclick="deleteHabitat('${h.cardId}')">Delete</button>`
               : `<span style="font-size:12px;color:var(--text-light);">${occupants.join(', ')}</span>`
@@ -19758,7 +19926,11 @@ function renderManager(){
         </div>
         <div style="display:flex;gap:8px;margin-top:16px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--border);padding-top:14px;">
           <input id="new-habitat-name" type="text" placeholder="New habitat name (e.g. T1 — Tortoises)" style="flex:1;min-width:200px;">
-          <button class="btn-small" onclick="addHabitat(document.getElementById('new-habitat-name').value.trim()); document.getElementById('new-habitat-name').value='';">Add Habitat</button>
+          ${_habLinkOn() ? `<select id="new-habitat-copy" title="Optionally start with a copy of another habitat's tasks" style="font-size:13px;padding:5px 8px;border:1px solid var(--border);border-radius:6px;">
+            <option value="">No starting tasks</option>
+            ${(DATA.habitats||[]).filter(h=>h.taskGroupId).map(h=>`<option value="${esc(h.cardId)}">Copy tasks from: ${esc(h.cardTitle)}</option>`).join('')}
+          </select>` : ''}
+          <button class="btn-small" onclick="addHabitat(document.getElementById('new-habitat-name').value.trim(), (document.getElementById('new-habitat-copy')||{}).value||''); document.getElementById('new-habitat-name').value='';">Add Habitat</button>
         </div>
         ` : ''}
       </div>
