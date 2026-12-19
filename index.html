@@ -8968,16 +8968,7 @@ function renderHabitatGroup(g){
   const _gn = g.name.toLowerCase();
   const _linkedHab = _habLinkOn() ? _habitatForGroup(g.id) : null;
   const _linkedAnimals = _linkedHab ? _habOccupants(_linkedHab.cardId) : null;
-  const dangerAnimals = _linkedAnimals ? _linkedAnimals.filter(a=>a.dangerous) : (DATA.animals||[]).filter(a=>{
-    if(a.archived || !a.dangerous) return false;
-    if(_gn.includes(a.name.toLowerCase())) return true;
-    const hab = (DATA.habitats||[]).find(h=>h.cardId===a.cardId);
-    if(hab && hab.cardTitle){
-      // Match on any significant word (4+ chars) of the cardTitle
-      return hab.cardTitle.toLowerCase().split(/[\s\/]+/).filter(w=>w.length>=4).some(w=>_gn.includes(w));
-    }
-    return false;
-  });
+  const dangerAnimals = _linkedAnimals ? _linkedAnimals.filter(a=>a.dangerous) : _groupDangerAnimals(g);
   const dangerBanner = dangerAnimals.length ? `<div style="background:#fffbeb;border:1px solid #fcd34d;border-radius:8px;padding:8px 12px;margin-bottom:8px;">
     ${dangerAnimals.map(a=>`<div style="font-size:13px;color:#92400e;"><strong>&#9888; ${a.name}:</strong> ${a.protocols||'Exercise caution — experience required.'}</div>`).join('')}
   </div>` : '';
@@ -9087,22 +9078,43 @@ function renderVolunteerAssignedCard(){
 }
 /* ---------- Tasks: habitat grid view (same look as the Animals tab) ---------- */
 let TASK_VIEW = (function(){ try{ return localStorage.getItem('taskView')==='list' ? 'list' : 'grid'; }catch(e){ return 'grid'; } })();
-let TASK_GRID_SELECTED = null;
-function setTaskView(v){ TASK_VIEW = (v==='list') ? 'list' : 'grid'; TASK_GRID_SELECTED = null; try{ localStorage.setItem('taskView', TASK_VIEW); }catch(e){} showTab('tasks'); }
-function selectTaskGridGroup(gid){
-  TASK_GRID_SELECTED = (TASK_GRID_SELECTED===gid) ? null : gid;
-  if(TASK_GRID_SELECTED) TASK_GROUPS_OPEN[gid] = true;
-  showTab('tasks');
+let TASK_GRID_CHECKED = new Set();   // task ids ticked in the grid for "assign to volunteer"
+function setTaskView(v){ TASK_VIEW = (v==='list') ? 'list' : 'grid'; try{ localStorage.setItem('taskView', TASK_VIEW); }catch(e){} showTab('tasks'); }
+// Tap the circle on a grid card: mark the task done as the person using the app (managers can switch who via "Submitting as").
+function completeTaskQuick(id){
+  const t = DATA.tasks.find(x=>x.id===id); if(!t || t.done) return;
+  const person = getLoginLevel()==='volunteer' ? (CURRENT_LOGIN && CURRENT_LOGIN.name) : (TASK_SUBMIT_AS || (CURRENT_LOGIN && CURRENT_LOGIN.name));
+  if(!person){ alert('No name set. Use "Submitting as" to pick someone first.'); return; }
+  t.done = true; t.completedBy = person; t.notes = t.notes || '';
+  t.completedAt = new Date().toISOString(); t.completedDate = todayStr(); t.missedDate = null; t.critical = false;
+  TASK_GRID_CHECKED.delete(id);
+  saveData(); showTab('tasks');
+}
+function undoTaskQuick(id){
+  if(!isManagerLogin()) return;
+  if(!confirm('Mark this task as not done?')) return;
+  undoTask(id);
+}
+function toggleTaskGridCheck(id){ if(TASK_GRID_CHECKED.has(id)) TASK_GRID_CHECKED.delete(id); else TASK_GRID_CHECKED.add(id); showTab('tasks'); }
+function assignCheckedToVolunteer(gid, name){
+  const ids = (DATA.tasks||[]).filter(t=>t.group===gid && !t.done && TASK_GRID_CHECKED.has(t.id)).map(t=>t.id);
+  if(!ids.length){ alert('Tick the box beside the task(s) you want to assign first.'); showTab('tasks'); return; }
+  ids.forEach(id=>{ const t=DATA.tasks.find(x=>x.id===id); if(t){ t.assignedVolunteer = (name==='__none__') ? '' : (name||''); } TASK_GRID_CHECKED.delete(id); });
+  saveData(); showTab('tasks');
 }
 function _groupDangerAnimals(g){
   const hab = _habLinkOn() ? _habitatForGroup(g.id) : null;
   if(hab) return _habOccupants(hab.cardId).filter(a=>a.dangerous);
-  const gn = g.name.toLowerCase();
+  // Not linked to a habitat: only match when the animal's own name is in the group name, or the group name and the
+  // animal's habitat title are the same thing. (Matching on any shared word, like "Cockatoo", caused false warnings.)
+  const gn = _normHab(g.name);
   return (DATA.animals||[]).filter(a=>{
     if(a.archived || !a.dangerous) return false;
-    if(gn.includes(a.name.toLowerCase())) return true;
+    const an = _normHab(a.name);
+    if(an && (' '+gn+' ').includes(' '+an+' ')) return true;
     const h2 = (DATA.habitats||[]).find(h=>h.cardId===a.cardId);
-    return !!(h2 && h2.cardTitle && h2.cardTitle.toLowerCase().split(/[\s\/]+/).filter(w=>w.length>=4).some(w=>gn.includes(w)));
+    const ht = h2 ? _normHab(h2.cardTitle) : '';
+    return !!(ht && gn && (ht===gn || (ht.length>=6 && gn.includes(ht)) || (gn.length>=6 && ht.includes(gn))));
   });
 }
 function renderTaskGrid(groups){
@@ -9120,17 +9132,24 @@ function renderTaskGrid(groups){
     if(critical){ bg = '#fde8e8'; border = 'var(--red)'; }
     else if(danger.length){ bg = '#fff8d6'; border = '#e0b100'; }
     else if(status==='green'){ bg = '#e6f5ec'; border = '#2a9d5c'; }
-    const sel = TASK_GRID_SELECTED===g.id;
+    const volNames = _volunteerNames();
+    const canAssignHere = getLoginLevel()!=='volunteer' && volNames.length>0;
+    const nChecked = all.filter(t=>!t.done && TASK_GRID_CHECKED.has(t.id)).length;
     const pill = (txt, extra)=>`<span class="animal-count-pill" style="${extra||''}">${txt}</span>`;
     const taskRows = all.map(t=>{
       const crit = !t.done && (t.missedDate || t.critical);
-      return `<div style="display:flex;align-items:center;gap:8px;padding:4px 0;font-size:14px;${t.done?'color:#777;text-decoration:line-through;':''}">
-        <span style="width:16px;text-align:center;font-weight:800;color:${t.done?'#2a9d5c':crit?'var(--red)':'#bbb'};">${t.done?'\u2713':crit?'!':'\u25CB'}</span>
-        <span style="flex:1;${crit?'font-weight:700;color:var(--red);':''}">${esc(t.name)}</span>
+      const circle = t.done
+        ? `<button title="${isManagerLogin()?'Completed by '+esc(t.completedBy||'')+'. Tap to undo.':'Completed by '+esc(t.completedBy||'')}" ${isManagerLogin()?`onclick="undoTaskQuick(${t.id})"`:'disabled'} style="width:26px;height:26px;border-radius:50%;border:2px solid #2a9d5c;background:#2a9d5c;color:#fff;font-weight:800;font-size:14px;line-height:1;cursor:${isManagerLogin()?'pointer':'default'};padding:0;flex-shrink:0;">\u2713</button>`
+        : `<button title="Tap to mark done" onclick="completeTaskQuick(${t.id})" style="width:26px;height:26px;border-radius:50%;border:2px solid ${crit?'var(--red)':'#8a8a80'};background:#fff;cursor:pointer;padding:0;flex-shrink:0;"></button>`;
+      const canAssign = canAssignHere && !t.done;
+      return `<div style="display:flex;align-items:center;gap:8px;padding:5px 0;font-size:14px;">
+        ${circle}
+        <span style="flex:1;${t.done?'color:#777;text-decoration:line-through;':''}${crit?'font-weight:700;color:var(--red);':''}">${esc(t.name)}</span>
         ${_taskVolunteer(t)?`<span style="font-size:10px;background:#2a9aa4;color:#fff;border-radius:8px;padding:1px 6px;white-space:nowrap;">${esc(_taskVolunteer(t))}</span>`:''}
+        ${canAssign ? `<input type="checkbox" title="Tick to assign to a volunteer" ${TASK_GRID_CHECKED.has(t.id)?'checked':''} onchange="toggleTaskGridCheck(${t.id})" style="width:18px;height:18px;cursor:pointer;flex-shrink:0;">` : ''}
       </div>`;
     }).join('');
-    return `<div class="animal-card" onclick="selectTaskGridGroup('${g.id}')" style="cursor:pointer;background:${bg};border:${sel?'3px':'2px'} solid ${sel?'var(--green-dark)':border};">
+    return `<div class="animal-card" style="background:${bg};border:2px solid ${border};">
       <div class="animal-card-top">
         <h3>${esc(g.name)}</h3>
         <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
@@ -9141,11 +9160,16 @@ function renderTaskGrid(groups){
       ${animals.length ? `<div style="font-size:13px;color:var(--text-light);margin:-4px 0 8px;">${animals.map(a=>esc(a.name)).join(' \u00B7 ')}</div>` : ''}
       ${danger.length ? `<div style="font-size:12px;font-weight:700;color:#92400e;margin-bottom:6px;">&#9888; WATCH: ${danger.map(a=>esc(a.name)).join(', ')}</div>` : ''}
       <div style="border-top:1px solid rgba(0,0,0,.08);padding-top:6px;">${taskRows}</div>
+      ${canAssignHere ? `<div style="border-top:1px solid rgba(0,0,0,.08);margin-top:6px;padding-top:8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+        <select onchange="assignCheckedToVolunteer('${g.id}',this.value)" style="font-size:12px;padding:4px 6px;border:1px solid ${nChecked?'#2a9aa4':'var(--border)'};border-radius:6px;${nChecked?'background:#e6f6f7;font-weight:600;':''}">
+          <option value="">${nChecked?'Assign '+nChecked+' checked to volunteer\u2026':'Assign to volunteer\u2026'}</option>
+          ${volNames.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')}
+          <option value="__none__">\u2014 Unassign checked \u2014</option>
+        </select>
+      </div>` : ''}
     </div>`;
   }).join('');
-  const selGroup = TASK_GRID_SELECTED ? groups.find(g=>g.id===TASK_GRID_SELECTED) : null;
-  const detail = selGroup ? `<div style="margin-top:14px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><span style="font-size:13px;font-weight:700;color:var(--text-light);">Submit tasks for this habitat</span><button class="btn-ghost" onclick="selectTaskGridGroup('${selGroup.id}')">&#10005; Close</button></div>${renderHabitatGroup(selGroup)}</div>` : '';
-  return `${detail}<div class="animal-grid">${myCards || '<div class="empty">No tasks today.</div>'}</div>`;
+  return `<div class="sub" style="margin:8px 0 0;">Tap a circle to mark a task done. To give tasks to a volunteer, tick the box beside them and choose a name at the bottom of the card.</div><div class="animal-grid">${myCards || '<div class="empty">No tasks today.</div>'}</div>`;
 }
 function renderTasks(){
   const groups = [...(DATA.taskGroups||[])].sort((a,b)=>a.order-b.order);
