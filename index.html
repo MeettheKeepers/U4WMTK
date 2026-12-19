@@ -266,6 +266,7 @@
     font-weight:700;
     padding:13px 0;
     flex:1 1 140px;
+    min-width:0;
     border-radius:10px;
     cursor:pointer;
     font-size:14.5px;
@@ -2398,6 +2399,10 @@ function visibleTabs(){
 }
 function buildTabs(){
   const nav = document.getElementById('tabs');
+  // Two even rows on wide screens (e.g. 14 tabs = 7 + 7); wraps naturally on narrow screens
+  const _n = visibleTabs().length;
+  nav.style.display = window.innerWidth > 900 ? 'grid' : '';
+  nav.style.gridTemplateColumns = window.innerWidth > 900 ? `repeat(${Math.ceil(_n/2)}, 1fr)` : '';
   nav.innerHTML = visibleTabs().map(t=>{
     let label = t.label;
     if(t.id === 'manager'){
