@@ -9128,11 +9128,11 @@ function renderTaskGrid(groups){
     const hab = _habLinkOn() ? _habitatForGroup(g.id) : null;
     const animals = hab ? _habOccupants(hab.cardId) : [];
     const done = all.filter(t=>t.done).length;
-    // red = critical task, yellow = warning about an animal here, green = all done
+    // red = critical task; green = all done (a warning then shows as a yellow box inside); yellow = warning about an animal here
     let bg = '#fff', border = 'var(--border)';
     if(critical){ bg = '#fde8e8'; border = 'var(--red)'; }
-    else if(danger.length){ bg = '#fff8d6'; border = '#e0b100'; }
     else if(status==='green'){ bg = '#e6f5ec'; border = '#2a9d5c'; }
+    else if(danger.length){ bg = '#fff8d6'; border = '#e0b100'; }
     const volNames = _volunteerNames();
     const canAssignHere = getLoginLevel()!=='volunteer' && volNames.length>0;
     const nChecked = all.filter(t=>!t.done && TASK_GRID_CHECKED.has(t.id)).length;
@@ -9159,7 +9159,9 @@ function renderTaskGrid(groups){
         </span>
       </div>
       ${animals.length ? `<div style="font-size:12px;color:var(--text-light);margin:-4px 0 8px;">${animals.map(a=>esc(a.name)).join(' \u00B7 ')}</div>` : ''}
-      ${danger.length ? `<div style="font-size:12px;font-weight:700;color:#92400e;margin-bottom:6px;">&#9888; WATCH: ${danger.map(a=>esc(a.name)).join(', ')}</div>` : ''}
+      ${danger.length ? (status==='green'
+        ? `<div style="background:#fffbeb;border:1px solid #fcd34d;border-radius:8px;padding:8px 12px;margin-bottom:8px;">${danger.map(a=>`<div style="font-size:13px;color:#92400e;"><strong>&#9888; ${esc(a.name)}:</strong> ${esc(a.protocols||'Exercise caution \u2014 experience required.')}</div>`).join('')}</div>`
+        : `<div style="font-size:12px;font-weight:700;color:#92400e;margin-bottom:6px;">&#9888; WATCH: ${danger.map(a=>esc(a.name)).join(', ')}</div>`) : ''}
       <div style="border-top:1px solid rgba(0,0,0,.08);padding-top:6px;">${taskRows}</div>
       ${canAssignHere ? `<div style="border-top:1px solid rgba(0,0,0,.08);margin-top:6px;padding-top:8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
         <select onchange="assignCheckedToVolunteer('${g.id}',this.value)" style="font-size:12px;padding:4px 6px;border:1px solid ${nChecked?'#2a9aa4':'var(--border)'};border-radius:6px;${nChecked?'background:#e6f6f7;font-weight:600;':''}">
