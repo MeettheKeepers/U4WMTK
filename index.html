@@ -11568,7 +11568,7 @@ function renderPersonalMonthView(allEvts, colorMap, today){
   for(let day=1;day<=daysInMonth;day++){
     const ds = `${year}-${String(month+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
     const isToday = ds===today;
-    const evts = _oeFirst(_personalEventsOnDate(ds, allEvts));
+    const evts = _oeFirst(_personalEventsOnDate(ds, allEvts)).sort((a,b)=>(a.isTravel?1:0)-(b.isTravel?1:0));
     const pills = evts.slice(0,3).map(ev=>_personalCellPill(ev,colorMap,ds,5,5,0,6)).join('');
     const more = evts.length>3?`<div style="font-size:10px;color:#888;">+${evts.length-3} more</div>`:'';
     const outreachP = outreachPillsForDate(ds);
@@ -11612,7 +11612,7 @@ function renderPersonalDayView(allEvts, colorMap, today){
   const noTimeHtml = noTime.length?`<div style="margin-bottom:8px;">${noTime.map(ev=>{
     const colorKey=(ev.assignedTo&&ev.eventType!=='deadline')?ev.assignedTo:ev.ownerName;
     const col=ev.isOtherEvent?{bg:'#0e7c86',text:'#fff'}:(colorMap[colorKey]||{bg:'#555',text:'#fff'});
-    const lbl=ev.isShow?'Show':(ev.eventType==='deadline'?'⚑ Deadline':esc(ev.ownerName));
+    const lbl=ev.isShow?'Show':ev.isTravel?'Travel':(ev.eventType==='deadline'?'⚑ Deadline':esc(ev.ownerName));
     return `<div style="background:${col.bg};color:${col.text};border-radius:5px;padding:5px 12px;margin-bottom:4px;font-size:13px;">${lbl} — ${esc(ev.title)} (all day)</div>`;
   }).join('')}</div>`:'';
 
@@ -11655,7 +11655,7 @@ function renderPersonalDayView(allEvts, colorMap, today){
     const rawH = Math.max(20, Math.min(em - sm, TOTAL_H - topPx));
     const leftCalc = `calc(${(l*100).toFixed(1)}% + 2px)`;
     const widthCalc = `calc(${(w*100).toFixed(1)}% - 4px)`;
-    const ownerLbl = ev.isShow ? 'Show' : (isDeadline ? '⚑' : esc(ev.ownerName));
+    const ownerLbl = ev.isShow ? 'Show' : ev.isTravel ? 'Travel' : (isDeadline ? '⚑' : esc(ev.ownerName));
     return `<div style="position:absolute;top:${topPx}px;height:${rawH}px;left:${leftCalc};width:${widthCalc};background:${col.bg};color:${col.text};border-radius:5px;padding:4px 10px;font-size:13px;overflow:hidden;box-sizing:border-box;z-index:1;border:${col.border};line-height:1.4;" title="${esc(ev.title)}">
       <strong>${ownerLbl}</strong> ${esc(ev.title)}
       <span style="opacity:.75;font-size:11px;margin-left:6px;">${ev.startTime}${ev.endTime?'–'+ev.endTime:''}</span>
@@ -11672,6 +11672,28 @@ function renderPersonalDayView(allEvts, colorMap, today){
     </div>` };
 }
 
+// Yellow "travel" blocks around my shows: drive + early arrival before, pack-up + drive home after.
+function _minToHHMM(m){ m = Math.max(0, Math.min(1439, Math.round(m))); return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); }
+function personalTravelVirtualEvents(myName){
+  const out = [];
+  (DATA.shows||[]).filter(s=>showStatus(s)!=='cancelled' && (s.staffNames||[]).includes(myName)).forEach(s=>{
+    const days = getShowDays(s);
+    days.forEach((ds,i)=>{
+      const eff = getEffectiveShow(s, ds);
+      if(!eff.startTime || !eff.endTime) return;
+      const plan = showShiftPlan(eff);
+      if(i===0 && plan.arriveBy!=null){
+        out.push({ id:'travel-b-'+s.id+'-'+ds, title:'Travel to '+(s.title||'show'), ownerName:'__travel__',
+          startTime:_minToHHMM(plan.leaveCentre), endTime:eff.startTime, date:ds, isTravel:true, eventType:'travel', recurring:false });
+      }
+      if(i===days.length-1){
+        out.push({ id:'travel-a-'+s.id+'-'+ds, title:'Pack up & travel home \u2014 '+(s.title||'show'), ownerName:'__travel__',
+          startTime:eff.endTime, endTime:_minToHHMM(plan.backAtCentre), date:ds, isTravel:true, eventType:'travel', recurring:false });
+      }
+    });
+  });
+  return out;
+}
 function renderPersonal(){
   const myName = CURRENT_LOGIN ? CURRENT_LOGIN.name : '';
   const colorMap = getOwnerColorMap();
@@ -11696,9 +11718,9 @@ function renderPersonal(){
       });
     });
   });
-  const allEvtsForViews = [...allPersonalEvts, ...myShowVirtualEvts, ...oePersonalVirtualEvents()];
+  const allEvtsForViews = [...allPersonalEvts, ...myShowVirtualEvts, ...personalTravelVirtualEvents(myName), ...oePersonalVirtualEvents()];
 
-  const allOwnerColors = Object.assign({[myName]:myCol,'__show__':{bg:'#1a6b35',text:'#fff'}}, Object.fromEntries(
+  const allOwnerColors = Object.assign({[myName]:myCol,'__show__':{bg:'#1a6b35',text:'#fff'},'__travel__':{bg:'#ffd83d',text:'#4a3a00'}}, Object.fromEntries(
     otherOwnerNames.map(n=>[n, colorMap[n]||{bg:'#c2185b',text:'#fff'}])
   ));
 
