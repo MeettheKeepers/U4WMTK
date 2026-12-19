@@ -1058,6 +1058,7 @@ function normalizeData(d){
   if(!Array.isArray(d.personal.sharedToday)) d.personal.sharedToday = [];
   if(!Array.isArray(d.personal.mainCalEvents)) d.personal.mainCalEvents = [];
   if(!Array.isArray(d.otherEvents)) d.otherEvents = [];
+  if(!Array.isArray(d.u4wVolunteers)) d.u4wVolunteers = [];
   (d.personal.events||[]).forEach(ev=>{ if(ev.includeJanie===undefined) ev.includeJanie=false; });
   if(!Array.isArray(d.personal.yearlyBirthdays)) d.personal.yearlyBirthdays = [
     {id:1,name:'Leo',mmdd:'02-28',birthYear:2023},
@@ -4772,6 +4773,96 @@ function toggleFoundationAccess(name, checked){
   else { DATA.foundation.access = DATA.foundation.access.filter(n=>n!==name); }
   saveData(); buildTabs();
 }
+/* ---------- U4W VOLUNTEERS (managers/owners only) ---------- */
+const VOL_DAYS = [{n:1,l:'Mon'},{n:2,l:'Tue'},{n:3,l:'Wed'},{n:4,l:'Thu'},{n:5,l:'Fri'},{n:6,l:'Sat'},{n:0,l:'Sun'}];
+let VOL_OPEN = new Set();
+function _vEsc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function addVolunteer(){
+  const inp = document.getElementById('vol-add-name');
+  const name = ((inp&&inp.value)||'').trim();
+  if(!name){ alert('Enter the volunteer\'s name.'); return; }
+  if(!Array.isArray(DATA.u4wVolunteers)) DATA.u4wVolunteers = [];
+  const id = Math.max(0,...DATA.u4wVolunteers.map(v=>v.id||0)) + 1;
+  DATA.u4wVolunteers.push({ id, name, phone:'', email:'', address:'', emergencyName:'', emergencyPhone:'', emergencyRelation:'', days:[], notes:'' });
+  VOL_OPEN.add(id);
+  saveData(); showTab('u4w');
+}
+function saveVolunteerField(id, field, val){
+  const v = (DATA.u4wVolunteers||[]).find(x=>x.id===id); if(!v) return;
+  v[field] = val;
+  saveData();
+  if(field==='name') showTab('u4w');
+}
+function toggleVolunteerDay(id, n){
+  const v = (DATA.u4wVolunteers||[]).find(x=>x.id===id); if(!v) return;
+  const set = new Set(v.days||[]);
+  if(set.has(n)) set.delete(n); else set.add(n);
+  v.days = [...set];
+  saveData(); showTab('u4w');
+}
+function toggleVolunteerOpen(id){ if(VOL_OPEN.has(id)) VOL_OPEN.delete(id); else VOL_OPEN.add(id); showTab('u4w'); }
+function deleteVolunteer(id){
+  const v = (DATA.u4wVolunteers||[]).find(x=>x.id===id); if(!v) return;
+  if(!confirm('Remove '+v.name+' from the volunteer list? This cannot be undone.')) return;
+  DATA.u4wVolunteers = DATA.u4wVolunteers.filter(x=>x.id!==id);
+  VOL_OPEN.delete(id);
+  saveData(); showTab('u4w');
+}
+function renderVolunteers(){
+  const vols = (DATA.u4wVolunteers||[]).slice().sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+  const dayChips = (v)=>VOL_DAYS.filter(d=>(v.days||[]).includes(d.n)).map(d=>`<span style="display:inline-block;background:#1a3a5c;color:#fff;border-radius:10px;padding:1px 8px;font-size:11px;font-weight:700;margin-right:3px;">${d.l}</span>`).join('') || '<span style="font-size:12px;color:#999;">No days set</span>';
+  const week = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:16px;">
+    ${VOL_DAYS.map(d=>{
+      const who = vols.filter(v=>(v.days||[]).includes(d.n));
+      return `<div style="border:1px solid var(--border);border-radius:10px;padding:8px 10px;background:${who.length?'#f0f5fb':'#fafafa'};">
+        <div style="font-size:12px;font-weight:800;color:#1a3a5c;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px;">${d.l} <span style="font-weight:600;color:#888;">(${who.length})</span></div>
+        ${who.length ? who.map(v=>`<div style="font-size:13px;">${_vEsc(v.name)}</div>`).join('') : '<div style="font-size:12px;color:#bbb;">—</div>'}
+      </div>`;
+    }).join('')}
+  </div>`;
+  const inputStyle = 'width:100%;box-sizing:border-box;padding:7px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:14px;';
+  const field = (v,label,f,type,ph)=>`<div><div style="font-size:11px;font-weight:700;color:#666;text-transform:uppercase;margin-bottom:3px;">${label}</div><input type="${type||'text'}" value="${_vEsc(v[f])}" placeholder="${ph||''}" onchange="saveVolunteerField(${v.id},'${f}',this.value)" style="${inputStyle}"></div>`;
+  const cards = vols.map(v=>{
+    const open = VOL_OPEN.has(v.id);
+    return `<div style="border:1px solid var(--border);border-radius:10px;margin-bottom:10px;overflow:hidden;">
+      <div onclick="toggleVolunteerOpen(${v.id})" style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 14px;background:var(--surface);cursor:pointer;">
+        <div style="font-weight:700;font-size:16px;">${_vEsc(v.name)}</div>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">${v.phone?`<span style="font-size:13px;color:#555;">${_vEsc(v.phone)}</span>`:''}<span>${dayChips(v)}</span><span style="font-size:14px;color:var(--text-light);">${open?'▾':'▸'}</span></div>
+      </div>
+      ${open ? `<div style="padding:14px;">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-bottom:14px;">
+          ${field(v,'Name','name','text','Full name')}
+          ${field(v,'Phone','phone','tel','613-555-1234')}
+          ${field(v,'Email','email','email','name@example.com')}
+          ${field(v,'Home address','address','text','Street, town, postal code')}
+        </div>
+        <div style="font-size:12px;font-weight:800;color:#1a3a5c;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;">Emergency contact</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-bottom:14px;">
+          ${field(v,'Name','emergencyName','text','')}
+          ${field(v,'Phone','emergencyPhone','tel','')}
+          ${field(v,'Relationship','emergencyRelation','text','e.g. Spouse, Parent')}
+        </div>
+        <div style="font-size:12px;font-weight:800;color:#1a3a5c;text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;">Days volunteering each week</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+          ${VOL_DAYS.map(d=>{ const on=(v.days||[]).includes(d.n); return `<button onclick="toggleVolunteerDay(${v.id},${d.n})" style="padding:8px 16px;border-radius:20px;border:2px solid #1a3a5c;font-size:13px;font-weight:700;cursor:pointer;background:${on?'#1a3a5c':'#fff'};color:${on?'#fff':'#1a3a5c'};">${d.l}</button>`; }).join('')}
+        </div>
+        <div style="font-size:11px;font-weight:700;color:#666;text-transform:uppercase;margin-bottom:3px;">Notes</div>
+        <textarea onchange="saveVolunteerField(${v.id},'notes',this.value)" rows="2" placeholder="Hours, tasks, anything useful" style="${inputStyle}">${_vEsc(v.notes)}</textarea>
+        <div style="margin-top:12px;"><button class="btn-ghost" style="color:var(--red);font-size:13px;" onclick="deleteVolunteer(${v.id})">Remove volunteer</button></div>
+      </div>` : ''}
+    </div>`;
+  }).join('');
+  return `<div class="card">
+    <h2 style="margin-bottom:4px;">Volunteers</h2>
+    <div class="sub" style="margin-bottom:14px;">Volunteers at the centre. Only managers and owners can see this tab. Click a volunteer to view or edit their details.</div>
+    ${week}
+    ${cards || '<div class="empty">No volunteers added yet.</div>'}
+    <div class="add-row" style="margin-top:14px;">
+      <input type="text" id="vol-add-name" placeholder="Volunteer name" onkeydown="if(event.key==='Enter')addVolunteer()">
+      <button class="btn-small" onclick="addVolunteer()">+ Add Volunteer</button>
+    </div>
+  </div>`;
+}
 function renderU4W(){
   const isMgr = isManagerLogin();
   // Determine which sub-tabs this user can see
@@ -4779,6 +4870,7 @@ function renderU4W(){
   if(isMgr || hasNonProfitAccess()) subTabs.push({id:'nonprofit', label:'U4W Non-Profit Organization'});
   if(isMgr || hasFoundationAccess()) subTabs.push({id:'foundation', label:'U4W Charity Foundation'});
   subTabs.push({id:'sponsorship', label:'Sponsorships & Donations'});
+  if(isMgr) subTabs.push({id:'volunteers', label:'Volunteers'});
   if(!subTabs.length) return `<div class="card"><div class="empty">No sections available.</div></div>`;
   if(!subTabs.find(t=>t.id===U4W_SUBTAB)) U4W_SUBTAB = subTabs[0].id;
   const subNav = `<div style="display:flex;gap:12px;padding:16px 16px 0;">
@@ -4790,6 +4882,7 @@ function renderU4W(){
   let inner;
   if(U4W_SUBTAB === 'nonprofit') inner = renderNonProfit();
   else if(U4W_SUBTAB === 'foundation') inner = renderFoundation();
+  else if(U4W_SUBTAB === 'volunteers') inner = renderVolunteers();
   else inner = renderSponsorshipReadOnly();
   return `<div class="card" style="padding-bottom:16px;">${subNav}</div>${inner}`;
 }
