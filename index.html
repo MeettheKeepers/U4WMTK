@@ -9158,7 +9158,7 @@ function renderTaskGrid(groups){
           ${pill(done+'/'+all.length+' task'+(all.length!==1?'s':''), critical?'background:var(--red);color:#fff;':'')}
         </span>
       </div>
-      ${animals.length ? `<div style="font-size:13px;color:var(--text-light);margin:-4px 0 8px;">${animals.map(a=>esc(a.name)).join(' \u00B7 ')}</div>` : ''}
+      ${animals.length ? `<div style="font-size:12px;color:var(--text-light);margin:-4px 0 8px;">${animals.map(a=>esc(a.name)).join(' \u00B7 ')}</div>` : ''}
       ${danger.length ? `<div style="font-size:12px;font-weight:700;color:#92400e;margin-bottom:6px;">&#9888; WATCH: ${danger.map(a=>esc(a.name)).join(', ')}</div>` : ''}
       <div style="border-top:1px solid rgba(0,0,0,.08);padding-top:6px;">${taskRows}</div>
       ${canAssignHere ? `<div style="border-top:1px solid rgba(0,0,0,.08);margin-top:6px;padding-top:8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
@@ -14030,14 +14030,15 @@ function _habitatForGroup(gid){ return (DATA.habitats||[]).find(h=>h.taskGroupId
 // ---- Auto-names: habitat code + species with the animals' names in brackets ----
 function _habAutoOn(){ return DATA.habitatAutoName !== false; }
 function _habCode(h){ return String((h && (h.code || h.cardTitle)) || '').split(' - ')[0].trim(); }
-// "R13 - Iguana (Biggie) / Red Footed Tortoise (Teka)"; falls back to the habitat's own title when it is empty.
+// "R13 - Green Iguana / Red Footed Tortoise" (species only; the animals' names are listed smaller underneath);
+// falls back to the habitat's own title when it is empty.
 function habitatDisplayName(h){
   if(!h) return '';
   const occ = _habOccupants(h.cardId);
   if(!occ.length) return h.cardTitle || '';
-  const order = [], by = {};
-  occ.forEach(a=>{ const sp=(a.species||'').trim()||'Animal'; if(!by[sp]){ by[sp]=[]; order.push(sp); } by[sp].push(a.name); });
-  const body = order.map(sp=>`${sp} (${by[sp].join('/')})`).join(' / ');
+  const order = [];
+  occ.forEach(a=>{ const sp=(a.species||'').trim()||'Animal'; if(!order.includes(sp)) order.push(sp); });
+  const body = order.join(' / ');
   const code = _habCode(h);
   return code ? `${code} - ${body}` : body;
 }
@@ -19946,9 +19947,9 @@ function renderManager(){
         <div class="sub" style="margin-top:8px;">Add and rename habitat pens here. Drag the ⠿ handle to reorder. Rename a pen and it updates everywhere. To move an animal, open its profile and change the Habitat Card dropdown. Empty pens are flagged below.</div>
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0;padding:8px 12px;background:#f0f7f7;border:1px solid #b9dde0;border-radius:8px;">
           <strong style="font-size:13px;">Habitat-linked tasks: ${_habLinkOn()?'ON':'OFF'}</strong>
-          <span style="font-size:12px;color:#555;flex:1;min-width:200px;">${_habLinkOn() ? 'Each habitat is tied to a task group. Task group names are built from the habitat code plus the species and animal names, new habitats get a task group automatically, and animals show on their task group.' : 'Off: habitats and task groups are managed separately, as before.'}</span>
+          <span style="font-size:12px;color:#555;flex:1;min-width:200px;">${_habLinkOn() ? 'Each habitat is tied to a task group. Task group names are built from the habitat code plus the species, new habitats get a task group automatically, and animals show on their task group.' : 'Off: habitats and task groups are managed separately, as before.'}</span>
           ${_habLinkOn() && (DATA.habitats||[]).some(h=>!h.taskGroupId) ? `<button class="btn-small" onclick="autoLinkHabitats()">Auto-link by name</button>` : ''}
-          ${_habLinkOn() ? `<button class="btn-ghost" onclick="setHabitatAutoName(${_habAutoOn()?'false':'true'})" title="Task group names = habitat code + species with animal names in brackets">Auto-names: ${_habAutoOn()?'ON':'OFF'}</button>` : ''}
+          ${_habLinkOn() ? `<button class="btn-ghost" onclick="setHabitatAutoName(${_habAutoOn()?'false':'true'})" title="Task group names = habitat code + species">Auto-names: ${_habAutoOn()?'ON':'OFF'}</button>` : ''}
           <button class="btn-ghost" onclick="${_habLinkOn() ? "if(confirm('Switch habitat-linked tasks off? Nothing is deleted; links are just ignored until you switch it back on.'))setHabitatTaskLink(false)" : "setHabitatTaskLink(true)"}">${_habLinkOn()?'Turn off':'Turn on'}</button>
         </div>
         <div id="habitat-drag-list">
