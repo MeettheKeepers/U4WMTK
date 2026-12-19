@@ -21173,7 +21173,7 @@ function renderManager(){
           'Insurance':'#1a5a8a','Mortgage':'#7c3fad','House':'#a0522d','Utilities':'#2a7a8a',
           'Fuel':'#c0392b','Vehicles':'#e67e22','Phone/Internet':'#16a085',
           'Groceries/Meds (Human)':'#27ae60','Animals Food':'#2980b9',
-          'CRA':'#8e44ad','Entertainment':'#d4900f','Other':'#7f8c8d'
+          'CRA':'#8e44ad','Entertainment':'#d4900f','Payroll':'#7ed321','Personal':'#e3e3e3','Other':'#7f8c8d'
         };
         const barRows = sortedCats.map(c=>{
           const pct = Math.round((catTotals[c]/maxCat)*100);
@@ -21201,7 +21201,7 @@ function renderManager(){
             <td style="padding:7px 10px;font-weight:600;">${fmtE(parseFloat(e.amount)||0)}</td>
             <td style="padding:7px 10px;color:var(--text-light);font-size:13px;">${esc(e.account||'')}</td>
             <td style="padding:7px 10px;color:var(--text-light);font-size:13px;">${esc(e.dueDate||'')}</td>
-            <td style="padding:7px 10px;"><span style="background:${catColors[e.category]||'#eee'};color:#fff;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700;">${e.category||'Other'}</span></td>
+            <td style="padding:7px 10px;"><span style="background:${catColors[e.category]||'#eee'};color:${['Payroll','Personal'].includes(e.category)?'#111':'#fff'};padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700;">${e.category||'Other'}</span></td>
           </tr>`).join('');
         // Edit rows table
         const editRows = sortedExpenses.map(e=>`
