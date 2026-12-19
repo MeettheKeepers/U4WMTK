@@ -13183,7 +13183,12 @@ const CHARACTER_DEFAULTS = ['character-1.png','character-2.png','character-3.png
 function _charItems(){
   const pg = _entPageGet('characters');
   if(!Array.isArray(pg.items)) pg.items = CHARACTER_DEFAULTS.map(f=>({file:f, name:''}));
+  if(!Array.isArray(pg.removed)) pg.removed = [];
   pg.items.forEach(it=>{ if(it.file==='character-7.jpg') it.file='character-7.png'; if(it.file==='character-8.jpg') it.file='character-8.png'; }); // backgrounds removed
+  // Bring in any built-in picture that isn't in the saved list yet (unless it was deliberately removed)
+  CHARACTER_DEFAULTS.forEach(f=>{
+    if(!pg.items.some(it=>it.file===f) && !pg.removed.includes(f)) pg.items.push({file:f, name:''});
+  });
   return pg.items;
 }
 function saveCharacterName(i, val){ const it=_charItems()[i]; if(!it) return; it.name = val; saveData(); }
@@ -13206,6 +13211,8 @@ function addCharacter(){
 function removeCharacter(i){
   const it=_charItems()[i]; if(!it) return;
   if(!confirm('Remove '+(it.name||'this character')+' from the list? (The picture file stays in the folder.)')) return;
+  const pg = _entPageGet('characters');
+  pg.removed.push(it.file);
   _charItems().splice(i,1);
   saveData(); showTab('entertainment');
 }
