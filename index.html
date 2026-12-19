@@ -9161,7 +9161,13 @@ function undoTaskQuick(id){
 function toggleTaskGridCheck(id){ if(TASK_GRID_CHECKED.has(id)) TASK_GRID_CHECKED.delete(id); else TASK_GRID_CHECKED.add(id); showTab('tasks'); }
 function assignCheckedToVolunteer(gid, name){
   const ids = (DATA.tasks||[]).filter(t=>t.group===gid && !t.done && TASK_GRID_CHECKED.has(t.id)).map(t=>t.id);
-  if(!ids.length){ alert('Tick the box beside the task(s) you want to assign first.'); showTab('tasks'); return; }
+  if(!ids.length){
+    // Nothing ticked: assign (or unassign) the whole box
+    if(!name) return;
+    const g = (DATA.taskGroups||[]).find(x=>x.id===gid); if(!g) return;
+    g.assignedVolunteer = (name==='__none__') ? '' : name;
+    saveData(); showTab('tasks'); return;
+  }
   ids.forEach(id=>{ const t=DATA.tasks.find(x=>x.id===id); if(t){ t.assignedVolunteer = (name==='__none__') ? '' : (name||''); } TASK_GRID_CHECKED.delete(id); });
   saveData(); showTab('tasks');
 }
@@ -9179,6 +9185,13 @@ function _groupDangerAnimals(g){
     const ht = h2 ? _normHab(h2.cardTitle) : '';
     return !!(ht && gn && (ht===gn || (ht.length>=6 && gn.includes(ht)) || (gn.length>=6 && ht.includes(gn))));
   });
+}
+// A habitat-linked task box with no animal in it is hidden until an animal is assigned.
+// Groups that are not linked to a habitat (Food Prep, General Tasks...) always show.
+function _groupHiddenEmpty(g){
+  if(!_habLinkOn()) return false;
+  const hab = _habitatForGroup(g.id);
+  return !!hab && _habOccupants(hab.cardId).length === 0;
 }
 function renderTaskGrid(groups){
   const myCards = groups.map(g=>{
@@ -9218,6 +9231,7 @@ function renderTaskGrid(groups){
         <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
           ${hab ? pill(animals.length+' animal'+(animals.length!==1?'s':'')) : ''}
           ${pill(done+'/'+all.length+' task'+(all.length!==1?'s':''), critical?'background:var(--red);color:#fff;':'')}
+          ${g.assignedVolunteer ? `<span style="font-size:11px;font-weight:700;background:#2a9aa4;color:#fff;border-radius:10px;padding:3px 9px;">Volunteer: ${esc(g.assignedVolunteer)}</span>` : ''}
         </span>
       </div>
       ${animals.length ? `<div style="font-size:12px;color:var(--text-light);margin:-4px 0 8px;">${animals.map(a=>esc(a.name)).join(' \u00B7 ')}</div>` : ''}
@@ -9227,17 +9241,17 @@ function renderTaskGrid(groups){
       <div style="border-top:1px solid rgba(0,0,0,.08);padding-top:6px;">${taskRows}</div>
       ${canAssignHere ? `<div style="border-top:1px solid rgba(0,0,0,.08);margin-top:6px;padding-top:8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
         <select onchange="assignCheckedToVolunteer('${g.id}',this.value)" style="font-size:12px;padding:4px 6px;border:1px solid ${nChecked?'#2a9aa4':'var(--border)'};border-radius:6px;${nChecked?'background:#e6f6f7;font-weight:600;':''}">
-          <option value="">${nChecked?'Assign '+nChecked+' checked to volunteer\u2026':'Assign to volunteer\u2026'}</option>
+          <option value="">${nChecked?'Assign '+nChecked+' checked to volunteer\u2026':'Assign whole box to volunteer\u2026'}</option>
           ${volNames.map(n=>`<option value="${esc(n)}">${esc(n)}</option>`).join('')}
-          <option value="__none__">\u2014 Unassign checked \u2014</option>
+          ${nChecked ? '<option value="__none__">\u2014 Unassign checked \u2014</option>' : (g.assignedVolunteer ? '<option value="__none__">\u2014 Unassign whole box \u2014</option>' : '')}
         </select>
       </div>` : ''}
     </div>`;
   }).join('');
-  return `<div class="sub" style="margin:8px 0 0;">Tap a circle to mark a task done. To give tasks to a volunteer, tick the box beside them and choose a name at the bottom of the card.</div><div class="animal-grid">${myCards || '<div class="empty">No tasks today.</div>'}</div>`;
+  return `<div class="sub" style="margin:8px 0 0;">Tap a circle to mark a task done. To give a whole box to a volunteer, choose a name at the bottom of the card. To give only some tasks, tick them first.</div><div class="animal-grid">${myCards || '<div class="empty">No tasks today.</div>'}</div>`;
 }
 function renderTasks(){
-  const groups = [...(DATA.taskGroups||[])].sort((a,b)=>a.order-b.order);
+  const groups = [...(DATA.taskGroups||[])].filter(g=>!_groupHiddenEmpty(g)).sort((a,b)=>a.order-b.order);
   return `
     <div class="card">
       <h2>Tasks</h2>
@@ -9276,7 +9290,8 @@ function renderTasks(){
 function completeAllTasks(){
   const person = TASK_SUBMIT_AS || (CURRENT_LOGIN ? CURRENT_LOGIN.name : '');
   if(!person){ alert('No name set — use "Submitting as" to pick someone first.'); return; }
-  const pending = (DATA.tasks||[]).filter(t => !t.done);
+  const _hiddenG = new Set((DATA.taskGroups||[]).filter(_groupHiddenEmpty).map(g=>g.id));
+  const pending = (DATA.tasks||[]).filter(t => !t.done && !_hiddenG.has(t.group));
   if(!pending.length){ alert('No pending tasks to complete.'); return; }
   // Save snapshot for undo
   COMPLETE_ALL_UNDO = JSON.parse(JSON.stringify(DATA.tasks));
