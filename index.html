@@ -13187,6 +13187,16 @@ function _charItems(){
   return pg.items;
 }
 function saveCharacterName(i, val){ const it=_charItems()[i]; if(!it) return; it.name = val; saveData(); }
+// If a picture won't load, try the same name with the other common extension once before showing "not found".
+function charImgFallback(img){
+  if(!img.dataset.tried){
+    img.dataset.tried = '1';
+    const m = img.getAttribute('src').match(/^(.*)\.(png|jpg|jpeg)$/i);
+    if(m){ img.src = m[1] + '.' + (m[2].toLowerCase()==='png' ? 'jpg' : 'png'); return; }
+  }
+  img.style.display = 'none';
+  if(img.nextElementSibling) img.nextElementSibling.style.display = 'block';
+}
 function addCharacter(){
   const f = prompt('File name of the picture (put the picture in the "characters" folder of the project first, then type its exact file name, e.g. my-character.png):');
   if(!f || !f.trim()) return;
@@ -13205,7 +13215,7 @@ function renderCharactersPage(){
   const tiles = items.map((it,i)=>`
     <div style="background:#fff;border:1px solid var(--border);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;">
       <div style="background:linear-gradient(160deg,#d8e2d8,#b9c9b9);height:300px;display:flex;align-items:center;justify-content:center;padding:8px;box-sizing:border-box;">
-        <img src="characters/${encodeURI(it.file)}" alt="${esc(it.name||'Character')}" style="max-width:100%;max-height:100%;object-fit:contain;" onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
+        <img src="characters/${encodeURI(it.file)}" alt="${esc(it.name||'Character')}" style="max-width:100%;max-height:100%;object-fit:contain;" onerror="charImgFallback(this)">
         <div style="display:none;color:#666;font-size:13px;text-align:center;">Picture not found:<br>${esc(it.file)}</div>
       </div>
       <div style="padding:10px 12px;">
@@ -13222,6 +13232,23 @@ function renderCharactersPage(){
     ${canEdit?`<div style="margin-top:14px;"><button class="btn-small" onclick="addCharacter()">+ Add Character</button></div>`:''}
   </div>`;
 }
+/* ---------- WORLD OF ADVENTURES (Large | Small) ---------- */
+let WORLD_SUBTAB = 'large';
+const WORLD_LARGE_SLIDES = 16; // pitch deck pages in world-adventures/large/s-01.jpg ... s-16.jpg
+function renderWorldAdventures(){
+  if(!['large','small'].includes(WORLD_SUBTAB)) WORLD_SUBTAB='large';
+  const nav = `<div style="display:flex;gap:8px;margin-bottom:14px;">${[['large','Large'],['small','Small']].map(([k,l])=>`<button onclick="WORLD_SUBTAB='${k}';showTab('entertainment')" style="padding:7px 22px;background:${WORLD_SUBTAB===k?'var(--green-dark)':'#fff'};color:${WORLD_SUBTAB===k?'#fff':'var(--green-dark)'};border:2px solid var(--green-dark);border-radius:20px;cursor:pointer;font-size:14px;font-weight:700;">${l}</button>`).join('')}</div>`;
+  if(WORLD_SUBTAB==='small') return nav + renderEntertainmentNotesPage('worldAdventuresSmall','Small');
+  const slides = Array.from({length:WORLD_LARGE_SLIDES},(_,i)=>{
+    const n = String(i+1).padStart(2,'0');
+    return `<a href="world-adventures/large/s-${n}.jpg" target="_blank" style="display:block;margin-bottom:14px;"><img src="world-adventures/large/s-${n}.jpg" alt="Slide ${i+1}" loading="lazy" style="width:100%;display:block;border-radius:10px;border:1px solid var(--border);box-shadow:0 2px 8px rgba(0,0,0,.12);"></a>`;
+  }).join('');
+  return nav + `<div class="card" style="max-width:1100px;">
+    <h2>World Of Adventures &mdash; Large</h2>
+    <div class="sub">MTK Entertainment Pitch Deck, September 2026. Tap a slide to open it full size.</div>
+    ${slides}
+  </div>`;
+}
 function renderEntertainment(){
   const tabs = [];
   tabs.push({id:'mtk-racing',label:'MTK Racing'},{id:'characters',label:'Characters'});
@@ -13233,7 +13260,7 @@ function renderEntertainment(){
   if(ENT_SUBTAB==='wildlife-show') body = renderWildlifeShow();
   else if(ENT_SUBTAB==='wildlife-book') body = renderEntertainmentNotesPage('wildlifeBook','Wildlife Adventures Book');
   else if(ENT_SUBTAB==='characters') body = renderCharactersPage();
-  else if(ENT_SUBTAB==='world-adventures') body = renderEntertainmentNotesPage('worldAdventures','World Of Adventures');
+  else if(ENT_SUBTAB==='world-adventures') body = renderWorldAdventures();
   else body = renderMtkRacing();
   return nav + body;
 }
