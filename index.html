@@ -2456,7 +2456,6 @@ function showTab(id){
   // Ensure sub-tab state is valid
   if(id==='animals' && !['animals','tasks','diets','scripts'].includes(ANIMALS_SUBTAB)) ANIMALS_SUBTAB='animals';
   if(id==='team'    && !['team','incidents','paystubs','evaluations'].includes(TEAM_SUBTAB)) TEAM_SUBTAB='team';
-  if(id==='team' && TEAM_SUBTAB==='incidents' && getLoginLevel()==='supervisor') TEAM_SUBTAB='team';
   // Manager tab: redirect non-managers to supervisor if eligible, else dashboard
   if(id==='manager' && !isManagerLogin()){
     id = hasSupervisorAccess() ? 'supervisor' : 'dashboard';
@@ -7535,7 +7534,7 @@ function renderStaffEvalView(m){
   </div>`;
 }
 function renderTeamSubNav(){
-  const incTab = getLoginLevel()!=='supervisor' ? [{id:'incidents',label:'Incidents'}] : [];
+  const incTab = [{id:'incidents',label:'Incidents'}];
   if(getLoginLevel()==='volunteer'){
     return `<div style="display:flex;gap:0;border-bottom:2px solid var(--border);margin-bottom:14px;">
     ${[{id:'team',label:'Team'},...incTab].map(t=>`<button onclick="TEAM_SUBTAB='${t.id}';showTab('team')" style="padding:7px 18px;background:none;border:none;cursor:pointer;font-size:14px;font-weight:600;border-bottom:${TEAM_SUBTAB===t.id?'2px solid var(--accent)':'2px solid transparent'};color:${TEAM_SUBTAB===t.id?'var(--accent)':'var(--text-light)'};">${t.label}</button>`).join('')}
@@ -13730,7 +13729,7 @@ function updateStatus(key,id,value){
 
 /* ---------- INCIDENTS ---------- */
 function renderIncidents(){
-  const isMgr = isManagerLogin();
+  const isMgr = isOwnerOrManager(); // supervisors log incidents but don't see Manager-only ones
   const active = DATA.incidents.filter(i=>!i.archived && (isMgr || i.visibility !== 'manager'));
   const sevBadge = sev => `<span class="status-badge ${sev==='Low'?'status-done':sev==='Medium'?'status-progress':'status-open'}">${sev}</span>`;
   const statusBadge = st => st==='Open' ? 'status-open' : st==='Seen' ? 'status-progress' : 'status-done';
@@ -20410,8 +20409,9 @@ function renderManager(){
   } else if(MANAGER_TAB === 'mtk-racing'){
     body = renderMtkRacingManager();
   } else if(MANAGER_TAB === 'incidents'){
-    const activeI = DATA.incidents.filter(i=>!i.archived);
-    const archivedI = DATA.incidents.filter(i=>i.archived);
+    const _incSee = i => isOwnerOrManager() || i.visibility !== 'manager';
+    const activeI = DATA.incidents.filter(i=>!i.archived && _incSee(i));
+    const archivedI = DATA.incidents.filter(i=>i.archived && _incSee(i));
     body = `
       <div class="card">
         <h2>Incidents</h2>
