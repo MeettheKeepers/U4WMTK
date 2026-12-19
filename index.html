@@ -13178,6 +13178,49 @@ function renderEntertainmentNotesPage(key, title){
           : `<div class="empty">Nothing added yet.</div>`)}
   </div>`;
 }
+/* ---------- CHARACTERS gallery (photo + editable name) ---------- */
+const CHARACTER_DEFAULTS = ['character-1.png','character-2.png','character-3.png','character-4.png','character-5.png','character-6.png','character-7.jpg','character-8.jpg'];
+function _charItems(){
+  const pg = _entPageGet('characters');
+  if(!Array.isArray(pg.items)) pg.items = CHARACTER_DEFAULTS.map(f=>({file:f, name:''}));
+  return pg.items;
+}
+function saveCharacterName(i, val){ const it=_charItems()[i]; if(!it) return; it.name = val; saveData(); }
+function addCharacter(){
+  const f = prompt('File name of the picture (put the picture in the "characters" folder of the project first, then type its exact file name, e.g. my-character.png):');
+  if(!f || !f.trim()) return;
+  _charItems().push({file:f.trim(), name:''});
+  saveData(); showTab('entertainment');
+}
+function removeCharacter(i){
+  const it=_charItems()[i]; if(!it) return;
+  if(!confirm('Remove '+(it.name||'this character')+' from the list? (The picture file stays in the folder.)')) return;
+  _charItems().splice(i,1);
+  saveData(); showTab('entertainment');
+}
+function renderCharactersPage(){
+  const items = _charItems();
+  const canEdit = isManagerLogin();
+  const tiles = items.map((it,i)=>`
+    <div style="background:#fff;border:1px solid var(--border);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;">
+      <div style="background:linear-gradient(160deg,#d8e2d8,#b9c9b9);height:300px;display:flex;align-items:center;justify-content:center;padding:8px;box-sizing:border-box;">
+        <img src="characters/${encodeURI(it.file)}" alt="${esc(it.name||'Character')}" style="max-width:100%;max-height:100%;object-fit:contain;" onerror="this.style.display='none';this.nextElementSibling.style.display='block'">
+        <div style="display:none;color:#666;font-size:13px;text-align:center;">Picture not found:<br>${esc(it.file)}</div>
+      </div>
+      <div style="padding:10px 12px;">
+        ${canEdit
+          ? `<input type="text" value="${esc(it.name)}" placeholder="Type name here" onchange="saveCharacterName(${i},this.value)" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:16px;font-weight:700;">
+             <div style="text-align:right;margin-top:6px;"><button class="btn-ghost" style="font-size:12px;color:var(--red);" onclick="removeCharacter(${i})">Remove</button></div>`
+          : `<div style="font-size:17px;font-weight:700;text-align:center;min-height:24px;">${esc(it.name)||'&nbsp;'}</div>`}
+      </div>
+    </div>`).join('');
+  return `<div class="card">
+    <h2>Characters</h2>
+    <div class="sub">${canEdit?'Type a name under each picture. It saves when you click away.':'Our costume characters.'}</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;margin-top:12px;">${tiles || '<div class="empty">No characters yet.</div>'}</div>
+    ${canEdit?`<div style="margin-top:14px;"><button class="btn-small" onclick="addCharacter()">+ Add Character</button></div>`:''}
+  </div>`;
+}
 function renderEntertainment(){
   const tabs = [];
   tabs.push({id:'mtk-racing',label:'MTK Racing'},{id:'characters',label:'Characters'});
@@ -13188,7 +13231,7 @@ function renderEntertainment(){
   let body;
   if(ENT_SUBTAB==='wildlife-show') body = renderWildlifeShow();
   else if(ENT_SUBTAB==='wildlife-book') body = renderEntertainmentNotesPage('wildlifeBook','Wildlife Adventures Book');
-  else if(ENT_SUBTAB==='characters') body = renderEntertainmentNotesPage('characters','Characters');
+  else if(ENT_SUBTAB==='characters') body = renderCharactersPage();
   else if(ENT_SUBTAB==='world-adventures') body = renderEntertainmentNotesPage('worldAdventures','World Of Adventures');
   else body = renderMtkRacing();
   return nav + body;
