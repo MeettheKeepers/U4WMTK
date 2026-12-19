@@ -1497,6 +1497,7 @@ let POLL_TIMER = null;
 
 const LOCAL_SAVED_AT_KEY = 'ufw_local_saved_at_v1';
 function saveData(forcePush){
+  try{ if(typeof syncHabitatGroupNames==='function') syncHabitatGroupNames(); }catch(e){}   // keep linked task-group names in step with the animals
   // Always write to localStorage immediately so edits are never lost.
   // Cloud push is deferred until CLOUD_READY — but we must not block the local save
   // or edits made during the first few seconds of loading will be wiped when
@@ -14026,6 +14027,33 @@ function _habLinkOn(){ return DATA.habitatTaskLink !== false; }
 function setHabitatTaskLink(on){ DATA.habitatTaskLink = !!on; saveData(); showTab('manager'); }
 function _habGroup(h){ return (h && h.taskGroupId) ? (DATA.taskGroups||[]).find(g=>g.id===h.taskGroupId) || null : null; }
 function _habitatForGroup(gid){ return (DATA.habitats||[]).find(h=>h.taskGroupId===gid) || null; }
+// ---- Auto-names: habitat code + species with the animals' names in brackets ----
+function _habAutoOn(){ return DATA.habitatAutoName !== false; }
+function _habCode(h){ return String((h && (h.code || h.cardTitle)) || '').split(' - ')[0].trim(); }
+// "R13 - Iguana (Biggie) / Red Footed Tortoise (Teka)"; falls back to the habitat's own title when it is empty.
+function habitatDisplayName(h){
+  if(!h) return '';
+  const occ = _habOccupants(h.cardId);
+  if(!occ.length) return h.cardTitle || '';
+  const order = [], by = {};
+  occ.forEach(a=>{ const sp=(a.species||'').trim()||'Animal'; if(!by[sp]){ by[sp]=[]; order.push(sp); } by[sp].push(a.name); });
+  const body = order.map(sp=>`${sp} (${by[sp].join('/')})`).join(' / ');
+  const code = _habCode(h);
+  return code ? `${code} - ${body}` : body;
+}
+function syncHabitatGroupNames(){
+  if(!_habLinkOn() || !_habAutoOn() || !DATA || !Array.isArray(DATA.habitats) || !Array.isArray(DATA.taskGroups)) return false;
+  let changed = false;
+  DATA.habitats.forEach(h=>{
+    if(!h.taskGroupId) return;
+    const g = DATA.taskGroups.find(x=>x.id===h.taskGroupId);
+    if(!g) return;
+    const nm = habitatDisplayName(h);
+    if(nm && g.name !== nm){ g.name = nm; changed = true; }
+  });
+  return changed;
+}
+function setHabitatAutoName(on){ DATA.habitatAutoName = !!on; saveData(); showTab('manager'); }
 function _habOccupants(cardId){ return (DATA.animals||[]).filter(a=>!a.archived && a.cardId===cardId); }
 function _normHab(str){ return String(str||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim(); }
 function _newGroupId(){ return 'grp_' + Date.now() + '_' + Math.floor(Math.random()*1000); }
@@ -14085,8 +14113,8 @@ function renameCardTitle(cardId, newTitle){
   if(!newTitle) return;
   const h = (DATA.habitats||[]).find(x=>x.cardId===cardId);
   if(h) h.cardTitle = newTitle;
-  const lg = _habLinkOn() ? _habGroup(h) : null;
-  if(lg) lg.name = newTitle;   // keep the linked task group's name in step
+  const lg = (_habLinkOn() && !_habAutoOn()) ? _habGroup(h) : null;
+  if(lg) lg.name = newTitle;   // with auto-names on, the group name is rebuilt from the animals on the next save
   DATA.animals.forEach(a=>{ if(a.cardId===cardId) a.cardTitle = newTitle; });
   saveData();
   showTab('manager');
@@ -19918,8 +19946,9 @@ function renderManager(){
         <div class="sub" style="margin-top:8px;">Add and rename habitat pens here. Drag the ⠿ handle to reorder. Rename a pen and it updates everywhere. To move an animal, open its profile and change the Habitat Card dropdown. Empty pens are flagged below.</div>
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0;padding:8px 12px;background:#f0f7f7;border:1px solid #b9dde0;border-radius:8px;">
           <strong style="font-size:13px;">Habitat-linked tasks: ${_habLinkOn()?'ON':'OFF'}</strong>
-          <span style="font-size:12px;color:#555;flex:1;min-width:200px;">${_habLinkOn() ? 'Each habitat is tied to a task group. Renaming a habitat renames its tasks, new habitats get a task group automatically, and animals show on their task group.' : 'Off: habitats and task groups are managed separately, as before.'}</span>
+          <span style="font-size:12px;color:#555;flex:1;min-width:200px;">${_habLinkOn() ? 'Each habitat is tied to a task group. Task group names are built from the habitat code plus the species and animal names, new habitats get a task group automatically, and animals show on their task group.' : 'Off: habitats and task groups are managed separately, as before.'}</span>
           ${_habLinkOn() && (DATA.habitats||[]).some(h=>!h.taskGroupId) ? `<button class="btn-small" onclick="autoLinkHabitats()">Auto-link by name</button>` : ''}
+          ${_habLinkOn() ? `<button class="btn-ghost" onclick="setHabitatAutoName(${_habAutoOn()?'false':'true'})" title="Task group names = habitat code + species with animal names in brackets">Auto-names: ${_habAutoOn()?'ON':'OFF'}</button>` : ''}
           <button class="btn-ghost" onclick="${_habLinkOn() ? "if(confirm('Switch habitat-linked tasks off? Nothing is deleted; links are just ignored until you switch it back on.'))setHabitatTaskLink(false)" : "setHabitatTaskLink(true)"}">${_habLinkOn()?'Turn off':'Turn on'}</button>
         </div>
         <div id="habitat-drag-list">
@@ -19941,6 +19970,7 @@ function renderManager(){
                 ${(DATA.taskGroups||[]).filter(g=>!takenIds.has(g.id)).sort((a,b)=>a.order-b.order).map(g=>`<option value="${esc(g.id)}"${lg&&lg.id===g.id?' selected':''}>${lg&&lg.id===g.id?'Tasks: ':''}${esc(g.name)}</option>`).join('')}
               </select>${lg?`<span style="font-size:11px;color:#0e6a72;">${nT} task${nT!==1?'s':''}</span>`:''}`;
             })() : ''}
+            ${(_habLinkOn() && _habAutoOn() && h.taskGroupId && !isEmpty) ? `<div style="flex-basis:100%;margin:-4px 0 0 44px;font-size:12px;color:#0e6a72;">Task group shows as: <strong>${esc(habitatDisplayName(h))}</strong></div>` : ''}
             ${isEmpty
               ? `<span style="font-size:12px;color:var(--red);font-style:italic;">Empty habitat</span><button class="btn-ghost" style="color:var(--red);" onclick="deleteHabitat('${h.cardId}')">Delete</button>`
               : `<span style="font-size:12px;color:var(--text-light);">${occupants.join(', ')}</span>`
