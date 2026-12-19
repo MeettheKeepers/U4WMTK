@@ -2445,7 +2445,7 @@ function showTab(id){
   // Inventory and Vehicles live inside Facilities & Equipment
   if(id==='inventory'||id==='vehicles'){ FAC_SUBTAB=id; id='facilities'; }
   // Wildlife Show, MTK Racing, Characters, World of Adventures live inside MTK Entertainment
-  if(['wildlife-show','mtk-racing','characters','world-adventures'].includes(id)){ ENT_SUBTAB=id; id='entertainment'; }
+  if(['wildlife-show','wildlife-book','mtk-racing','characters','world-adventures'].includes(id)){ ENT_SUBTAB=id; id='entertainment'; }
   // Keepers Song lives in a collapsed menu at the top of Shows
   if(id==='keepers-song'){ KEEPERS_SONG_OPEN=true; id='shows'; }
   // Paystubs lives inside the Team tab
@@ -13104,12 +13104,14 @@ function renderEntertainmentNotesPage(key, title){
 }
 function renderEntertainment(){
   const tabs = [];
+  tabs.push({id:'mtk-racing',label:'MTK Racing'},{id:'characters',label:'Characters'});
   if(isManagerLogin() || hasWildlifeShowAccess()) tabs.push({id:'wildlife-show',label:'Wildlife Adventures Show'});
-  tabs.push({id:'mtk-racing',label:'MTK Racing'},{id:'characters',label:'Characters'},{id:'world-adventures',label:'World Of Adventures'});
+  tabs.push({id:'wildlife-book',label:'Wildlife Adventures Book'},{id:'world-adventures',label:'World Of Adventures'});
   if(!tabs.find(t=>t.id===ENT_SUBTAB)) ENT_SUBTAB = tabs[0].id;
   const nav = `<div style="display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap;">${tabs.map(t=>`<button onclick="ENT_SUBTAB='${t.id}';showTab('entertainment')" style="padding:9px 22px;background:${ENT_SUBTAB===t.id?'#2d4a2d':'#e8ede8'};color:${ENT_SUBTAB===t.id?'#fff':'#444'};border:none;border-radius:8px;cursor:pointer;font-size:14px;font-weight:600;">${t.label}</button>`).join('')}</div>`;
   let body;
   if(ENT_SUBTAB==='wildlife-show') body = renderWildlifeShow();
+  else if(ENT_SUBTAB==='wildlife-book') body = renderEntertainmentNotesPage('wildlifeBook','Wildlife Adventures Book');
   else if(ENT_SUBTAB==='characters') body = renderEntertainmentNotesPage('characters','Characters');
   else if(ENT_SUBTAB==='world-adventures') body = renderEntertainmentNotesPage('worldAdventures','World Of Adventures');
   else body = renderMtkRacing();
