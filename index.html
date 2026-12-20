@@ -10838,6 +10838,15 @@ function groupShowsByDate(list, mostRecentFirst){
    they don't need the full from-centre arrival buffer, just enough time to
    travel and still arrive a little early. */
 const CHAINED_SHOW_MIN_BUFFER_MIN = 20;
+// Lines shown after "Pack up after show" when the crew has another show the same day:
+// when to leave, where to head, and how long the drive is.
+function nextShowLeaveHtml(cur, next, nextStartTime, packUpMin){
+  const travel = _interShowTravel(cur, next);
+  const leaveBy = timeToMin(nextStartTime) - CHAINED_SHOW_MIN_BUFFER_MIN - travel;
+  const tight = packUpMin!=null && leaveBy < packUpMin;
+  return `<div>Leave show by: <strong>${fmtHM(leaveBy)}</strong>, head to "${esc(next.title)}" (${travel} min drive)</div>
+          <div style="font-size:12px;color:var(--text-light);margin-top:2px;">"${esc(next.title)}" starts at ${esc(nextStartTime)}${tight?` <span style="color:var(--red);font-weight:700;">&bull; Tight: pack-up finishes at ${fmtHM(packUpMin)}</span>`:''}</div>`;
+}
 function showCardHtml(s, staffName, idx, total, dayShows, viewDate, dayNum, totalDays){
   // For multi-day shows, apply any per-day overrides
   const es = viewDate ? getEffectiveShow(s, viewDate) : s;
@@ -10860,9 +10869,10 @@ function showCardHtml(s, staffName, idx, total, dayShows, viewDate, dayNum, tota
           <div>Leave centre: ${fmtHM(plan.leaveCentre)}</div>
           <div>Arrive by: ${fmtHM(plan.arriveBy)} (${bufferLabel} early)</div>
         `;
+  const nextEs = nextShow ? (viewDate ? getEffectiveShow(nextShow, viewDate) : nextShow) : null;
   const packUpHtml = nextShow ? `
           <div>Pack up after show: ${fmtHM(plan.packUp)}</div>
-          <div>Next stop: "${nextShow.title}" at ${nextShow.startTime}</div>
+          ${nextShowLeaveHtml(s, nextShow, nextEs.startTime, plan.packUp)}
         ` : `
           <div>Pack up after show: ${fmtHM(plan.packUp)}</div>
           <div>Back at centre: ${fmtHM(plan.backAtCentre)}</div>
@@ -17510,6 +17520,21 @@ function renderShowManagerCard(s, viewDate, dayNum, totalDays){
     }
     return null;
   })();
+  // Next same-day show for any assigned staff member
+  const sameDayNext = (() => {
+    if(!s.staffNames.length) return null;
+    const thisEnd = timeToMin(es.endTime);
+    let best = null;
+    s.staffNames.forEach(name=>{
+      DATA.shows.filter(o=>o.id!==s.id && o.date===s.date && o.staffNames.includes(name) && showStatus(o)!=='cancelled' && timeToMin(o.startTime)>=thisEnd)
+        .forEach(o=>{ if(!best || timeToMin(o.startTime)<timeToMin(best.startTime)) best = o; });
+    });
+    return best;
+  })();
+  const editAfterHtml = sameDayNext
+    ? nextShowLeaveHtml(s, sameDayNext, sameDayNext.startTime, plan.packUp)
+    : `<div>Back at centre: ${fmtHM(plan.backAtCentre)}</div>
+          <div>Unload finished: ${fmtHM(plan.unloadFinished)}</div>`;
   const editInterTravel = sameDayPrev ? _interShowTravel(sameDayPrev, s) : null;
   const editChainArriveBy = sameDayPrev ? timeToMin(es.startTime) - CHAINED_SHOW_MIN_BUFFER_MIN : null;
   const editChainLeaveBy = sameDayPrev ? editChainArriveBy - editInterTravel : null;
@@ -17700,15 +17725,13 @@ function renderShowManagerCard(s, viewDate, dayNum, totalDays){
           <div>Leave "${sameDayPrev.title}" (${sameDayPrev.endTime}) by: <strong>${fmtHM(editChainLeaveBy)}</strong></div>
           <div>Arrive by: ${fmtHM(editChainArriveBy)} (${CHAINED_SHOW_MIN_BUFFER_MIN} min early)</div>
           <div>Pack up after show: ${fmtHM(plan.packUp)}</div>
-          <div>Back at centre: ${fmtHM(plan.backAtCentre)}</div>
-          <div>Unload finished: ${fmtHM(plan.unloadFinished)}</div>
+          ${editAfterHtml}
           ` : `
           <div>Pack/load at centre: ${fmtHM(plan.packLoad)}</div>
           <div>Leave centre: ${fmtHM(plan.leaveCentre)}</div>
           <div>Arrive by: ${fmtHM(plan.arriveBy)} (${bufferLabel} early)</div>
           <div>Pack up after show: ${fmtHM(plan.packUp)}</div>
-          <div>Back at centre: ${fmtHM(plan.backAtCentre)}</div>
-          <div>Unload finished: ${fmtHM(plan.unloadFinished)}</div>
+          ${editAfterHtml}
           `}
         </div>
         <div style="font-size:13px; color:var(--gray);">
