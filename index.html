@@ -13315,9 +13315,8 @@ function renderEntertainment(){
   const tabs = [];
   tabs.push({id:'mtk-racing',label:'MTK Racing'},{id:'characters',label:'Characters'});
   if(isManagerLogin() || hasWildlifeShowAccess()) tabs.push({id:'wildlife-show',label:'Wildlife Adventures Show'});
-  tabs.push({id:'wildlife-book',label:'Wildlife Adventures Book'});
+  tabs.push({id:'wildlife-book',label:'Wildlife Adventures Book'},{id:'animal-quest',label:'Animal Quest App'});
   if(isManagerLogin() || hasWorldAdventuresAccess()) tabs.push({id:'world-adventures',label:'World Of Adventures'});
-  tabs.push({id:'animal-quest',label:'Animal Quest App'});
   if(!tabs.find(t=>t.id===ENT_SUBTAB)) ENT_SUBTAB = tabs[0].id;
   const nav = `<div style="display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap;">${tabs.map(t=>`<button onclick="ENT_SUBTAB='${t.id}';showTab('entertainment')" style="padding:9px 22px;background:${ENT_SUBTAB===t.id?'#2d4a2d':'#e8ede8'};color:${ENT_SUBTAB===t.id?'#fff':'#444'};border:none;border-radius:8px;cursor:pointer;font-size:14px;font-weight:600;">${t.label}</button>`).join('')}</div>`;
   let body;
