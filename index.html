@@ -13254,11 +13254,40 @@ function _worldDeckHtml(kind, title, subtitle, pdfName){
     ${slides}
   </div>`;
 }
+// Who can see the World Of Adventures tab (managers always can; everyone else must be ticked)
+function hasWorldAdventuresAccess(){
+  const myName = getWelcomeStaffName();
+  if(!myName) return false;
+  return ((DATA.entertainmentPages && DATA.entertainmentPages.worldAdventuresAccess) || []).includes(myName);
+}
+function toggleWorldAdventuresAccess(name, checked){
+  const pg = _entPageGet('worldAdventures');
+  if(!Array.isArray(DATA.entertainmentPages.worldAdventuresAccess)) DATA.entertainmentPages.worldAdventuresAccess = [];
+  const list = DATA.entertainmentPages.worldAdventuresAccess;
+  if(checked){ if(!list.includes(name)) list.push(name); }
+  else { DATA.entertainmentPages.worldAdventuresAccess = list.filter(n=>n!==name); }
+  saveData();
+}
+function _worldAccessPanel(){
+  if(!isManagerLogin()) return '';
+  const access = (DATA.entertainmentPages && DATA.entertainmentPages.worldAdventuresAccess) || [];
+  const people = (DATA.team||[]).filter(m=>!m.archived && m.role!=='Volunteer');
+  return `<div class="card" style="max-width:1100px;">
+    <h3 style="margin-bottom:8px;">Who Can See This Tab</h3>
+    <div class="sub" style="margin-bottom:10px;">Managers always see World Of Adventures. Tick the staff who should see it too.</div>
+    <div style="display:flex;flex-wrap:wrap;gap:10px;">
+      ${people.map(m=>`<label style="display:flex;align-items:center;gap:5px;font-size:13px;">
+        <input type="checkbox" ${access.includes(m.name)?'checked':''} onchange="toggleWorldAdventuresAccess('${esc(m.name).replace(/'/g,"\\'")}',this.checked)">
+        ${esc(m.name)}
+      </label>`).join('') || '<span class="sub">No staff yet.</span>'}
+    </div>
+  </div>`;
+}
 function renderWorldAdventures(){
   if(!['large','small'].includes(WORLD_SUBTAB)) WORLD_SUBTAB='large';
   const nav = `<div style="display:flex;gap:8px;margin-bottom:14px;">${[['large','100k sq ft'],['small','30k sq ft']].map(([k,l])=>`<button onclick="WORLD_SUBTAB='${k}';showTab('entertainment')" style="padding:7px 22px;background:${WORLD_SUBTAB===k?'var(--green-dark)':'#fff'};color:${WORLD_SUBTAB===k?'#fff':'var(--green-dark)'};border:2px solid var(--green-dark);border-radius:20px;cursor:pointer;font-size:14px;font-weight:700;">${l}</button>`).join('')}</div>`;
-  if(WORLD_SUBTAB==='small') return nav + _worldDeckHtml('small','World Of Adventures &mdash; 30k sq ft','MTK Entertainment Pitch Deck, Canada Expansion.','MTK_Entertainment_Pitch_Deck_Canada_Expansion.pdf');
-  return nav + _worldDeckHtml('large','World Of Adventures &mdash; 100k sq ft','MTK Entertainment Pitch Deck, September 2026.','MTK_Entertainment_Pitch_Deck_September_2026.pdf');
+  if(WORLD_SUBTAB==='small') return nav + _worldAccessPanel() + _worldDeckHtml('small','World Of Adventures &mdash; 30k sq ft','MTK Entertainment Pitch Deck, Canada Expansion.','MTK_Entertainment_Pitch_Deck_Canada_Expansion.pdf');
+  return nav + _worldAccessPanel() + _worldDeckHtml('large','World Of Adventures &mdash; 100k sq ft','MTK Entertainment Pitch Deck, September 2026.','MTK_Entertainment_Pitch_Deck_September_2026.pdf');
 }
 function renderWildlifeBook(){
   const img = (src, alt, max) => `<img src="wildlife-book/${src}" alt="${alt}" loading="lazy" style="width:100%;max-width:${max}px;display:block;border-radius:12px;border:1px solid var(--border);box-shadow:0 2px 8px rgba(0,0,0,.12);">`;
@@ -13286,7 +13315,9 @@ function renderEntertainment(){
   const tabs = [];
   tabs.push({id:'mtk-racing',label:'MTK Racing'},{id:'characters',label:'Characters'});
   if(isManagerLogin() || hasWildlifeShowAccess()) tabs.push({id:'wildlife-show',label:'Wildlife Adventures Show'});
-  tabs.push({id:'wildlife-book',label:'Wildlife Adventures Book'},{id:'world-adventures',label:'World Of Adventures'},{id:'animal-quest',label:'Animal Quest App'});
+  tabs.push({id:'wildlife-book',label:'Wildlife Adventures Book'});
+  if(isManagerLogin() || hasWorldAdventuresAccess()) tabs.push({id:'world-adventures',label:'World Of Adventures'});
+  tabs.push({id:'animal-quest',label:'Animal Quest App'});
   if(!tabs.find(t=>t.id===ENT_SUBTAB)) ENT_SUBTAB = tabs[0].id;
   const nav = `<div style="display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap;">${tabs.map(t=>`<button onclick="ENT_SUBTAB='${t.id}';showTab('entertainment')" style="padding:9px 22px;background:${ENT_SUBTAB===t.id?'#2d4a2d':'#e8ede8'};color:${ENT_SUBTAB===t.id?'#fff':'#444'};border:none;border-radius:8px;cursor:pointer;font-size:14px;font-weight:600;">${t.label}</button>`).join('')}</div>`;
   let body;
