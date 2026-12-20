@@ -12151,19 +12151,48 @@ function renderPersonalDayView(allEvts, colorMap, today){
 function _minToHHMM(m){ m = Math.max(0, Math.min(1439, Math.round(m))); return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'); }
 function personalTravelVirtualEvents(myName){
   const out = [];
+  // Gather my show-days, grouped by date
+  const byDate = {};
   (DATA.shows||[]).filter(s=>showStatus(s)!=='cancelled' && (s.staffNames||[]).includes(myName)).forEach(s=>{
     const days = getShowDays(s);
     days.forEach((ds,i)=>{
       const eff = getEffectiveShow(s, ds);
       if(!eff.startTime || !eff.endTime) return;
-      const plan = showShiftPlan(eff);
-      if(i===0 && plan.arriveBy!=null){
-        out.push({ id:'travel-b-'+s.id+'-'+ds, title:'Travel to '+(s.title||'show'), ownerName:'__travel__',
-          startTime:_minToHHMM(plan.leaveCentre), endTime:eff.startTime, date:ds, isTravel:true, eventType:'travel', recurring:false });
+      (byDate[ds] = byDate[ds] || []).push({ s, eff, ds, isFirst:i===0, isLast:i===days.length-1, plan:showShiftPlan(eff) });
+    });
+  });
+  Object.keys(byDate).forEach(ds=>{
+    const list = byDate[ds].sort((a,b)=>timeToMin(a.eff.startTime)-timeToMin(b.eff.startTime));
+    list.forEach((e,k)=>{
+      const prev = k>0 ? list[k-1] : null;
+      const next = k<list.length-1 ? list[k+1] : null;
+      // Back-to-back: this show ends before the next one starts and both are in my day
+      const chainedFromPrev = !!(prev && prev.isLast && e.isFirst && timeToMin(prev.eff.endTime) <= timeToMin(e.eff.startTime));
+      const chainedToNext = !!(next && e.isLast && next.isFirst && timeToMin(e.eff.endTime) <= timeToMin(next.eff.startTime));
+      if(e.isFirst && e.plan.arriveBy!=null && !chainedFromPrev){
+        out.push({ id:'travel-b-'+e.s.id+'-'+ds, title:'Travel to '+(e.s.title||'show'), ownerName:'__travel__',
+          startTime:_minToHHMM(e.plan.leaveCentre), endTime:e.eff.startTime, date:ds, isTravel:true, eventType:'travel', recurring:false });
       }
-      if(i===days.length-1){
-        out.push({ id:'travel-a-'+s.id+'-'+ds, title:'Pack up & travel home \u2014 '+(s.title||'show'), ownerName:'__travel__',
-          startTime:eff.endTime, endTime:_minToHHMM(plan.backAtCentre), date:ds, isTravel:true, eventType:'travel', recurring:false });
+      if(e.isLast){
+        if(chainedToNext){
+          // Another show follows for me: pack up, then drive straight to it (same timing as the show card)
+          const nextStart = timeToMin(next.eff.startTime);
+          const drive = _interShowTravel(e.s, next.s);
+          const leaveBy = nextStart - CHAINED_SHOW_MIN_BUFFER_MIN - drive;
+          const packEnd = e.plan.packUp;
+          if(leaveBy >= packEnd + 5){
+            out.push({ id:'travel-p-'+e.s.id+'-'+ds, title:'Pack up \u2014 '+(e.s.title||'show'), ownerName:'__travel__',
+              startTime:e.eff.endTime, endTime:_minToHHMM(packEnd), date:ds, isTravel:true, eventType:'travel', recurring:false });
+            out.push({ id:'travel-n-'+e.s.id+'-'+next.s.id+'-'+ds, title:'Travel to '+(next.s.title||'next show'), ownerName:'__travel__',
+              startTime:_minToHHMM(leaveBy), endTime:next.eff.startTime, date:ds, isTravel:true, eventType:'travel', recurring:false });
+          } else {
+            out.push({ id:'travel-n-'+e.s.id+'-'+next.s.id+'-'+ds, title:'Pack up & travel to '+(next.s.title||'next show'), ownerName:'__travel__',
+              startTime:e.eff.endTime, endTime:next.eff.startTime, date:ds, isTravel:true, eventType:'travel', recurring:false });
+          }
+        } else {
+          out.push({ id:'travel-a-'+e.s.id+'-'+ds, title:'Pack up & travel home \u2014 '+(e.s.title||'show'), ownerName:'__travel__',
+            startTime:e.eff.endTime, endTime:_minToHHMM(e.plan.backAtCentre), date:ds, isTravel:true, eventType:'travel', recurring:false });
+        }
       }
     });
   });
