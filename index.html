@@ -13218,7 +13218,8 @@ function renderEntertainmentNotesPage(key, title){
   </div>`;
 }
 /* ---------- CHARACTERS gallery (photo + editable name) ---------- */
-const CHARACTER_DEFAULTS = ['character-1.png','character-2.png','character-3.png','character-4.png','character-5.png','character-6.png','character-7.png','character-8.png','character-9.png','character-10.png'];
+const CHARACTER_DEFAULTS = ['character-1.png','character-2.png','character-3.png','character-4.png','character-5.png','character-6.png','character-7.png','character-8.png','character-9.png','character-10.png','character-11.png'];
+const CHARACTER_DEFAULT_NAMES = {'character-11.png':'Sumo Suits'};
 function _charItems(){
   const pg = _entPageGet('characters');
   if(!Array.isArray(pg.items)) pg.items = CHARACTER_DEFAULTS.map(f=>({file:f, name:''}));
@@ -13226,7 +13227,7 @@ function _charItems(){
   pg.items.forEach(it=>{ if(it.file==='character-7.jpg') it.file='character-7.png'; if(it.file==='character-8.jpg') it.file='character-8.png'; }); // backgrounds removed
   // Bring in any built-in picture that isn't in the saved list yet (unless it was deliberately removed)
   CHARACTER_DEFAULTS.forEach(f=>{
-    if(!pg.items.some(it=>it.file===f) && !pg.removed.includes(f)) pg.items.push({file:f, name:''});
+    if(!pg.items.some(it=>it.file===f) && !pg.removed.includes(f)) pg.items.push({file:f, name:(CHARACTER_DEFAULT_NAMES[f]||'')});
   });
   return pg.items;
 }
