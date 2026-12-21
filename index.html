@@ -11585,8 +11585,8 @@ function renderPersonalCalBlocks(ds){
   // 1. Permanent mainCalEvents for this date
   (DATA.personal.mainCalEvents||[]).filter(e=>e.date===ds).forEach(e=>{
     const col = colorMap[e.ownerName]||{bg:'#555',text:'#fff'};
-    const pillBg   = e.includeJanie ? '#e6b800' : col.bg;
-    const pillText = e.includeJanie ? '#3a2d00' : col.text;
+    const pillBg   = e.includeJanie ? '#7c3fad' : col.bg;
+    const pillText = e.includeJanie ? '#ffffff' : col.text;
     const lbl = (e.startTime?e.startTime.replace(':00','')+' ':'')+esc(e.title);
     pills.push(`<div title="${esc(e.ownerName)}: ${esc(e.title)}" style="background:${pillBg};color:${pillText};border-radius:3px;padding:1px 5px;font-size:11px;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${lbl}</div>`);
     // If includeJanie, show a pink version too
@@ -11605,8 +11605,8 @@ function renderPersonalCalBlocks(ds){
     const evts = personalEventsOnDate(ds).filter(ev=>ev.ownerName===s.ownerName);
     const col = colorMap[s.ownerName]||{bg:'#555',text:'#fff'};
     evts.forEach(ev=>{
-      const pillBg   = ev.includeJanie ? '#e6b800' : col.bg;
-      const pillText = ev.includeJanie ? '#3a2d00' : col.text;
+      const pillBg   = ev.includeJanie ? '#7c3fad' : col.bg;
+      const pillText = ev.includeJanie ? '#ffffff' : col.text;
       const lbl = (ev.startTime?ev.startTime.replace(':00','')+' ':'')+esc(ev.title);
       pills.push(`<div title="${esc(s.ownerName)}: ${esc(ev.title)}" style="background:${pillBg};color:${pillText};border-radius:3px;padding:1px 5px;font-size:11px;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${lbl}</div>`);
     });
@@ -11915,7 +11915,7 @@ function _personalCellPill(ev, colorMap, ds, bleedL, bleedR, startDow, endDow){
   }
   const isDeadline = ev.eventType==='deadline';
   const colorKey = (!isDeadline && ev.assignedTo) ? ev.assignedTo : ev.ownerName;
-  const col = isDeadline ? {bg:'#fff3cd',text:'#7a5000'} : (colorMap[colorKey] || {bg:'#555',text:'#fff'});
+  const col = isDeadline ? {bg:'#fff3cd',text:'#7a5000'} : (ev.includeJanie ? {bg:'#7c3fad',text:'#fff'} : (colorMap[colorKey] || {bg:'#555',text:'#fff'}));
   const timeStr = ev.startTime ? ev.startTime.slice(0,5)+' ' : '';
   const prefix = isDeadline ? '⚑ ' : '';
   return `<div style="background:${col.bg};color:${col.text};border-radius:4px;padding:2px 6px;font-size:11px;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;${isDeadline?'border:1px solid #f0c040;':''}" title="${esc(ev.ownerName)}: ${esc(ev.title)}">${prefix}${timeStr}${esc(ev.title)}</div>`;
@@ -11992,7 +11992,7 @@ function renderPersonalWeekView(allEvts, colorMap, today){
       const colorKey = (!isDeadline && !ev.isShow && ev.assignedTo) ? ev.assignedTo : ev.ownerName;
       const col = isDeadline
         ? {bg:'#fff3cd',text:'#7a5000',border:'1px solid #f0c040'}
-        : {...(colorMap[colorKey]||{bg:'#555',text:'#fff'}), border:'none'};
+        : {...((ev.includeJanie && !ev.isShow) ? {bg:'#7c3fad',text:'#fff'} : (colorMap[colorKey]||{bg:'#555',text:'#fff'})), border:'none'};
       const sm = timeToMin(ev.startTime);
       const em = ev.endTime ? timeToMin(ev.endTime) : sm+60;
       const topPx = Math.max(0, sm - START_MIN);
@@ -12089,7 +12089,7 @@ function renderPersonalDayView(allEvts, colorMap, today){
   const outreachDayHtml = outreachDayRowsForDate(ds) ? `<div style="margin-bottom:8px;">${outreachDayRowsForDate(ds)}</div>` : '';
   const noTimeHtml = noTime.length?`<div style="margin-bottom:8px;">${noTime.map(ev=>{
     const colorKey=(ev.assignedTo&&ev.eventType!=='deadline')?ev.assignedTo:ev.ownerName;
-    const col=ev.isOtherEvent?{bg:'#0e7c86',text:'#fff'}:(colorMap[colorKey]||{bg:'#555',text:'#fff'});
+    const col=ev.isOtherEvent?{bg:'#0e7c86',text:'#fff'}:(ev.includeJanie?{bg:'#7c3fad',text:'#fff'}:(colorMap[colorKey]||{bg:'#555',text:'#fff'}));
     const lbl=ev.isShow?'Show':ev.isTravel?'Travel':(ev.eventType==='deadline'?'⚑ Deadline':esc(ev.ownerName));
     return `<div style="background:${col.bg};color:${col.text};border-radius:5px;padding:5px 12px;margin-bottom:4px;font-size:13px;">${lbl} — ${esc(ev.title)} (all day)</div>`;
   }).join('')}</div>`:'';
@@ -12126,7 +12126,7 @@ function renderPersonalDayView(allEvts, colorMap, today){
     const colorKey = (!isDeadline && !ev.isShow && ev.assignedTo) ? ev.assignedTo : ev.ownerName;
     const col = isDeadline
       ? {bg:'#fff3cd',text:'#7a5000',border:'1px solid #f0c040'}
-      : {...(colorMap[colorKey]||{bg:'#555',text:'#fff'}), border:'none'};
+      : {...((ev.includeJanie && !ev.isShow) ? {bg:'#7c3fad',text:'#fff'} : (colorMap[colorKey]||{bg:'#555',text:'#fff'})), border:'none'};
     const sm = timeToMin(ev.startTime);
     const em = ev.endTime ? timeToMin(ev.endTime) : sm+60;
     const topPx = Math.max(0, sm - START_MIN);
@@ -12421,7 +12421,7 @@ function personalEventRow(ev, col, canEdit){
   const janieActive = !!ev.includeJanie;
   return `<div style="border-bottom:1px solid var(--border);padding:8px 0;">
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-      <span style="width:10px;height:10px;border-radius:50%;background:${janieActive?'#e6b800':col.bg};flex-shrink:0;"></span>
+      <span style="width:10px;height:10px;border-radius:50%;background:${janieActive?'#7c3fad':col.bg};flex-shrink:0;"></span>
       <span style="font-weight:600;font-size:13px;flex:1;min-width:120px;">${esc(ev.title)}</span>
       ${typeTag}
       ${ev.startTime?`<span style="font-size:12px;color:var(--text-light);">${ev.startTime}${ev.endTime?'–'+ev.endTime:''}</span>`:''}
@@ -13248,6 +13248,7 @@ function _charItems(){
   return pg.items;
 }
 function saveCharacterName(i, val){ const it=_charItems()[i]; if(!it) return; it.name = val; saveData(); }
+function toggleCharacterBrochure(i, on){ const it=_charItems()[i]; if(!it) return; it.noBrochure = !on; saveData(); showTab(CURRENT_TAB); }
 function saveCharacterDesc(i, val){ const it=_charItems()[i]; if(!it) return; it.desc = val; saveData(); }
 // If a picture won't load, try the same name with the other common extension once before showing "not found".
 function charImgFallback(img){
@@ -13369,7 +13370,7 @@ ${pageHtml}
 // Brochure order: Ranger (Keepers Dog) first, Felix (Keepers Fox) second, Sumo Suits last, everyone else in their normal order
 function _brochureItems(){
   const rank = it=>{ const n=(it.name||'').toLowerCase(); if(/ranger|keepers dog/.test(n)||it.file==='character-13.png') return 0; if(/felix/.test(n)) return 1; if(/sumo/.test(n)||it.file==='character-11.png') return 3; return 2; };
-  return _charItems().filter(it=>it.file).map((it,i)=>({it,i})).sort((a,b)=>rank(a.it)-rank(b.it)||a.i-b.i).map(x=>x.it);
+  return _charItems().filter(it=>it.file && !it.noBrochure).map((it,i)=>({it,i})).sort((a,b)=>rank(a.it)-rank(b.it)||a.i-b.i).map(x=>x.it);
 }
 function openCharactersBrochure(){
   const items = _brochureItems();
@@ -13553,7 +13554,7 @@ function renderCharactersPage(){
         ${canEdit
           ? `<input type="text" value="${esc(it.name)}" placeholder="Type name here" onchange="saveCharacterName(${i},this.value)" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:16px;font-weight:700;">
              <textarea rows="3" placeholder="Quick description for the brochure (a sentence or two)" onchange="saveCharacterDesc(${i},this.value)" style="width:100%;box-sizing:border-box;margin-top:6px;padding:7px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;resize:vertical;">${_vEsc(it.desc||'')}</textarea>
-             <div style="text-align:right;margin-top:6px;"><button class="btn-ghost" style="font-size:12px;color:var(--red);" onclick="removeCharacter(${i})">Remove</button></div>`
+             <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;gap:8px;"><label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;${it.noBrochure?'color:#b9770e;font-weight:600;':''}"><input type="checkbox" ${it.noBrochure?'':'checked'} onchange="toggleCharacterBrochure(${i},this.checked)">${it.noBrochure?'Left out of brochure':'In brochure'}</label><button class="btn-ghost" style="font-size:12px;color:var(--red);" onclick="removeCharacter(${i})">Remove</button></div>`
           : `<div style="font-size:17px;font-weight:700;text-align:center;min-height:24px;">${esc(it.name)||'&nbsp;'}</div>${it.desc?`<div style="font-size:13px;color:var(--text-light);text-align:center;margin-top:4px;white-space:pre-wrap;">${_vEsc(it.desc)}</div>`:''}`}
       </div>
     </div>`).join('');
