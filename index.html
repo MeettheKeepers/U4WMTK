@@ -12304,13 +12304,21 @@ function renderPersonal(){
     </div>` : '';
 
   // Event lists at bottom
-  const myEventsListHtml = myEvents.length
-    ? myEvents.map(ev=>personalEventRow(ev,myCol,true)).join('')
-    : `<div style="font-size:13px;color:var(--text-light);padding:8px 0;">No events yet.</div>`;
+  // Only events happening in the next 7 days (today + 6), soonest first
+  const _weekDates = [];
+  for(let n=0;n<7;n++){ const d=new Date(today+'T12:00:00'); d.setDate(d.getDate()+n); _weekDates.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')); }
+  const _upcomingOnly = evts=>evts.map(ev=>{
+    const di = _weekDates.findIndex(ds=> ev.recurring ? (Array.isArray(ev.days) && ev.days.includes(dateToDow(ds))) : ev.date===ds);
+    return {ev,di};
+  }).filter(x=>x.di>=0).sort((a,b)=>a.di-b.di||String(a.ev.startTime||'').localeCompare(String(b.ev.startTime||''))).map(x=>x.ev);
+  const myUpcoming = _upcomingOnly(myEvents);
+  const myEventsListHtml = myUpcoming.length
+    ? myUpcoming.map(ev=>personalEventRow(ev,myCol,true)).join('')
+    : `<div style="font-size:13px;color:var(--text-light);padding:8px 0;">No events in the next 7 days.</div>`;
   const otherListHtml = otherOwnerNames.map(name=>{
     const col = colorMap[name]||{bg:'#c2185b',text:'#fff'};
     // Their own events + events assigned to them by anyone
-    const evts = allPersonalEvts.filter(ev=>(ev.ownerName===name && !ev.assignedTo) || ev.assignedTo===name);
+    const evts = _upcomingOnly(allPersonalEvts.filter(ev=>(ev.ownerName===name && !ev.assignedTo) || ev.assignedTo===name));
     return evts.length ? evts.map(ev=>{
       const assignedFromMe = ev.assignedTo===name && ev.ownerName===myName;
       const row = personalEventRow(ev, col, false);
@@ -12319,7 +12327,7 @@ function renderPersonal(){
         return row.replace('<div style="border-bottom:1px solid var(--border);padding:8px 0;">', `<div style="border-bottom:1px solid var(--border);padding:8px 0;"><span style="font-size:10px;padding:1px 7px;border-radius:8px;background:#fdebd0;color:#a04000;margin-bottom:4px;display:inline-block;">Assigned by you</span><br>`);
       }
       return row;
-    }).join('') : `<div style="font-size:13px;color:var(--text-light);padding:8px 0;">No events yet.</div>`;
+    }).join('') : `<div style="font-size:13px;color:var(--text-light);padding:8px 0;">No events in the next 7 days.</div>`;
   }).join('');
 
   const isDay=PERSONAL_VIEW==='day', isWeek=PERSONAL_VIEW==='week', isMonth=PERSONAL_VIEW==='month';
@@ -12389,11 +12397,11 @@ function renderPersonal(){
     <!-- Event lists -->
     <div style="display:grid;grid-template-columns:1fr${otherOwnerNames.length?' 1fr':''};gap:14px;margin-top:16px;">
       <div class="card" style="margin:0;">
-        <strong style="font-size:14px;">My Events</strong>
+        <strong style="font-size:14px;">Upcoming Week's Events</strong>
         <div style="margin-top:8px;">${myEventsListHtml}</div>
       </div>
       ${otherOwnerNames.length?`<div class="card" style="margin:0;">
-        <strong style="font-size:14px;">${esc(otherOwnerNames[0])}'s Events</strong>
+        <strong style="font-size:14px;">${esc(otherOwnerNames[0])}'s Upcoming Week's Events</strong>
         <div style="margin-top:8px;">${otherListHtml}</div>
       </div>`:''}
     </div>
@@ -13358,8 +13366,13 @@ ${pageHtml}
 </section>
 </body></html>`;
 }
+// Brochure order: Ranger (Keepers Dog) first, Felix (Keepers Fox) second, Sumo Suits last, everyone else in their normal order
+function _brochureItems(){
+  const rank = it=>{ const n=(it.name||'').toLowerCase(); if(/ranger|keepers dog/.test(n)||it.file==='character-13.png') return 0; if(/felix/.test(n)) return 1; if(/sumo/.test(n)||it.file==='character-11.png') return 3; return 2; };
+  return _charItems().filter(it=>it.file).map((it,i)=>({it,i})).sort((a,b)=>rank(a.it)-rank(b.it)||a.i-b.i).map(x=>x.it);
+}
 function openCharactersBrochure(){
-  const items = _charItems().filter(it=>it.file);
+  const items = _brochureItems();
   if(!items.length){ alert('There are no characters to put in a brochure yet.'); return; }
   const w = window.open('', '_blank');
   if(!w){ alert('Your browser blocked the new window. Allow pop-ups for this site and try again.'); return; }
@@ -13508,7 +13521,7 @@ function buildCharactersPdf(jsPDF, items, pics, logo){
 }
 async function downloadCharactersBrochurePdf(){
   const btn = document.getElementById('brochure-btn');
-  const items = _charItems().filter(it=>it.file);
+  const items = _brochureItems();
   if(!items.length){ alert('There are no characters to put in a brochure yet.'); return; }
   const label = btn ? btn.textContent : '';
   if(btn){ btn.disabled = true; btn.textContent = 'Making PDF\u2026'; }
