@@ -6652,6 +6652,7 @@ function toggleMtkRacingEditAccess(name, checked){
   saveData();
 }
 
+let WS_ADD_OPEN = false; // Add Video panel is collapsed until opened
 function renderWildlifeShow(){
   const isMgr = isManagerLogin();
   const nonMgr = (DATA.team||[]).filter(m=>!m.archived);
@@ -6667,16 +6668,18 @@ function renderWildlifeShow(){
       </label>`).join('')}
     </div>
   </div>` : '';
-  const uploadPanel = isMgr ? `<div class="card">
-    <h3 style="margin-bottom:12px;">Add Video</h3>
-    <div style="display:flex;flex-direction:column;gap:10px;">
+  const uploadPanel = isOwnerOrManager() ? `<div class="card" style="padding:0;overflow:hidden;">
+    <button onclick="WS_ADD_OPEN=!WS_ADD_OPEN;showTab('entertainment')" style="width:100%;display:flex;justify-content:space-between;align-items:center;padding:14px 18px;background:none;border:none;cursor:pointer;font-size:16px;font-weight:700;color:var(--text);">
+      <span>Add Video</span><span>${WS_ADD_OPEN?'&#9650;':'&#9660;'}</span>
+    </button>
+    ${WS_ADD_OPEN ? `<div style="padding:0 18px 18px;display:flex;flex-direction:column;gap:10px;">
       <input type="text" id="ws-video-title" placeholder="Video title" style="border:1px solid var(--border);border-radius:7px;padding:8px 12px;font-size:14px;">
       <div style="font-size:13px;font-weight:600;color:#555;">Option 1 — Paste a YouTube or Vimeo link:</div>
       <input type="url" id="ws-video-url" placeholder="https://www.youtube.com/watch?v=..." style="border:1px solid var(--border);border-radius:7px;padding:8px 12px;font-size:14px;">
       <div style="font-size:13px;font-weight:600;color:#555;">Option 2 — Upload a video file (max 200 MB):</div>
       <input type="file" id="ws-video-file" accept="video/*" style="font-size:13px;">
       <button class="btn-small" style="align-self:flex-start;" onclick="addWildlifeVideo()">Add Video</button>
-    </div>
+    </div>` : ''}
   </div>` : '';
   const videoCards = videos.length ? videos.map(v=>{
     let player = '';
@@ -13360,6 +13363,149 @@ function openCharactersBrochure(){
   if(!w){ alert('Your browser blocked the new window. Allow pop-ups for this site and try again.'); return; }
   w.document.open(); w.document.write(buildCharactersBrochureHtml(items)); w.document.close();
 }
+/* ---------- CHARACTERS BROCHURE: direct PDF download (jsPDF is loaded only when the button is clicked) ---------- */
+const BROCHURE_CONTACT = { email:'meetthekeepers@gmail.com', phone:'613-894-5637', web:'meetthekeeper.com' };
+function _loadScriptOnce(src){
+  return new Promise((res,rej)=>{
+    if(document.querySelector('script[data-lib="'+src+'"]')) return res();
+    const sc = document.createElement('script'); sc.src = src; sc.dataset.lib = src;
+    sc.onload = ()=>res(); sc.onerror = ()=>rej(new Error('Could not load '+src));
+    document.head.appendChild(sc);
+  });
+}
+function _loadImageEl(src){
+  return new Promise((res,rej)=>{ const im = new Image(); im.onload=()=>res(im); im.onerror=()=>rej(new Error('Picture not found: '+src)); im.src = src; });
+}
+// Character picture -> {data, w, h} (PNG keeps the transparent background; large pictures are shrunk so the PDF stays small)
+async function _pdfPic(file){
+  try{
+    const im = await _loadImageEl('characters/'+encodeURI(file));
+    const k = Math.min(1, 640/Math.max(im.naturalWidth, im.naturalHeight));
+    const c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth*k); c.height = Math.round(im.naturalHeight*k);
+    c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+    return { data:c.toDataURL('image/png'), w:c.width, h:c.height };
+  }catch(e){ return null; }
+}
+// The MTK Entertainment logo cropped into a circle with a thin gold rim
+async function _pdfLogoCircle(){
+  const im = await _loadImageEl('brochure/mtk-entertainment-logo.jpg');
+  const S = 600, side = Math.min(im.naturalWidth, im.naturalHeight)*0.96;
+  const c = document.createElement('canvas'); c.width = S; c.height = S; const g = c.getContext('2d');
+  g.save(); g.beginPath(); g.arc(S/2,S/2,S/2-6,0,Math.PI*2); g.clip();
+  g.drawImage(im,(im.naturalWidth-side)/2,(im.naturalHeight-side)*0.45,side,side,0,0,S,S); g.restore();
+  g.beginPath(); g.arc(S/2,S/2,S/2-6,0,Math.PI*2); g.lineWidth = 8; g.strokeStyle = '#c9a24a'; g.stroke();
+  return { data:c.toDataURL('image/png'), w:S, h:S };
+}
+// Lays out the whole brochure. jsPDF = the jsPDF class, items = [{file,name}], pics = {file:{data,w,h}}, logo = {data}
+function buildCharactersPdf(jsPDF, items, pics, logo){
+  const doc = new jsPDF({ unit:'in', format:'letter', compress:true });
+  const addPng = (data,x,y,w,h) => doc.addImage(data,'PNG',x,y,w,h,undefined,'FAST');
+  const W = 8.5, H = 11, GOLD = '#c9a24a', GOLD_LT = '#d9b65f';
+  const C = BROCHURE_CONTACT;
+  const contactLine = C.email+'   \u2022   '+C.phone+'   \u2022   '+C.web;
+  // centred text with letter-spacing (jsPDF's own centring ignores the spacing)
+  const spaced = (txt, y, sp) => { const w = doc.getTextWidth(txt) + sp*(txt.length-1); doc.text(txt, W/2 - w/2, y, {charSpace:sp}); };
+  const fit = (pic, bw, bh) => { const r = Math.min(bw/pic.w, bh/pic.h); return { w:pic.w*r, h:pic.h*r }; };
+  const darkPage = () => {
+    doc.setFillColor('#2b2b2b'); doc.rect(0,0,W,H,'F');
+    doc.setFillColor('#2b2b2b'); doc.rect(0,H-0.01,W,0.01,'F');
+    doc.setDrawColor('#8f7436'); doc.setLineWidth(0.02); doc.roundedRect(0.35,0.35,W-0.7,H-0.7,0.06,0.06,'S');
+  };
+  // ---- Cover ----
+  darkPage();
+  addPng(logo.data,W/2-1.3,0.8,2.6,2.6);
+  doc.setTextColor(GOLD_LT); doc.setFont('times','bold'); doc.setFontSize(54);
+  doc.text('Meet Our',W/2,4.35,{align:'center'}); doc.text('Characters',W/2,5.05,{align:'center'});
+  doc.setTextColor('#e9d8a4'); doc.setFont('times','normal'); doc.setFontSize(13);
+  spaced('WHERE FAMILY & FUN COME TOGETHER',5.6,0.045);
+  doc.setFont('times','italic'); doc.setFontSize(13); doc.setTextColor('#cfc3a0');
+  doc.text('The one stop shop for children\u2019s entertainment',W/2,5.9,{align:'center'});
+  // picture row (first six characters, without Trixie; Duke the dino is larger)
+  const strip = items.filter(it=>it.file!=='character-12.png' && pics[it.file]).slice(0,6);
+  if(strip.length){
+    const rel = it => it.file==='character-3.png' ? 0.95 : 1;      // relative height
+    const OV = 0.3, AVAIL = W-0.7;
+    let hb = 3.2;
+    const widthFor = h => strip.reduce((sum,it)=>sum + fit(pics[it.file], 99, h*rel(it)).w, 0) - OV*(strip.length-1);
+    while(widthFor(hb) > AVAIL && hb > 1) hb -= 0.02;
+    // Duke gets extra width (he is wide, so he looks smaller at the same height)
+    let x = (W - widthFor(hb))/2; const base = 9.7;
+    strip.forEach(it=>{
+      const d = fit(pics[it.file], 99, hb*rel(it));
+      addPng(pics[it.file].data,x,base-d.h,d.w,d.h);
+      x += d.w - OV;
+    });
+  }
+  doc.setTextColor('#e9d8a4'); doc.setFont('times','normal'); doc.setFontSize(10.5);
+  doc.text(contactLine,W/2,10.35,{align:'center'});
+  // ---- Character pages (six per page) ----
+  const PER = 6, pageCount = Math.ceil(items.length/PER);
+  for(let pg=0; pg<pageCount; pg++){
+    doc.addPage();
+    doc.setFillColor('#fbf7ec'); doc.rect(0,0,W,H,'F');
+    doc.setDrawColor(GOLD); doc.setLineWidth(0.025); doc.roundedRect(0.3,0.3,W-0.6,H-0.6,0.06,0.06,'S');
+    addPng(logo.data,0.65,0.6,0.8,0.8);
+    doc.setTextColor('#a97c24'); doc.setFont('times','bold'); doc.setFontSize(9);
+    doc.text('MTK ENTERTAINMENT',1.65,0.88,{charSpace:0.06});
+    doc.setTextColor('#2b2b2b'); doc.setFontSize(26); doc.text('Meet Our Characters',1.65,1.28);
+    doc.setDrawColor('#e3d3a6'); doc.setLineWidth(0.025); doc.line(0.65,1.6,W-0.65,1.6);
+    const top = 1.8, bottom = 9.95, gapX = 0.2, gapY = 0.16, colW = (W-1.3-gapX)/2, rowH = (bottom-top-2*gapY)/3, band = 0.48;
+    items.slice(pg*PER, pg*PER+PER).forEach((it,i)=>{
+      const x = 0.65 + (i%2)*(colW+gapX), y = top + Math.floor(i/2)*(rowH+gapY);
+      doc.setFillColor('#ffffff'); doc.setDrawColor('#e6dcc0'); doc.setLineWidth(0.01); doc.roundedRect(x,y,colW,rowH,0.1,0.1,'FD');
+      doc.setFillColor('#e9dbad'); doc.roundedRect(x+0.012,y+0.012,colW-0.024,rowH-band,0.09,0.09,'F');
+      doc.rect(x+0.012,y+rowH-band-0.15,colW-0.024,0.15,'F');
+      doc.setFillColor(GOLD); doc.rect(x+0.012,y+rowH-band,colW-0.024,0.03,'F');
+      const pic = pics[it.file];
+      if(pic){ const d = fit(pic, colW-0.3, rowH-band-0.25); addPng(pic.data,x+(colW-d.w)/2,y+0.12+((rowH-band-0.25)-d.h)/2,d.w,d.h); }
+      if(it.name){
+        doc.setTextColor('#2b2b2b'); doc.setFont('times','bolditalic');
+        let fs = 15; doc.setFontSize(fs);
+        while(doc.getTextWidth(it.name) > colW-0.3 && fs > 9){ fs--; doc.setFontSize(fs); }
+        doc.text(it.name,x+colW/2,y+rowH-0.15,{align:'center',maxWidth:colW-0.2});
+      }
+    });
+    doc.setTextColor('#6b5a2c'); doc.setFont('times','normal'); doc.setFontSize(9.5);
+    doc.text(contactLine,W/2,10.3,{align:'center'});
+    doc.setTextColor('#a97c24'); doc.text(String(pg+1),W-0.65,10.3,{align:'right'});
+  }
+  // ---- Back page ----
+  doc.addPage(); darkPage();
+  addPng(logo.data,W/2-1.1,1.4,2.2,2.2);
+  doc.setTextColor(GOLD_LT); doc.setFont('times','bold'); doc.setFontSize(34);
+  doc.text('Book Your Character Today',W/2,4.5,{align:'center'});
+  doc.setTextColor('#e9d8a4'); doc.setFont('times','italic'); doc.setFontSize(16);
+  doc.text(doc.splitTextToSize('Birthdays, school events, fairs and festivals. Tell us about your event and we will bring the fun.',5.6),W/2,5.2,{align:'center',lineHeightFactor:1.5});
+  doc.setFont('times','normal'); doc.setFontSize(19);
+  [['Email',C.email],['Phone',C.phone],['Web',C.web]].forEach(([l,v],i)=>{
+    const y = 6.5 + i*0.5;
+    doc.setTextColor(GOLD_LT); doc.setFont('times','bold'); doc.text(l,2.3,y);
+    doc.setTextColor('#f4e6bd'); doc.setFont('times','normal'); doc.text(v,3.3,y);
+  });
+  doc.setTextColor('#bfae7a'); doc.setFontSize(10); spaced('MTK ENTERTAINMENT',10.1,0.07);
+  return doc;
+}
+async function downloadCharactersBrochurePdf(){
+  const btn = document.getElementById('brochure-btn');
+  const items = _charItems().filter(it=>it.file);
+  if(!items.length){ alert('There are no characters to put in a brochure yet.'); return; }
+  const label = btn ? btn.textContent : '';
+  if(btn){ btn.disabled = true; btn.textContent = 'Making PDF\u2026'; }
+  try{
+    await _loadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    const { jsPDF } = window.jspdf;
+    const pics = {};
+    await Promise.all(items.map(async it=>{ const p = await _pdfPic(it.file); if(p) pics[it.file] = p; }));
+    const logo = await _pdfLogoCircle();
+    buildCharactersPdf(jsPDF, items, pics, logo).save('MTK_Entertainment_Characters_Brochure.pdf');
+  }catch(e){
+    console.error(e);
+    alert('Sorry, the PDF could not be made ('+(e && e.message ? e.message : 'unknown error')+'). Opening the print version instead: choose Save as PDF there.');
+    openCharactersBrochure();
+  }finally{
+    if(btn){ btn.disabled = false; btn.textContent = label; }
+  }
+}
 function renderCharactersPage(){
   const items = _charItems();
   const canEdit = isManagerLogin();
@@ -13380,7 +13526,7 @@ function renderCharactersPage(){
     <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;">
       <div><h2>Characters</h2>
       <div class="sub">${canEdit?'Type a name under each picture. It saves when you click away.':'Our costume characters.'}</div></div>
-      <button class="btn" onclick="openCharactersBrochure()">Create Client Brochure</button>
+      <button class="btn" id="brochure-btn" onclick="downloadCharactersBrochurePdf()" style="padding:11px 22px;font-size:15px;font-weight:700;background:linear-gradient(#e8c96f,#b98a2b);color:#222;border:none;">Download PDF Brochure</button>
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;margin-top:12px;">${tiles || '<div class="empty">No characters yet.</div>'}</div>
     ${canEdit?`<div style="margin-top:14px;"><button class="btn-small" onclick="addCharacter()">+ Add Character</button></div>`:''}
