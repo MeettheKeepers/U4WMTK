@@ -13352,6 +13352,7 @@ ${pageHtml}
   <img class="logo" src="${logo}" alt="">
   <h2>Book Your Character Today</h2>
   <p>Birthdays, school events, fairs and festivals. Tell us about your event and we will bring the fun.</p>
+  <p style="font-style:italic;font-size:14px;">Characters are booked on a first-come, first-served basis. We recommend reserving early to secure your preferred date.</p>
   <div class="big"><b>Email</b> meetthekeepers@gmail.com<br><b>Phone</b> 613-894-5637<br><b>Web</b> meetthekeeper.com</div>
   <div class="small">MTK Entertainment</div>
 </section>
@@ -13491,9 +13492,12 @@ function buildCharactersPdf(jsPDF, items, pics, logo){
   doc.text('Book Your Character Today',W/2,4.5,{align:'center'});
   doc.setTextColor('#e9d8a4'); doc.setFont('times','italic'); doc.setFontSize(16);
   doc.text(doc.splitTextToSize('Birthdays, school events, fairs and festivals. Tell us about your event and we will bring the fun.',5.6),W/2,5.2,{align:'center',lineHeightFactor:1.5});
+  doc.setDrawColor(GOLD_LT); doc.setLineWidth(0.01); doc.line(W/2-0.8,6.05,W/2+0.8,6.05);
+  doc.setTextColor(GOLD_LT); doc.setFont('times','italic'); doc.setFontSize(13);
+  doc.text(doc.splitTextToSize('Characters are booked on a first-come, first-served basis. We recommend reserving early to secure your preferred date.',5.4),W/2,6.4,{align:'center',lineHeightFactor:1.5});
   doc.setFont('times','normal'); doc.setFontSize(19);
   [['Email',C.email],['Phone',C.phone],['Web',C.web]].forEach(([l,v],i)=>{
-    const y = 6.5 + i*0.5;
+    const y = 7.5 + i*0.5;
     doc.setTextColor(GOLD_LT); doc.setFont('times','bold'); doc.text(l,2.3,y);
     doc.setTextColor('#f4e6bd'); doc.setFont('times','normal'); doc.text(v,3.3,y);
   });
