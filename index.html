@@ -2278,7 +2278,7 @@ function isOwnerLogin(){ return getLoginLevel()==='owner'; }
 function canAccessTab(tabId){
   const l = getLoginLevel();
   if(l==='owner' || l==='manager') return true;
-  if(l==='supervisor') return !['analytics','staff','logins','incidents','data','u4w','familyfunfest'].includes(tabId);
+  if(l==='supervisor') return !['analytics','staff','logins','incidents','data','u4w','familyfunfest','recruiting'].includes(tabId);
   return false;
 }
 function isFundingCoordinator(){
@@ -3145,6 +3145,7 @@ function _recruitData(){
   return r;
 }
 function saveRecruitField(field, lang, val){
+  if(!isOwnerOrManager()) return;
   const r = _recruitData();
   if(field==='instructions') r.instructions = val; else r[lang][field] = val;
   saveData();
@@ -3158,15 +3159,17 @@ function copyRecruitText(lang, what){
   if(!text){ if(fb){ fb.textContent='Nothing to copy yet'; fb.style.color='#c0392b'; setTimeout(()=>{ fb.textContent=''; },2500); } return; }
   navigator.clipboard.writeText(text).then(()=>done(true), ()=>done(false));
 }
-function renderRecruitingAdmin(){
+function renderRecruitingAdmin(editMode){
   const r = _recruitData();
-  const ta = (rows, val, oc, ph)=>`<textarea rows="${rows}" onchange="${oc}" placeholder="${ph}" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:14px;font-family:inherit;line-height:1.5;resize:vertical;">${esc(val||'')}</textarea>`;
+  const canEdit = !!editMode && isOwnerOrManager();
+  const ro = (val, minH)=>`<div style="white-space:pre-wrap;padding:10px 12px;border:1px solid var(--border);border-radius:8px;background:#fafafa;font-size:14px;line-height:1.5;min-height:${minH||24}px;">${val?esc(val):'<span style="color:#aaa;">Nothing added yet.</span>'}</div>`;
+  const ta = (rows, val, oc, ph)=>!canEdit ? ro(val, rows*10) : `<textarea rows="${rows}" onchange="${oc}" placeholder="${ph}" style="width:100%;box-sizing:border-box;padding:10px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:14px;font-family:inherit;line-height:1.5;resize:vertical;">${esc(val||'')}</textarea>`;
   const emailCard = (lang, title, color)=>{
     const e = r[lang];
     return `<div class="card" style="border-top:4px solid ${color};">
       <h3 style="margin:0 0 10px;">${title}</h3>
       <div style="font-size:11px;font-weight:700;color:#666;text-transform:uppercase;margin-bottom:4px;">Subject</div>
-      <input type="text" value="${esc(e.subject||'')}" onchange="saveRecruitField('subject','${lang}',this.value)" placeholder="Email subject line" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:14px;margin-bottom:10px;">
+      ${canEdit ? `<input type="text" value="${esc(e.subject||'')}" onchange="saveRecruitField('subject','${lang}',this.value)" placeholder="Email subject line" style="width:100%;box-sizing:border-box;padding:9px 12px;border:1.5px solid var(--border);border-radius:8px;font-size:14px;margin-bottom:10px;">` : `<div style="margin-bottom:10px;">${ro(e.subject,24)}</div>`}
       <div style="font-size:11px;font-weight:700;color:#666;text-transform:uppercase;margin-bottom:4px;">Email</div>
       ${ta(12, e.body, `saveRecruitField('body','${lang}',this.value)`, 'Type or paste the email here…')}
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px;">
@@ -3179,10 +3182,10 @@ function renderRecruitingAdmin(){
   };
   return `<div class="card">
       <h2>Recruiting</h2>
-      <div class="sub" style="margin-bottom:12px;">Pre-written emails for recruiting from high schools, colleges and universities. Changes save automatically.</div>
+      <div class="sub" style="margin-bottom:12px;">Pre-written emails for recruiting from high schools, colleges and universities. ${canEdit?'Changes save automatically.':'View only &mdash; use the copy buttons to paste into an email.'+(isOwnerOrManager()?' To edit, go to the Manager tab &rarr; Recruiting.':'')}</div>
       <div style="font-size:11px;font-weight:700;color:#666;text-transform:uppercase;margin-bottom:4px;">Instructions &mdash; who to email and where to find them</div>
       ${ta(6, r.instructions, `saveRecruitField('instructions','',this.value)`, 'e.g. Go to Manager → Clients → Prospects and filter Type to High School/College/University. Use the French email for French-language contacts and the English email for English or bilingual ones…')}
-      <div style="margin-top:10px;"><button class="btn-ghost" onclick="MANAGER_TAB='clients';CLIENTS_SUB_TAB='prospects';PROSPECT_TYPE_FILTER='high_school/college/university';showTab('manager')">Open Prospects (High School/College/University)</button></div>
+      ${canEdit ? `<div style="margin-top:10px;"><button class="btn-ghost" onclick="MANAGER_TAB='clients';CLIENTS_SUB_TAB='prospects';PROSPECT_TYPE_FILTER='high_school/college/university';showTab('manager')">Open Prospects (High School/College/University)</button></div>` : ''}
     </div>
     ${emailCard('english','English Email','#1a5fa8')}
     ${emailCard('french','French Email / Courriel en français','#c0392b')}`;
@@ -3196,14 +3199,14 @@ function renderAdmin(){
   const allSubTabs = [
     {id:'training', label:'Training'},
     ...(hiringEnabled ? [{id:'hiring', label:'Hiring'}] : []),
-    ...(isOwnerOrManager() ? [{id:'recruiting', label:'Recruiting'}] : []),
+    {id:'recruiting', label:'Recruiting'},
     ...(isMgr ? [{id:'mileage', label:'Mileage'}] : []),
     {id:'fairs', label:'Fairs & Festival Packages'},
     {id:'campaigns', label:'Email Campaigns'},
     ...customTabs.map(ct=>({id:'custom_'+ct.id, label:ct.title}))
   ];
   // Mileage is manager-only; campaigns + fairs visible to all logged-in users; others check access list
-  const visibleSubTabs = allSubTabs.filter(t => t.id==='recruiting' ? isOwnerOrManager() : t.id==='mileage' ? isMgr : (t.id==='fairs'||t.id==='campaigns') ? true : hasAdminTabAccess(t.id));
+  const visibleSubTabs = allSubTabs.filter(t => t.id==='recruiting' ? true : t.id==='mileage' ? isMgr : (t.id==='fairs'||t.id==='campaigns') ? true : hasAdminTabAccess(t.id));
   if(!visibleSubTabs.length) return '<div class="card"><div class="empty">No admin sections available.</div></div>';
   // Reset active tab if it's no longer visible
   if(!visibleSubTabs.find(t=>t.id===ADMIN_TAB)) ADMIN_TAB = visibleSubTabs[0].id;
@@ -3229,7 +3232,7 @@ function renderAdmin(){
       <div class="welcome-content" style="font-size:14px;line-height:1.75;">${content}</div>
     </div>`;
   } else if(ADMIN_TAB === 'recruiting'){
-    body = renderRecruitingAdmin();
+    body = renderRecruitingAdmin(false);
   } else if(ADMIN_TAB === 'mileage'){
     body = renderMileageAdmin();
   } else if(ADMIN_TAB === 'campaigns'){
@@ -19225,6 +19228,7 @@ const MANAGER_TABS = [
   {id:'animals', label:'Animals'},
   {id:'shows', label:'Shows'},
   {id:'clients', label:'Clients'},
+  {id:'recruiting', label:'Recruiting'},
   {id:'schedule', label:'Schedule'},
   {id:'repairs', label:'Supplies & Repairs'},
   {id:'inventory', label:'Inventory'},
@@ -23237,6 +23241,8 @@ function renderManager(){
           }).join('')}
         </div>`;
     }
+  } else if(MANAGER_TAB === 'recruiting'){
+    body = renderRecruitingAdmin(true);
   } else if(MANAGER_TAB === 'campaigns'){
     body = renderEmailCampaigns();
   } else if(MANAGER_TAB === 'data'){
