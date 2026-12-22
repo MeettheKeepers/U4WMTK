@@ -3186,6 +3186,7 @@ function renderAdmin(){
           <div style="font-weight:700;font-size:15px;margin-bottom:6px;">Interview Tools</div>
           <div class="sub" style="margin-bottom:12px;">Video interviews can be saved directly to the candidate file below. All other interview docs can still be downloaded.</div>
           <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <button class="btn" style="background:var(--green-dark,#2f4a2f);color:#fff;display:inline-flex;align-items:center;gap:8px;font-size:14px;" onclick="openPreInterviewQuestionnaire()"> Pre-Interview Questionnaire</button>
             <button class="btn" style="background:var(--green-dark,#2f4a2f);color:#fff;display:inline-flex;align-items:center;gap:8px;font-size:14px;" onclick="openInterviewTool()"> Video Interview</button>
             <button class="btn" style="background:var(--green-dark,#2f4a2f);color:#fff;display:inline-flex;align-items:center;gap:8px;font-size:14px;" onclick="openInPersonInterviewTool()"> In Person Interview</button>
             <button class="btn" style="background:var(--green-dark,#2f4a2f);color:#fff;display:inline-flex;align-items:center;gap:8px;font-size:14px;" onclick="goToReferenceEmailTab()"> Reference Email</button>
@@ -24343,6 +24344,81 @@ function ipLoadCandidatePanel(){
       </div>`).join('')}
     </div>
   </div>`;
+}
+
+
+// ── Pre-Interview Questionnaire (copy & paste into an email) ─────────────────
+const PRE_INTERVIEW_Q = {
+  title: 'Meet the Keepers \u2013 Pre-Interview Questionnaire',
+  intro: ['Thank you for your interest in joining Meet the Keepers!',
+    "We're currently hiring for several roles. Our team works both independently and together, so cross-training helps everyone support one another. We'd love to learn more about your interests and availability.",
+    'Please answer honestly. There are no right or wrong answers, and we appreciate you being upfront with us!'],
+  questions: [
+    {q:'Are you bilingual in English and French?', o:['English only','French only','Bilingual']},
+    {q:'Are you looking for full-time or part-time employment?', o:['Full-time','Part-time','Either']},
+    {q:"Do you hold a valid driver's licence?", o:['Full G','G2','G1','Other valid licence','No']},
+    {q:'What hourly wage are you looking for?', blank:'$_____ per hour'},
+    {q:'Do you have reliable access to a vehicle to travel to our facility in Dunvegan?', o:['Yes','No']},
+    {q:'Are you available to work weekends?', o:['Yes','No','Occasionally']}
+  ],
+  outro: "Thank you! Once we've reviewed your answers, we'll contact you if we'd like to schedule a video interview."
+};
+function _preQHtml(){
+  const Q = PRE_INTERVIEW_Q;
+  return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#222;">
+<p style="font-size:18px;font-weight:bold;margin:0 0 10px;">${esc(Q.title)}</p>
+${Q.intro.map(t=>`<p style="margin:0 0 10px;">${esc(t)}</p>`).join('')}
+<ol style="padding-left:22px;margin:0 0 10px;">
+${Q.questions.map(x=>`<li style="margin-bottom:10px;">${esc(x.q)}${x.o?`<ul style="margin:4px 0 0;padding-left:22px;list-style:disc;">${x.o.map(o=>`<li>${esc(o)}</li>`).join('')}</ul>`:`<div style="margin-top:4px;">${esc(x.blank)}</div>`}</li>`).join('')}
+</ol>
+<p style="margin:0;">${esc(Q.outro)}</p>
+</div>`;
+}
+function _preQText(){
+  const Q = PRE_INTERVIEW_Q;
+  return [Q.title, '', ...Q.intro.flatMap(t=>[t,'']),
+    ...Q.questions.flatMap((x,i)=>[(i+1)+'. '+x.q, ...(x.o? x.o.map(o=>'   \u2022 '+o) : ['   '+x.blank]), '']),
+    Q.outro].join('\n');
+}
+function openPreInterviewQuestionnaire(){
+  const old = document.getElementById('preq-overlay'); if(old) old.remove();
+  const ov = document.createElement('div');
+  ov.id = 'preq-overlay';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px;';
+  ov.innerHTML = `<div style="background:#fff;border-radius:12px;max-width:680px;width:100%;max-height:90vh;display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.35);">
+    <div style="padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+      <strong style="font-size:16px;">Pre-Interview Questionnaire</strong>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <span id="preq-status" style="font-size:12px;color:#27ae60;"></span>
+        <button class="btn" onclick="copyPreInterviewQuestionnaire()">Copy Questionnaire</button>
+        <button class="btn-ghost" onclick="document.getElementById('preq-overlay').remove()">Close</button>
+      </div>
+    </div>
+    <div style="padding:6px 18px 4px;font-size:12px;color:var(--text-light);">Press Copy, then paste it straight into your email.</div>
+    <div id="preq-body" style="padding:10px 18px 18px;overflow:auto;">${_preQHtml()}</div>
+  </div>`;
+  ov.addEventListener('click', e=>{ if(e.target===ov) ov.remove(); });
+  document.body.appendChild(ov);
+}
+async function copyPreInterviewQuestionnaire(){
+  const st = document.getElementById('preq-status');
+  const done = ok=>{ if(st){ st.style.color = ok?'#27ae60':'#c0392b'; st.textContent = ok?'Copied!':'Copy failed - select the text and copy manually'; } };
+  try{
+    if(navigator.clipboard && window.ClipboardItem){
+      await navigator.clipboard.write([new ClipboardItem({
+        'text/html': new Blob([_preQHtml()],{type:'text/html'}),
+        'text/plain': new Blob([_preQText()],{type:'text/plain'})
+      })]);
+      return done(true);
+    }
+  }catch(e){ /* fall through */ }
+  try{
+    const el = document.getElementById('preq-body');
+    const r = document.createRange(); r.selectNodeContents(el);
+    const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    const ok = document.execCommand('copy'); sel.removeAllRanges();
+    done(ok);
+  }catch(e){ done(false); }
 }
 
 // ── In Person Interview Tool ──────────────────────────────────────────────────
