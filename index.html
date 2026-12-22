@@ -13314,6 +13314,7 @@ function _charItems(){
   return pg.items;
 }
 function saveCharacterName(i, val){ const it=_charItems()[i]; if(!it) return; it.name = val; saveData(); }
+function toggleCharacterBooked(i, on){ const it=_charItems()[i]; if(!it) return; it.booked = !!on; saveData(); showTab(CURRENT_TAB); }
 function toggleCharacterBrochure(i, on){ const it=_charItems()[i]; if(!it) return; it.noBrochure = !on; saveData(); showTab(CURRENT_TAB); }
 function saveCharacterDesc(i, val){ const it=_charItems()[i]; if(!it) return; it.desc = val; saveData(); }
 // If a picture won't load, try the same name with the other common extension once before showing "not found".
@@ -13353,7 +13354,7 @@ function buildCharactersBrochureHtml(items){
   const coverStrip = items.filter(it=>it.file!=='character-12.png').slice(0,6)
     .map((it,i)=>`<img src="${img(it.file)}" style="--i:${i}" class="${it.file==='character-3.png'?'big':''}" alt="">`).join('');
   const contact = `<div class="contact"><span>meetthekeepers@gmail.com</span><i></i><span>613-894-5637</span><i></i><span>meetthekeeper.com</span></div>`;
-  const cardsHtml = pg => pg.map(it=>`<div class="card"><div class="pic"><img src="${img(it.file)}" alt="${E(it.name)}"></div><div class="nm">${it.name?E(it.name):'&nbsp;'}${it.desc?`<div style="font-size:12px;font-weight:400;font-style:italic;color:#555;margin-top:3px;">${E(it.desc)}</div>`:''}</div></div>`).join('');
+  const cardsHtml = pg => pg.map(it=>`<div class="card"><div class="pic"><img src="${img(it.file)}" alt="${E(it.name)}" style="${it.booked?'opacity:.35;':''}">${it.booked?'<div style="position:absolute;left:8%;right:8%;top:42%;background:#2b2b2b;color:#d9b65f;text-align:center;font-weight:700;letter-spacing:2px;padding:6px 0;border:1px solid #c9a24a;border-radius:6px;">BOOKED<div style="font-size:10px;font-weight:400;font-style:italic;letter-spacing:0;color:#e9d8a4;">Ask about other dates</div></div>':''}</div><div class="nm">${it.name?E(it.name):'&nbsp;'}${it.desc?`<div style="font-size:12px;font-weight:400;font-style:italic;color:#555;margin-top:3px;">${E(it.desc)}</div>`:''}</div></div>`).join('');
   const pageHtml = pages.map((pg,n)=>`
     <section class="page content">
       <div class="frame">
@@ -13394,7 +13395,7 @@ function buildCharactersBrochureHtml(items){
   header h2{margin:2px 0 0;font-size:30px;color:#2b2b2b;}
   .grid{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,1fr);gap:.16in .2in;padding-top:.18in;min-height:0;}
   .card{background:#fff;border:1px solid #e6dcc0;border-radius:14px;overflow:hidden;display:flex;flex-direction:column;min-height:0;box-shadow:0 2px 6px rgba(0,0,0,.08);}
-  .pic{flex:1;min-height:0;background:linear-gradient(160deg,#efe3bd,#d9c48a);display:flex;align-items:center;justify-content:center;padding:.08in;}
+  .pic{position:relative;flex:1;min-height:0;background:linear-gradient(160deg,#efe3bd,#d9c48a);display:flex;align-items:center;justify-content:center;padding:.08in;}
   .pic img{max-width:100%;max-height:100%;object-fit:contain;filter:drop-shadow(0 4px 5px rgba(0,0,0,.28));}
   .nm{text-align:center;font-size:19px;font-weight:700;font-style:italic;padding:.07in .08in;border-top:3px solid #c9a24a;min-height:.42in;}
   footer{display:flex;justify-content:space-between;align-items:center;padding-top:.12in;color:#6b5a2c;}
@@ -13469,12 +13470,13 @@ async function _pdfPic(file){
   }catch(e){ return null; }
 }
 // The MTK Entertainment logo cropped into a circle with a thin gold rim
-async function _pdfLogoCircle(){
-  const im = await _loadImageEl('brochure/mtk-entertainment-logo.jpg');
+async function _pdfLogoCircle(src, bias){
+  const im = await _loadImageEl(src || 'brochure/mtk-entertainment-logo.jpg');
+  if(bias===undefined) bias = 0.45;
   const S = 600, side = Math.min(im.naturalWidth, im.naturalHeight)*0.96;
   const c = document.createElement('canvas'); c.width = S; c.height = S; const g = c.getContext('2d');
   g.save(); g.beginPath(); g.arc(S/2,S/2,S/2-6,0,Math.PI*2); g.clip();
-  g.drawImage(im,(im.naturalWidth-side)/2,(im.naturalHeight-side)*0.45,side,side,0,0,S,S); g.restore();
+  g.drawImage(im,(im.naturalWidth-side)/2,(im.naturalHeight-side)*bias,side,side,0,0,S,S); g.restore();
   g.beginPath(); g.arc(S/2,S/2,S/2-6,0,Math.PI*2); g.lineWidth = 8; g.strokeStyle = '#c9a24a'; g.stroke();
   return { data:c.toDataURL('image/png'), w:S, h:S };
 }
@@ -13551,7 +13553,7 @@ function buildCharactersPdf(jsPDF, items, pics, logo){
       doc.rect(x+0.012,y+rowH-band-0.15,colW-0.024,0.15,'F');
       doc.setFillColor(GOLD); doc.rect(x+0.012,y+rowH-band,colW-0.024,0.03,'F');
       const pic = pics[it.file];
-      if(pic){ const d = fit(pic, colW-0.3, rowH-band-0.25); addPng(pic.data,x+(colW-d.w)/2,y+0.12+((rowH-band-0.25)-d.h)/2,d.w,d.h); }
+      if(pic){ const d = fit(pic, colW-0.3, rowH-band-0.25); _pdfPicWithBooked(doc,pic,x+(colW-d.w)/2,y+0.12+((rowH-band-0.25)-d.h)/2,d.w,d.h,!!it.booked,x,colW); }
       if(it.name){
         doc.setTextColor('#2b2b2b'); doc.setFont('times','bolditalic');
         let fs = 15; doc.setFontSize(fs);
@@ -13586,7 +13588,125 @@ function buildCharactersPdf(jsPDF, items, pics, logo){
   doc.setTextColor('#bfae7a'); doc.setFontSize(10); spaced('MTK ENTERTAINMENT',10.1,0.07);
   return doc;
 }
-async function downloadCharactersBrochurePdf(){
+
+
+// Draws a character picture; if the character is marked Booked the picture is dimmed and a BOOKED banner is laid across it.
+function _pdfPicWithBooked(doc, pic, x, y, w, h, booked, cardX, cardW){
+  const add = ()=>doc.addImage(pic.data,'PNG',x,y,w,h,undefined,'FAST');
+  if(booked && doc.GState && doc.saveGraphicsState){ doc.saveGraphicsState(); doc.setGState(new doc.GState({opacity:0.35})); add(); doc.restoreGraphicsState(); }
+  else add();
+  if(booked){
+    const bw = cardW-0.2, bh = 0.5, bx = cardX+0.1, by = y + h/2 - bh/2;
+    doc.setFillColor('#2b2b2b'); doc.setDrawColor('#c9a24a'); doc.setLineWidth(0.015); doc.roundedRect(bx,by,bw,bh,0.06,0.06,'FD');
+    doc.setTextColor('#d9b65f'); doc.setFont('times','bold'); doc.setFontSize(16);
+    doc.text('BOOKED',cardX+cardW/2,by+0.26,{align:'center'});
+    doc.setTextColor('#e9d8a4'); doc.setFont('times','italic'); doc.setFontSize(8);
+    doc.text('Ask about other dates',cardX+cardW/2,by+0.42,{align:'center'});
+  }
+}
+
+// 2-page version: page 1 = both logos + "Meet Our Characters" header and as many characters as fit;
+// page 2 = the rest, with the "Book Your Character Today" block at the bottom.
+function buildCharactersPdf2(jsPDF, items, pics, logo, logo2){
+  const doc = new jsPDF({ unit:'in', format:'letter', compress:true });
+  const addPng = (data,x,y,w,h) => doc.addImage(data,'PNG',x,y,w,h,undefined,'FAST');
+  const W = 8.5, H = 11, GOLD = '#c9a24a', GOLD_LT = '#d9b65f';
+  const C = BROCHURE_CONTACT;
+  const contactLine = C.email+'   \u2022   '+C.phone+'   \u2022   '+C.web;
+  const spaced = (txt, y, sp) => { const w = doc.getTextWidth(txt) + sp*(txt.length-1); doc.text(txt, W/2 - w/2, y, {charSpace:sp}); };
+  const fit = (pic, bw, bh) => { const r = Math.min(bw/pic.w, bh/pic.h); return { w:pic.w*r, h:pic.h*r }; };
+  const frame = () => {
+    doc.setFillColor('#fbf7ec'); doc.rect(0,0,W,H,'F');
+    doc.setDrawColor(GOLD); doc.setLineWidth(0.025); doc.roundedRect(0.3,0.3,W-0.6,H-0.6,0.06,0.06,'S');
+  };
+  // ---- grid maths: pick the biggest cards that hold every character on the two pages ----
+  const P1_TOP = 2.15, P2_TOP = 1.45, MIN_BOOK_H = 2.35, BOTTOM = 9.95, gapX = 0.2, gapY = 0.16;
+  const A1 = BOTTOM - P1_TOP, A2 = (BOTTOM - MIN_BOOK_H - 0.25) - P2_TOP;
+  let COLS = 3, rowH = 2.2, r1 = 3, r2 = 2, best = -1;
+  for(const cols of [3,4,5,6]){
+    if(best>=0 && cols>4) break;      // only go narrower than 4 across when nothing else fits
+    const cw = (W-1.3-(cols-1)*gapX)/cols;
+    for(let rows1=1; rows1<=9; rows1++){
+      const h = (A1-(rows1-1)*gapY)/rows1;            // page 1 is filled edge to edge
+      if(h < 1.1) break;
+      const rows2 = Math.max(0, Math.floor((A2+gapY)/(h+gapY)));
+      if(cols*(rows1+rows2) < items.length) continue;
+      const ph = h-0.8, score = ph*Math.min(cw-0.2, ph*0.6);   // how big a typical (tall) picture will print
+      if(score > best + 0.001){ best = score; COLS=cols; rowH=h; r1=rows1; r2=rows2; }
+    }
+  }
+  const colW = (W-1.3-(COLS-1)*gapX)/COLS;
+  const n1 = Math.min(items.length, COLS*r1);
+  const pagesItems = [items.slice(0,n1), items.slice(n1)];
+  const drawCards = (list, top) => {
+    doc.setFont('times','italic'); doc.setFontSize(9.5);
+    const maxDesc = Math.max(0, Math.min(2, Math.floor((0.45*rowH-0.5)/0.15)));
+    const dl = list.map(it=>{
+      const ln = it.desc ? doc.splitTextToSize(String(it.desc).replace(/\s+/g,' ').trim(), colW-0.3) : [];
+      if(ln.length > maxDesc){ ln.length = maxDesc; if(maxDesc) ln[maxDesc-1] = ln[maxDesc-1].replace(/\s*\S*$/,'') + '\u2026'; }
+      return ln;
+    });
+    const maxLines = Math.max(0, ...dl.map(l=>l.length));
+    const band = 0.42 + (maxLines ? 0.05 + maxLines*0.15 : 0);
+    list.forEach((it,i)=>{
+      const x = 0.65 + (i%COLS)*(colW+gapX), y = top + Math.floor(i/COLS)*(rowH+gapY);
+      doc.setFillColor('#ffffff'); doc.setDrawColor('#e6dcc0'); doc.setLineWidth(0.01); doc.roundedRect(x,y,colW,rowH,0.1,0.1,'FD');
+      doc.setFillColor('#e9dbad'); doc.roundedRect(x+0.012,y+0.012,colW-0.024,rowH-band,0.09,0.09,'F');
+      doc.rect(x+0.012,y+rowH-band-0.15,colW-0.024,0.15,'F');
+      doc.setFillColor(GOLD); doc.rect(x+0.012,y+rowH-band,colW-0.024,0.03,'F');
+      const pic = pics[it.file];
+      if(pic){ const d = fit(pic, colW-0.2, rowH-band-0.2); _pdfPicWithBooked(doc,pic,x+(colW-d.w)/2,y+0.1+((rowH-band-0.2)-d.h)/2,d.w,d.h,!!it.booked,x,colW); }
+      if(it.name){
+        doc.setTextColor('#2b2b2b'); doc.setFont('times','bolditalic');
+        let fs = 14; doc.setFontSize(fs);
+        while(doc.getTextWidth(it.name) > colW-0.25 && fs > 8){ fs--; doc.setFontSize(fs); }
+        doc.text(it.name,x+colW/2,y+rowH-band+0.27,{align:'center',maxWidth:colW-0.2});
+      }
+      if(dl[i].length){
+        doc.setTextColor('#4a4a4a'); doc.setFont('times','italic'); doc.setFontSize(9.5);
+        dl[i].forEach((ln,k)=>doc.text(ln,x+colW/2,y+rowH-band+0.46+k*0.15,{align:'center'}));
+      }
+    });
+    return top + Math.ceil(list.length/COLS)*(rowH+gapY) - gapY;
+  };
+  // ---- Page 1: header with both logos ----
+  frame();
+  addPng(logo.data,0.7,0.62,1.2,1.2);
+  if(logo2) addPng(logo2.data,W-0.7-1.2,0.62,1.2,1.2);
+  doc.setTextColor('#a97c24'); doc.setFont('times','bold'); doc.setFontSize(10);
+  spaced('MTK ENTERTAINMENT',0.98,0.07);
+  doc.setTextColor('#2b2b2b'); doc.setFontSize(30); doc.text('Meet Our Characters',W/2,1.45,{align:'center'});
+  doc.setTextColor('#6b5a2c'); doc.setFont('times','italic'); doc.setFontSize(11);
+  doc.text('Where family & fun come together',W/2,1.72,{align:'center'});
+  doc.setDrawColor('#e3d3a6'); doc.setLineWidth(0.025); doc.line(0.65,1.95,W-0.65,1.95);
+  drawCards(pagesItems[0], P1_TOP);
+  doc.setTextColor('#6b5a2c'); doc.setFont('times','normal'); doc.setFontSize(9.5);
+  doc.text(contactLine,W/2,10.3,{align:'center'});
+  // ---- Page 2: rest of the characters + booking block at the bottom ----
+  doc.addPage(); frame();
+  addPng(logo.data,0.7,0.58,0.62,0.62);
+  if(logo2) addPng(logo2.data,W-0.7-0.62,0.58,0.62,0.62);
+  doc.setTextColor('#2b2b2b'); doc.setFont('times','bold'); doc.setFontSize(18); doc.text('Meet Our Characters',W/2,0.95,{align:'center'});
+  doc.setDrawColor('#e3d3a6'); doc.setLineWidth(0.025); doc.line(0.65,1.3,W-0.65,1.3);
+  if(pagesItems[1].length) drawCards(pagesItems[1], P2_TOP);
+  const gridEnd = pagesItems[1].length ? P2_TOP + Math.ceil(pagesItems[1].length/COLS)*(rowH+gapY) - gapY : 1.4;
+  const BOOK_BOTTOM = 10.3;   // page 2 has no footer line, so the block can sit lower
+  const BOOK_H = Math.max(MIN_BOOK_H, Math.min(3.0, BOOK_BOTTOM - gridEnd - 0.3));
+  const by = BOOK_BOTTOM - BOOK_H, bx = 0.65, bw = W-1.3;
+  doc.setFillColor('#2b2b2b'); doc.setDrawColor('#8f7436'); doc.setLineWidth(0.02); doc.roundedRect(bx,by,bw,BOOK_H,0.1,0.1,'FD');
+  doc.setTextColor(GOLD_LT); doc.setFont('times','bold'); doc.setFontSize(24);
+  const ex = (BOOK_H-MIN_BOOK_H)/3;
+  doc.text('Book Your Character Today',W/2,by+0.5+ex,{align:'center'});
+  doc.setTextColor('#e9d8a4'); doc.setFont('times','italic'); doc.setFontSize(12);
+  doc.text('Birthdays, school events, fairs and festivals. Tell us about your event and we will bring the fun.',W/2,by+0.85+ex*1.6,{align:'center',maxWidth:bw-0.6});
+  doc.setTextColor(GOLD_LT); doc.setFontSize(11.5);
+  doc.text(doc.splitTextToSize('Characters are booked on a first-come, first-served basis. We recommend reserving early to secure your preferred date.',bw-1.2),W/2,by+1.2+ex*2.2,{align:'center',lineHeightFactor:1.4});
+  doc.setFont('times','normal'); doc.setFontSize(13); doc.setTextColor('#f4e6bd');
+  doc.text(C.email+'     \u2022     '+C.phone+'     \u2022     '+C.web,W/2,by+1.85+ex*3,{align:'center'});
+  return doc;
+}
+
+async function downloadCharactersBrochurePdf(mode){
   const btn = document.getElementById('brochure-btn');
   const items = _brochureItems();
   if(!items.length){ alert('There are no characters to put in a brochure yet.'); return; }
@@ -13598,7 +13718,13 @@ async function downloadCharactersBrochurePdf(){
     const pics = {};
     await Promise.all(items.map(async it=>{ const p = await _pdfPic(it.file); if(p) pics[it.file] = p; }));
     const logo = await _pdfLogoCircle();
-    buildCharactersPdf(jsPDF, items, pics, logo).save('MTK_Entertainment_Characters_Brochure.pdf');
+    if(mode==='long'){
+      buildCharactersPdf(jsPDF, items, pics, logo).save('MTK_Entertainment_Characters_Brochure_4page.pdf');
+    } else {
+      let logo2 = null;
+      try{ logo2 = await _pdfLogoCircle('brochure/keepers-logo.jpg', 0.5); }catch(e){ console.warn('Keepers logo not found', e); }
+      buildCharactersPdf2(jsPDF, items, pics, logo, logo2).save('MTK_Entertainment_Characters_Brochure.pdf');
+    }
   }catch(e){
     console.error(e);
     alert('Sorry, the PDF could not be made ('+(e && e.message ? e.message : 'unknown error')+'). Opening the print version instead: choose Save as PDF there.');
@@ -13612,7 +13738,8 @@ function renderCharactersPage(){
   const canEdit = isManagerLogin();
   const tiles = items.map((it,i)=>`
     <div style="background:#fff;border:1px solid var(--border);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;">
-      <div style="background:linear-gradient(160deg,#d8e2d8,#b9c9b9);height:300px;display:flex;align-items:center;justify-content:center;padding:8px;box-sizing:border-box;">
+      <div style="position:relative;background:linear-gradient(160deg,#d8e2d8,#b9c9b9);height:300px;display:flex;align-items:center;justify-content:center;padding:8px;box-sizing:border-box;">
+        ${it.booked?'<div style="position:absolute;top:10px;right:10px;background:#c0392b;color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:12px;letter-spacing:.5px;">BOOKED</div>':''}
         <img src="characters/${encodeURI(it.file)}" alt="${esc(it.name||'Character')}" style="max-width:100%;max-height:100%;object-fit:contain;" onerror="charImgFallback(this)">
         <div style="display:none;color:#666;font-size:13px;text-align:center;">Picture not found:<br>${esc(it.file)}</div>
       </div>
@@ -13620,7 +13747,7 @@ function renderCharactersPage(){
         ${canEdit
           ? `<input type="text" value="${esc(it.name)}" placeholder="Type name here" onchange="saveCharacterName(${i},this.value)" style="width:100%;box-sizing:border-box;padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:16px;font-weight:700;">
              <textarea rows="3" placeholder="Quick description for the brochure (a sentence or two)" onchange="saveCharacterDesc(${i},this.value)" style="width:100%;box-sizing:border-box;margin-top:6px;padding:7px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:inherit;resize:vertical;">${_vEsc(it.desc||'')}</textarea>
-             <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;gap:8px;"><label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;${it.noBrochure?'color:#b9770e;font-weight:600;':''}"><input type="checkbox" ${it.noBrochure?'':'checked'} onchange="toggleCharacterBrochure(${i},this.checked)">${it.noBrochure?'Left out of brochure':'In brochure'}</label><button class="btn-ghost" style="font-size:12px;color:var(--red);" onclick="removeCharacter(${i})">Remove</button></div>`
+             <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;margin-top:6px;gap:8px;"><label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;${it.noBrochure?'color:#b9770e;font-weight:600;':''}"><input type="checkbox" ${it.noBrochure?'':'checked'} onchange="toggleCharacterBrochure(${i},this.checked)">${it.noBrochure?'Left out of brochure':'In brochure'}</label><label style="display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;${it.booked?'color:#c0392b;font-weight:700;':''}"><input type="checkbox" ${it.booked?'checked':''} onchange="toggleCharacterBooked(${i},this.checked)">Booked</label><button class="btn-ghost" style="font-size:12px;color:var(--red);" onclick="removeCharacter(${i})">Remove</button></div>`
           : `<div style="font-size:17px;font-weight:700;text-align:center;min-height:24px;">${esc(it.name)||'&nbsp;'}</div>${it.desc?`<div style="font-size:13px;color:var(--text-light);text-align:center;margin-top:4px;white-space:pre-wrap;">${_vEsc(it.desc)}</div>`:''}`}
       </div>
     </div>`).join('');
@@ -13629,6 +13756,7 @@ function renderCharactersPage(){
       <div><h2>Characters</h2>
       <div class="sub">${canEdit?'Type a name under each picture. It saves when you click away.':'Our costume characters.'}</div></div>
       <button class="btn" id="brochure-btn" onclick="downloadCharactersBrochurePdf()" style="padding:11px 22px;font-size:15px;font-weight:700;background:linear-gradient(#e8c96f,#b98a2b);color:#222;border:none;">Download PDF Brochure</button>
+      <button class="btn-ghost" onclick="downloadCharactersBrochurePdf('long')" style="font-size:12px;margin-left:8px;">4-page version</button>
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;margin-top:12px;">${tiles || '<div class="empty">No characters yet.</div>'}</div>
     ${canEdit?`<div style="margin-top:14px;"><button class="btn-small" onclick="addCharacter()">+ Add Character</button></div>`:''}
