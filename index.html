@@ -3204,7 +3204,10 @@ function renderAdmin(){
             <span style="font-size:14px;color:#888;">${CANDIDATES_SECTION_OPEN ? '▲' : '▼'}</span>
           </div>
           ${CANDIDATES_SECTION_OPEN ? `<div style="margin-top:10px;">
-            <div class="sub" style="margin-bottom:10px;">Click a candidate to view their answers, change their status, or add notes.</div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+              <div class="sub" style="margin:0;">Click a candidate to view their answers, change their status, or add notes.</div>
+              <button class="btn" onclick="openCandidateForm()">+ Add Candidate</button>
+            </div>
             ${renderCandidateList()}
           </div>` : ''}
         </div>
@@ -23794,11 +23797,29 @@ function goToReferenceEmailTab(){
   }
 }
 
-function openInterviewTool(){
+let IV_CAND_ID = null;
+function openInterviewTool(candId){
   const overlay = document.getElementById('iv-overlay');
+  IV_CAND_ID = null;
   overlay.innerHTML = buildInterviewHTML();
   overlay.style.display = 'block';
   document.body.style.overflow = 'hidden';
+  if(typeof candId === 'number') ivLoadCandidate(candId);
+}
+// Fill the video interview header from a saved candidate and show their pre-interview answers
+function ivLoadCandidate(id){
+  const panel = document.getElementById('iv-pre-panel');
+  const sel = document.getElementById('iv-cand-pick');
+  const c = (DATA.candidates||[]).find(x=>x.id===parseInt(id));
+  if(!c){ IV_CAND_ID = null; if(panel) panel.innerHTML=''; return; }
+  IV_CAND_ID = c.id;
+  if(sel) sel.value = String(c.id);
+  const set = (el,v)=>{ const e=document.getElementById(el); if(e && v) e.value = v; };
+  set('iv-name', c.name); set('iv-phone', c.phone); set('iv-position', c.position);
+  if(panel) panel.innerHTML = (c.preAnswers||[]).length
+    ? `<div style="font-size:11px;font-weight:700;color:#0e6b73;text-transform:uppercase;margin:12px 0 6px;">Pre-Interview Questionnaire${c.preDate?' — '+esc(c.preDate):''}</div>
+       <div style="border:1px solid #a9d6da;border-radius:6px;overflow:hidden;">${c.preAnswers.map((a,i)=>`<div style="display:flex;border-bottom:${i<c.preAnswers.length-1?'1px solid #d3eaec':'none'};"><div style="width:220px;min-width:140px;padding:5px 10px;background:#eaf6f7;font-size:12px;font-weight:700;color:#0e6b73;border-right:1px solid #a9d6da;">${esc(a.l)}</div><div style="flex:1;padding:5px 10px;font-size:13px;color:#222;">${esc(a.v||'—')}</div></div>`).join('')}</div>`
+    : `<div style="font-size:12px;color:#888;margin-top:10px;">No pre-interview answers on file for this candidate.</div>`;
 }
 
 function closeInterviewTool(){
@@ -23986,6 +24007,7 @@ function buildInterviewHTML(){
       <div class="iv-card" style="margin-bottom:20px;">
         <div class="iv-section-hdr" style="margin-top:0;">Candidate Info</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+          <div style="grid-column:1 / -1;">${sub('Saved candidate (fills in the info below)')}<select id="iv-cand-pick" class="iv-textarea" style="height:38px;resize:none;padding:6px 10px;" onchange="ivLoadCandidate(this.value)"><option value="">— New candidate / type below —</option>${(DATA.candidates||[]).map(c=>`<option value="${c.id}">${esc(c.name)}${c.position?' — '+esc(c.position):''}</option>`).join('')}</select></div>
           <div>${sub('Candidate Name')}<input type="text" id="iv-name" class="iv-textarea" style="height:38px;resize:none;padding:8px 12px;" placeholder="Full name"></div>
           <div>${sub('Date')}<input type="text" id="iv-date" class="iv-textarea" style="height:38px;resize:none;padding:8px 12px;" value="${today}"></div>
           <div>${sub('Position Applied For')}<input type="text" id="iv-position" class="iv-textarea" style="height:38px;resize:none;padding:8px 12px;" placeholder="e.g. Show Staff, Animal Care Keeper"></div>
@@ -23995,6 +24017,7 @@ function buildInterviewHTML(){
         </div>
         <div style="margin-top:14px;">${sub('Arrival — was the candidate on time?')}<div class="iv-radio-row" style="margin-bottom:0;">${[{v:'early',l:' Early'},{v:'ontime',l:' On Time'},{v:'late',l:' Late'}].map(o=>`<label><input type="radio" name="iv-arrival" value="${o.v}"> ${o.l}</label>`).join('')}</div></div>
       </div>
+      <div id="iv-pre-panel" style="margin:-8px 0 20px;"></div>
       <div class="iv-card" style="background:#fff8e8;border-color:#e6a817;margin-bottom:20px;">
         <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:#a07010;margin-bottom:8px;"> Introduction — Read Aloud to Candidate</div>
         <div style="font-size:15px;line-height:1.8;color:#3a2800;">
@@ -24080,7 +24103,7 @@ function saveVideoInterviewToApp(){
   if(!Array.isArray(DATA.candidates)) DATA.candidates = [];
   const existing = DATA.candidates.find(c=>c.name.toLowerCase()===name.toLowerCase());
   if(existing){
-    if(!confirm(`A candidate named "${existing.name}" already exists. Update their video interview record?`)) return;
+    if(IV_CAND_ID!==existing.id && !confirm(`A candidate named "${existing.name}" already exists. Update their video interview record?`)) return;
     existing.videoDate = date;
     existing.videoInterviewer = interviewer;
     existing.phone = phone||existing.phone;
@@ -24215,6 +24238,74 @@ let CANDIDATES_SECTION_OPEN = false;
 function renderAdminTab(){ showTab('admin'); }
 function toggleCandidatesSection(){ CANDIDATES_SECTION_OPEN = !CANDIDATES_SECTION_OPEN; renderAdminTab(); }
 
+
+// ── Add / edit a candidate by hand (with their pre-interview questionnaire answers) ──
+let CAND_EDIT_ID = null;
+const PRE_Q_LABELS = ['Bilingual (English / French)','Full-time or Part-time',"Driver's Licence",'Hourly Wage Wanted','Vehicle to Reach Dunvegan','Weekends'];
+function openCandidateForm(id){
+  CAND_EDIT_ID = (typeof id==='number') ? id : null;
+  const c = CAND_EDIT_ID!==null ? (DATA.candidates||[]).find(x=>x.id===CAND_EDIT_ID) : null;
+  const ans = i => { const a=(c&&c.preAnswers||[]).find(x=>x.l===PRE_Q_LABELS[i]); return a ? a.v : ''; };
+  const old = document.getElementById('cand-overlay'); if(old) old.remove();
+  const ov = document.createElement('div');
+  ov.id = 'cand-overlay';
+  ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px;';
+  const inp = (id,label,val,ph)=>`<div class="field-block" style="flex:1;min-width:200px;"><label>${label}</label><input type="text" id="${id}" value="${esc(val||'')}" placeholder="${ph||''}"></div>`;
+  const qRows = PRE_INTERVIEW_Q.questions.map((x,i)=>{
+    const v = ans(i);
+    return `<div class="field-block"><label>${i+1}. ${esc(x.q)}</label>${x.o
+      ? `<select id="pc-q${i}"><option value="">—</option>${x.o.map(o=>`<option ${o===v?'selected':''}>${esc(o)}</option>`).join('')}</select>`
+      : `<input type="text" id="pc-q${i}" value="${esc(v)}" placeholder="e.g. $17.00 per hour">`}</div>`;
+  }).join('');
+  ov.innerHTML = `<div style="background:#fff;border-radius:12px;max-width:640px;width:100%;max-height:92vh;display:flex;flex-direction:column;box-shadow:0 10px 40px rgba(0,0,0,.35);">
+    <div style="padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;">
+      <strong style="font-size:16px;">${c?'Edit Candidate':'Add Candidate'}</strong>
+      <button class="btn-ghost" onclick="document.getElementById('cand-overlay').remove()">Cancel</button>
+    </div>
+    <div style="padding:14px 18px;overflow:auto;">
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        ${inp('pc-name','Name *',c&&c.name,'Full name')}
+        ${inp('pc-phone','Phone',c&&c.phone,'e.g. 613-555-1234')}
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        ${inp('pc-email','Email',c&&c.email,'name@email.com')}
+        ${inp('pc-pos','Position Applied For',c&&c.position,'e.g. Show Staff, Animal Care Keeper')}
+      </div>
+      <div style="font-weight:700;font-size:13px;margin:14px 0 6px;color:#0e6b73;">Pre-Interview Questionnaire Answers</div>
+      ${qRows}
+      <div id="pc-err" style="color:#c0392b;font-size:13px;min-height:18px;"></div>
+      <div style="display:flex;gap:8px;margin-top:6px;"><button class="btn" onclick="saveCandidateForm()">Save Candidate</button></div>
+    </div>
+  </div>`;
+  document.body.appendChild(ov);
+}
+function saveCandidateForm(){
+  const gv = id => { const e=document.getElementById(id); return e ? e.value.trim() : ''; };
+  const name = gv('pc-name');
+  if(!name){ document.getElementById('pc-err').textContent = 'Please enter a name.'; return; }
+  const answers = PRE_INTERVIEW_Q.questions.map((x,i)=>({l:PRE_Q_LABELS[i], v:gv('pc-q'+i)}));
+  const hasAny = answers.some(a=>a.v);
+  if(!Array.isArray(DATA.candidates)) DATA.candidates = [];
+  let c = CAND_EDIT_ID!==null ? DATA.candidates.find(x=>x.id===CAND_EDIT_ID) : null;
+  if(!c){
+    const dup = DATA.candidates.find(x=>x.name.toLowerCase()===name.toLowerCase());
+    if(dup && !confirm(`A candidate named "${dup.name}" already exists. Update that record instead?`)) return;
+    c = dup || null;
+  }
+  if(!c){
+    const id = DATA.candidates.length ? Math.max(...DATA.candidates.map(x=>x.id||0))+1 : 1;
+    c = { id, status:'active', statusNotes:'' };
+    DATA.candidates.push(c);
+  }
+  c.name = name; c.phone = gv('pc-phone'); c.email = gv('pc-email'); c.position = gv('pc-pos');
+  c.preAnswers = hasAny ? answers : [];
+  if(hasAny && !c.preDate) c.preDate = new Date().toLocaleDateString('en-CA');
+  saveData();
+  document.getElementById('cand-overlay').remove();
+  CANDIDATES_SECTION_OPEN = true; CANDIDATE_EXPANDED = c.id;
+  renderAdminTab();
+}
+
 function setCandidateStatus(id, status){
   const c = (DATA.candidates||[]).find(x=>x.id===id);
   if(!c) return;
@@ -24244,7 +24335,7 @@ function toggleCandidateExpand(id){
 }
 function renderCandidateList(){
   const all = DATA.candidates||[];
-  if(!all.length) return '<div class="empty" style="margin-top:12px;">No candidates saved yet. Use the Video Interview tool and click "Save to Candidates".</div>';
+  if(!all.length) return '<div class="empty" style="margin-top:12px;">No candidates saved yet. Click "+ Add Candidate" to enter a pre-interview questionnaire, or save one from the Video Interview tool.</div>';
   const active = all.filter(c=>c.status==='active');
   const declined = all.filter(c=>c.status==='declined');
   const hired = all.filter(c=>c.status==='hired');
@@ -24260,7 +24351,7 @@ function renderCandidateList(){
           <div onclick="toggleCandidateExpand(${c.id})" style="display:flex;align-items:center;gap:10px;padding:10px 14px;cursor:pointer;background:#fafafa;">
             <div style="flex:1;">
               <div style="font-weight:700;font-size:14px;">${esc(c.name)}</div>
-              <div style="font-size:12px;color:#666;">${esc(c.position||'—')} · ${esc(c.videoDate||'—')} · ${esc(c.phone||'—')}</div>
+              <div style="font-size:12px;color:#666;">${esc(c.position||'—')} · ${esc(c.videoDate||c.preDate||'—')} · ${esc(c.phone||'—')}</div>
             </div>
             ${hireLabel?`<span style="font-size:11px;padding:2px 8px;border-radius:10px;background:${c.videoHire==='yes'?'#d4edda':c.videoHire==='no'?'#fce8e8':'#fff3cd'};color:${c.videoHire==='yes'?'#1a6b35':c.videoHire==='no'?'#c0453a':'#7a5000'};">${hireLabel}</span>`:''}
             ${starStr?`<span style="font-size:12px;">${starStr}</span>`:''}
@@ -24281,6 +24372,17 @@ function renderCandidateList(){
                 <span id="cand-note-saved-${c.id}" style="font-size:12px;color:#1a6b35;"></span>
               </div>
             </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+              <button class="btn-small" style="background:#1a4a7a;color:#fff;" onclick="openInterviewTool(${c.id})">${(c.videoAnswers||[]).length?'Open Video Interview':'Start Video Interview'}</button>
+              <button class="btn-small" onclick="openCandidateForm(${c.id})">Edit Info / Questionnaire</button>
+            </div>
+            ${(c.preAnswers||[]).length ? `<div style="font-size:11px;font-weight:700;color:#0e6b73;text-transform:uppercase;margin-bottom:6px;">Pre-Interview Questionnaire${c.preDate?' — '+esc(c.preDate):''}${c.email?' · '+esc(c.email):''}</div>
+            <div style="border:1px solid #a9d6da;border-radius:6px;overflow:hidden;margin-bottom:12px;">
+              ${c.preAnswers.map((a,i)=>`<div style="display:flex;border-bottom:${i<c.preAnswers.length-1?'1px solid #d3eaec':'none'};">
+                <div style="width:200px;min-width:160px;padding:6px 10px;background:#eaf6f7;font-size:12px;font-weight:700;color:#0e6b73;border-right:1px solid #a9d6da;">${esc(a.l)}</div>
+                <div style="flex:1;padding:6px 10px;font-size:12.5px;color:#222;">${esc(a.v||'—')}</div>
+              </div>`).join('')}
+            </div>` : ''}
             ${(c.videoAnswers||[]).length ? `<div style="font-size:11px;font-weight:700;color:#1a3a6e;text-transform:uppercase;margin-bottom:6px;margin-top:4px;">Video Interview${c.videoDate?' — '+c.videoDate:''}${c.videoStars?' · '+'⭐'.repeat(c.videoStars):''}</div>
             <div style="border:1px solid #c5d0e8;border-radius:6px;overflow:hidden;margin-bottom:12px;">
               ${c.videoAnswers.map((a,i)=>`<div style="display:flex;border-bottom:${i<c.videoAnswers.length-1?'1px solid #dde5f5':'none'};">
