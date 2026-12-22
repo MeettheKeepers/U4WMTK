@@ -23947,9 +23947,12 @@ function buildInterviewHTML(){
   const q19 = card(21, 'What is your general availability? Any dates you are unavailable?',
     ta('iv-q19', 4, 'Days of the week, times, known conflicts, school schedule, vacation, etc.'));
 
-  const q20 = card(22, 'Are you available for an in-person meeting or observational interview?',
-    radioGroup('iv-q20', [{v:'yes',l:'Yes'},{v:'no',l:'No'},{v:'maybe',l:'Maybe'}], "ivToggle('iv-q20-followup', this.value==='yes'||this.value==='maybe')") +
-    followup('iv-q20-followup', sub('When are you available?') + ta('iv-q20-when', 2, 'Preferred dates and times')));
+  const q20 = `<div style="background:#fff8e1;border:1px solid #f0c040;border-left:5px solid #e6b800;border-radius:8px;padding:12px 14px;margin-bottom:12px;font-size:13px;line-height:1.5;">
+      <div style="font-size:11px;font-weight:700;color:#7a5000;text-transform:uppercase;letter-spacing:.4px;margin-bottom:4px;">Note to interviewer</div>
+      <div style="color:#5a4300;">If you feel the candidate meets the requirements for the next steps, read the pay description below and then ask Question 22.</div>
+      <div style="margin-top:8px;padding-top:8px;border-top:1px dashed #e6c766;color:#3a2d00;font-style:italic;">&ldquo;We generally start at minimum wage, with regular progress reports and opportunities for raises based on your performance. We'll also consider the salary expectations you shared earlier. Starting pay is subject to management approval.&rdquo;</div>
+    </div>` + card(22, 'Are you available for an in-person meeting?',
+    radioGroup('iv-q20', [{v:'yes',l:'Yes'},{v:'no',l:'No'},{v:'maybe',l:'Maybe'}]));
 
   const q21 = card(23, "Do you have any questions for us?",
     ta('iv-q21', 4, "Record the candidate's questions and any notes from your responses."));
@@ -24065,7 +24068,7 @@ function saveVideoInterviewToApp(){
     {l:"Q19 — Driver's License",v:licenseMap[radio('iv-q17')]||'—'},
     {l:'Q20 — Vulnerable Sector Check',v:radio('iv-q18')==='no'?'No issues':radio('iv-q18')==='yes'?'Yes — '+(gv('iv-q18-explain')||'(no details)'):'—'},
     {l:'Q21 — Availability',v:gv('iv-q19')},
-    {l:'Q22 — In-Person Available',v:radio('iv-q20')==='yes'?'Yes — '+(gv('iv-q20-when')||'TBD'):radio('iv-q20')==='maybe'?'Maybe — '+(gv('iv-q20-when')||''):radio('iv-q20')||'—'},
+    {l:'Q22 — In-Person Available',v:({yes:'Yes',no:'No',maybe:'Maybe'})[radio('iv-q20')]||'—'},
     {l:"Q23 — Candidate's Questions",v:gv('iv-q21')},
     {l:'Q24 — Why Hire You',v:gv('iv-q22')},
     {l:'Hire Recommendation',v:hireRaw==='yes'?' Yes — Hire':hireRaw==='maybe'?' Maybe — Hold':hireRaw==='no'?' No — Pass':'—'},
@@ -24147,7 +24150,7 @@ function generateInterviewDoc(){
     ["Driver's License", licenseMap[radio('iv-q17')]||'—'],
     ['Vulnerable Sector Check', radio('iv-q18')==='no' ? 'No issues' : radio('iv-q18')==='yes' ? 'Yes — reason: '+(gv('iv-q18-explain')||'(no details)') : '—'],
     ['Availability / Unavailable Dates', gv('iv-q19')],
-    ['In-Person Interview?', radio('iv-q20')==='yes' ? 'Yes — '+(gv('iv-q20-when')||'(timing TBD)') : radio('iv-q20')==='maybe' ? 'Maybe — '+(gv('iv-q20-when')||'') : radio('iv-q20')||'—'],
+    ['In-Person Interview?', ({yes:'Yes',no:'No',maybe:'Maybe'})[radio('iv-q20')]||'—'],
     ["Candidate's Questions", gv('iv-q21')],
     ['Why Should MTK Hire You?', gv('iv-q22')],
   ];
