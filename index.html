@@ -13354,7 +13354,7 @@ function buildCharactersBrochureHtml(items){
   const coverStrip = items.filter(it=>it.file!=='character-12.png').slice(0,6)
     .map((it,i)=>`<img src="${img(it.file)}" style="--i:${i}" class="${it.file==='character-3.png'?'big':''}" alt="">`).join('');
   const contact = `<div class="contact"><span>meetthekeepers@gmail.com</span><i></i><span>613-894-5637</span><i></i><span>meetthekeeper.com</span></div>`;
-  const cardsHtml = pg => pg.map(it=>`<div class="card"><div class="pic"><img src="${img(it.file)}" alt="${E(it.name)}" style="${it.booked?'opacity:.35;':''}">${it.booked?'<div style="position:absolute;left:8%;right:8%;top:42%;background:#2b2b2b;color:#d9b65f;text-align:center;font-weight:700;letter-spacing:2px;padding:6px 0;border:1px solid #c9a24a;border-radius:6px;">BOOKED<div style="font-size:10px;font-weight:400;font-style:italic;letter-spacing:0;color:#e9d8a4;">Ask about other dates</div></div>':''}</div><div class="nm">${it.name?E(it.name):'&nbsp;'}${it.desc?`<div style="font-size:12px;font-weight:400;font-style:italic;color:#555;margin-top:3px;">${E(it.desc)}</div>`:''}</div></div>`).join('');
+  const cardsHtml = pg => pg.map(it=>`<div class="card"><div class="pic"><img src="${img(it.file)}" alt="${E(it.name)}" style="${it.booked?'opacity:.6;':''}">${it.booked?'<div style="position:absolute;left:8%;right:8%;bottom:6%;background:#2b2b2b;color:#d9b65f;text-align:center;font-weight:700;letter-spacing:2px;padding:4px 0;border:1px solid #c9a24a;border-radius:6px;">BOOKED<div style="font-size:10px;font-weight:400;font-style:italic;letter-spacing:0;color:#e9d8a4;">Ask about other dates</div></div>':''}</div><div class="nm">${it.name?E(it.name):'&nbsp;'}${it.desc?`<div style="font-size:12px;font-weight:400;font-style:italic;color:#555;margin-top:3px;">${E(it.desc)}</div>`:''}</div></div>`).join('');
   const pageHtml = pages.map((pg,n)=>`
     <section class="page content">
       <div class="frame">
@@ -13593,15 +13593,15 @@ function buildCharactersPdf(jsPDF, items, pics, logo){
 // Draws a character picture; if the character is marked Booked the picture is dimmed and a BOOKED banner is laid across it.
 function _pdfPicWithBooked(doc, pic, x, y, w, h, booked, cardX, cardW){
   const add = ()=>doc.addImage(pic.data,'PNG',x,y,w,h,undefined,'FAST');
-  if(booked && doc.GState && doc.saveGraphicsState){ doc.saveGraphicsState(); doc.setGState(new doc.GState({opacity:0.35})); add(); doc.restoreGraphicsState(); }
+  if(booked && doc.GState && doc.saveGraphicsState){ doc.saveGraphicsState(); doc.setGState(new doc.GState({opacity:0.6})); add(); doc.restoreGraphicsState(); }
   else add();
   if(booked){
-    const bw = cardW-0.2, bh = 0.5, bx = cardX+0.1, by = y + h/2 - bh/2;
+    const bw = cardW-0.3, bh = 0.4, bx = cardX+0.15, by = y + h - bh - 0.02;   // along the bottom so the character stays visible
     doc.setFillColor('#2b2b2b'); doc.setDrawColor('#c9a24a'); doc.setLineWidth(0.015); doc.roundedRect(bx,by,bw,bh,0.06,0.06,'FD');
-    doc.setTextColor('#d9b65f'); doc.setFont('times','bold'); doc.setFontSize(16);
-    doc.text('BOOKED',cardX+cardW/2,by+0.26,{align:'center'});
-    doc.setTextColor('#e9d8a4'); doc.setFont('times','italic'); doc.setFontSize(8);
-    doc.text('Ask about other dates',cardX+cardW/2,by+0.42,{align:'center'});
+    doc.setTextColor('#d9b65f'); doc.setFont('times','bold'); doc.setFontSize(14);
+    doc.text('BOOKED',cardX+cardW/2,by+0.2,{align:'center'});
+    doc.setTextColor('#e9d8a4'); doc.setFont('times','italic'); doc.setFontSize(7.5);
+    doc.text('Ask about other dates',cardX+cardW/2,by+0.33,{align:'center'});
   }
 }
 
