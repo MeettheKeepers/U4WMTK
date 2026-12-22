@@ -707,7 +707,7 @@ const SHOW_TYPES_LIST = ["Country","Continent","Battle Match","Character Walkaro
 const CHARACTERS_LIST = ["Bee","Dino","Trixie","Spiderman","Spider Gwen","Mario","Ironman","Gorilla","Rescue Pup","Felix The Fox","Snowman"];
 function getCharactersList(){ return (DATA && Array.isArray(DATA.characters) && DATA.characters.length) ? DATA.characters : CHARACTERS_LIST; }
 const OCCASION_SHOW_TYPES = ["Country","Continent","Battle Match","Character Walkaround","MTK Racing","Archeology","Science","Display","Fairs/Festivals","Family Fun Fest"];
-const OCCASIONS_LIST = ["Birthday","School","Daycare","Summer Camp/Youth Group","Retirement Home","Special Needs Program","Event/Party","Fairs/Festivals","Keepers Family Fun Fest","Other","Unknown"];
+const OCCASIONS_LIST = ["Birthday","School","High School/College/University","Daycare","Summer Camp/Youth Group","Retirement Home","Special Needs Program","Event/Party","Fairs/Festivals","Keepers Family Fun Fest","Other","Unknown"];
 // Returns true only if this show type requires an occasion AND occasion tracking applies (2025+)
 function showNeedsOccasion(s){
   const year = parseInt((s.date||'').slice(0,4));
@@ -15339,7 +15339,7 @@ function openAddProspectModal(){
   const modal = document.createElement('div');
   modal.id='prospect-modal';
   modal.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9000;display:flex;align-items:center;justify-content:center;padding:16px;';
-  const types = ['School','Daycare','Retirement Home','Special Needs Program','Summer Camp/Youth Group','Fairs/Festivals','Event/Party','Birthday','Keepers Family Fun Fest'];
+  const types = ['School','High School/College/University','Daycare','Retirement Home','Special Needs Program','Summer Camp/Youth Group','Fairs/Festivals','Event/Party','Birthday','Keepers Family Fun Fest'];
   modal.innerHTML=`<div style="background:#fff;border-radius:14px;padding:28px 28px 20px;width:100%;max-width:520px;max-height:90vh;overflow-y:auto;box-shadow:0 8px 40px rgba(0,0,0,.18);">
     <div style="font-size:18px;font-weight:700;margin-bottom:18px;">Add Prospect</div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
@@ -15366,7 +15366,7 @@ function openEditProspectModal(id){
   const modal = document.createElement('div');
   modal.id='prospect-modal';
   modal.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9000;display:flex;align-items:center;justify-content:center;padding:16px;';
-  const types = ['School','Daycare','Retirement Home','Special Needs Program','Summer Camp/Youth Group','Fairs/Festivals','Event/Party','Birthday','Keepers Family Fun Fest'];
+  const types = ['School','High School/College/University','Daycare','Retirement Home','Special Needs Program','Summer Camp/Youth Group','Fairs/Festivals','Event/Party','Birthday','Keepers Family Fun Fest'];
   const statusOpts = Object.entries(PROSPECT_STATUSES).map(([k,v])=>`<option value="${k}" ${p.status===k?'selected':''}>${v.label}</option>`).join('');
   modal.innerHTML=`<div style="background:#fff;border-radius:14px;padding:28px 28px 20px;width:100%;max-width:520px;max-height:90vh;overflow-y:auto;box-shadow:0 8px 40px rgba(0,0,0,.18);">
     <div style="font-size:18px;font-weight:700;margin-bottom:18px;">Edit Prospect</div>
@@ -19780,7 +19780,7 @@ function renderClientsTab(){
   const viewProspects = allProspects.filter(p=>p.status!=='booked')
     .sort((a,b)=>{const t=(a.type||'').localeCompare(b.type||'');return t!==0?t:(a.company||'').localeCompare(b.company||'');});
   const convertedCount = allProspects.filter(p=>p.status==='booked').length;
-  const typeLabels = {school:'School',daycare:'Daycare',retirement_home:'Retirement Home','special_needs_program':'Special Needs Program','summer_camp/youth_group':'Summer Camp/Youth Group','fairs/festivals':'Fairs/Festivals','event/party':'Event/Party',birthday:'Birthday','keepers_family_fun_fest':'Keepers Family Fun Fest'};
+  const typeLabels = {school:'School','high_school/college/university':'High School/College/University',daycare:'Daycare',retirement_home:'Retirement Home','special_needs_program':'Special Needs Program','summer_camp/youth_group':'Summer Camp/Youth Group','fairs/festivals':'Fairs/Festivals','event/party':'Event/Party',birthday:'Birthday','keepers_family_fun_fest':'Keepers Family Fun Fest'};
   const allTypes = [...new Set(viewProspects.map(p=>p.type).filter(Boolean))].sort();
   const statusOptsList = Object.entries(PROSPECT_STATUSES).filter(([k])=>k!=='booked').map(([k,v])=>`<option value="${k}">${v.label}</option>`).join('');
   const prospectRows = viewProspects.map(p=>{
@@ -23798,6 +23798,37 @@ function goToReferenceEmailTab(){
 }
 
 let IV_CAND_ID = null;
+// Carry the pre-interview questionnaire answers into the matching video interview questions
+// (Q3 bilingual, Q4 pay expectations, Q5 full/part-time, Q19 driver's licence) so they only need confirming.
+function ivApplyPreAnswers(c){
+  document.querySelectorAll('.iv-pre-hint').forEach(e=>e.remove());
+  const get = label => { const a=(c.preAnswers||[]).find(x=>x.l===label); return a ? (a.v||'') : ''; };
+  const hint = (el, text)=>{
+    const card = el && el.closest ? el.closest('.iv-card') : null;
+    const q = card && card.querySelector('.iv-q-text'); if(!q) return;
+    const d = document.createElement('div'); d.className = 'iv-pre-hint';
+    d.style.cssText = 'font-size:12px;font-weight:600;color:#0e6b73;background:#eaf6f7;border:1px solid #a9d6da;border-radius:6px;padding:4px 10px;margin:6px 0 10px;display:inline-block;';
+    d.textContent = 'From questionnaire: '+text+' \u2014 confirm with candidate';
+    q.insertAdjacentElement('afterend', d);
+  };
+  const pickRadio = (name, value)=>{
+    const el = document.querySelector(`input[name="${name}"][value="${value}"]`);
+    if(el && !el.checked) el.click();
+    return el;
+  };
+  const bil = get('Bilingual (English / French)');
+  if(bil){ const el = pickRadio('iv-q3', bil==='Bilingual' ? 'yes' : 'no'); hint(el, bil); }
+  const wage = get('Hourly Wage Wanted');
+  if(wage){ const el = document.getElementById('iv-q4'); if(el){ if(!el.value) el.value = wage; hint(el, wage); } }
+  const ft = get('Full-time or Part-time');
+  if(ft){ const m={'Full-time':'ft','Part-time':'pt','Either':'both'}[ft]; if(m){ const el=pickRadio('iv-q5', m); hint(el, ft); } }
+  const lic = get("Driver's Licence");
+  if(lic){
+    const m={'Full G':'full','G2':'g2','G1':'g2','No':'no'}[lic];
+    const el = m ? pickRadio('iv-q17', m) : document.querySelector('input[name="iv-q17"]');
+    hint(el, lic);
+  }
+}
 function openInterviewTool(candId){
   const overlay = document.getElementById('iv-overlay');
   IV_CAND_ID = null;
@@ -23816,6 +23847,7 @@ function ivLoadCandidate(id){
   if(sel) sel.value = String(c.id);
   const set = (el,v)=>{ const e=document.getElementById(el); if(e && v) e.value = v; };
   set('iv-name', c.name); set('iv-phone', c.phone); set('iv-position', c.position);
+  ivApplyPreAnswers(c);
   if(panel) panel.innerHTML = (c.preAnswers||[]).length
     ? `<div style="font-size:11px;font-weight:700;color:#0e6b73;text-transform:uppercase;margin:12px 0 6px;">Pre-Interview Questionnaire${c.preDate?' — '+esc(c.preDate):''}</div>
        <div style="border:1px solid #a9d6da;border-radius:6px;overflow:hidden;">${c.preAnswers.map((a,i)=>`<div style="display:flex;border-bottom:${i<c.preAnswers.length-1?'1px solid #d3eaec':'none'};"><div style="width:220px;min-width:140px;padding:5px 10px;background:#eaf6f7;font-size:12px;font-weight:700;color:#0e6b73;border-right:1px solid #a9d6da;">${esc(a.l)}</div><div style="flex:1;padding:5px 10px;font-size:13px;color:#222;">${esc(a.v||'—')}</div></div>`).join('')}</div>`
