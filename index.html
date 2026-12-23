@@ -1522,6 +1522,7 @@ function saveData(forcePush){
 async function pushCloudData(retries){
   if(retries === undefined) retries = 2;
   if(!sb) return;
+  if(_looksLikeWipe(DATA)){ console.warn('Blocked a cloud save: this device has far less data than the shared copy. Reload the page to re-sync.'); return; }
   SUPPRESS_NEXT_REALTIME = true;
   // Safety net: auto-clear suppress after 12s so a dropped realtime echo can't block
   // all future updates from other devices forever.
@@ -1593,6 +1594,20 @@ function rerenderCurrentView(){
   if(typeof SHOW_MGR_ADD_FORM !== 'undefined' && SHOW_MGR_ADD_FORM) return;
   buildTabs();
   showTab(CURRENT_TAB || 'dashboard');
+}
+// ---- Safeguards against a device with empty/starter data overwriting the real shared data ----
+let CLOUD_SHAPE = null;   // size of the last real cloud copy this device saw
+function _rememberCloudShape(d){ if(d && Array.isArray(d.logins) && Array.isArray(d.team)) CLOUD_SHAPE = { logins:d.logins.length, team:d.team.length }; }
+// true if `d` (what we are about to push) is clearly much smaller than the cloud data we last saw
+function _looksLikeWipe(d){
+  if(!CLOUD_SHAPE || !d) return false;
+  const l = (d.logins||[]).length, t = (d.team||[]).length;
+  return (CLOUD_SHAPE.logins >= 3 && l <= 1) || (CLOUD_SHAPE.team >= 4 && t < CLOUD_SHAPE.team*0.5);
+}
+// true if the cloud copy clearly holds more people than this device's copy (so it is the real one, whatever the timestamps say)
+function _cloudIsBigger(cloud, local){
+  if(!cloud || !local) return false;
+  return (cloud.logins||[]).length > (local.logins||[]).length || (cloud.team||[]).length > (local.team||[]).length;
 }
 function _isValidCloudData(d){
   // Guard against null/truncated realtime payloads (Supabase drops payloads > 1MB)
@@ -1876,7 +1891,8 @@ async function pollCloudData(){
     if(error || !data || !data.data) return;
     const incoming = data.data;
     if(!_isValidCloudData(incoming)) return;
-    if((incoming._savedAt||0) > (DATA._savedAt||0)){
+    _rememberCloudShape(incoming);
+    if((incoming._savedAt||0) > (DATA._savedAt||0) || _cloudIsBigger(incoming, DATA)){
       const localTC = DATA.timeClock;
       const localTasks = DATA.tasks;
       const localShows = DATA.shows;
@@ -1935,7 +1951,8 @@ async function initCloudSync(){
     const cloudTime = (cloud && cloud._savedAt) || (data && data.updated_at ? new Date(data.updated_at).getTime() : 0);
     // Local time: prefer _savedAt in DATA, fall back to separate localStorage key (set by previous session)
     const localTime = DATA._savedAt || parseInt(localStorage.getItem(LOCAL_SAVED_AT_KEY)||'0', 10);
-    if(_isValidCloudData(cloud) && cloudTime >= localTime){
+    if(_isValidCloudData(cloud)) _rememberCloudShape(cloud);
+    if(_isValidCloudData(cloud) && (cloudTime >= localTime || _cloudIsBigger(cloud, DATA))){
       // Cloud is newer (or same age) — accept it, but merge any local data that
       // is newer on this device so a push from another device can't silently erase it.
       const localTC = DATA.timeClock;
@@ -1984,7 +2001,7 @@ async function initCloudSync(){
       // overwriting good cloud data just because its timestamp is newer.
       const localShowCount = (DATA.shows||[]).length;
       const cloudShowCount = (cloud.shows||[]).length;
-      if(localShowCount < cloudShowCount){
+      if(localShowCount < cloudShowCount || _cloudIsBigger(cloud, DATA)){
         // Cloud has more shows — trust cloud over local timestamp
         const localTC = DATA.timeClock;
         DATA = normalizeData(cloud);
@@ -2016,7 +2033,8 @@ async function initCloudSync(){
         // Guard against null/truncated payloads (Supabase drops realtime payloads > 1MB)
         if(!_isValidCloudData(incoming)) return;
         // Don't let a stale realtime event (older than what we already have) overwrite local
-        if((incoming._savedAt||0) < (DATA._savedAt||0)) return;
+        _rememberCloudShape(incoming);
+        if((incoming._savedAt||0) < (DATA._savedAt||0) && !_cloudIsBigger(incoming, DATA)) return;
         // Accept update from other devices — but merge local data that is
         // newer on this device so we never lose tasks, clock-ins, or animal edits
         const localTC = DATA.timeClock;
